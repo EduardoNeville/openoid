@@ -1,0 +1,137 @@
+// Load data/catalog.json (produced by tools/harvest-odp.mjs) into the database.
+// Native endpoints are never touched: only rows with source 'monid-odp' are
+// replaced, so a harvest can be re-run without losing hand-written handlers.
+import { readFileSync } from 'node:fs';
+import { open as openDb, tx } from './db.mjs';
+import { normalizeInput, summarizeNotes } from './schema.mjs';
+import { PROVIDER_CONFIG } from './providers.config.mjs';
+
+const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
+
+// monid's catalog path is often monid's own route, not the provider's. A config
+// entry may declare a mechanical rewrite; anything needing a body/query adapter
+// stays unrewritten, so the endpoint fails honestly at the upstream instead of
+// silently returning the wrong resource.
+function rewritePath(path, cfg) {
+  let p = path || '';
+  const rw = cfg?.path_rewrite;
+  if (!rw) return p;
+  if (rw.strip_prefix && p.startsWith(rw.strip_prefix)) p = p.slice(rw.strip_prefix.length) || '/';
+  if (rw.add_prefix) p = rw.add_prefix.replace(/\/$/, '') + (p.startsWith('/') ? p : `/${p}`);
+  return p;
+}
+
+export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false } = {}) {
+  const catalog = JSON.parse(readFileSync(path, 'utf8'));
+  const endpoints = catalog.endpoints || [];
+  if (!endpoints.length) throw new Error(`${path} contains no endpoints`);
+
+  const notes = [];
+  const seen = new Set();
+  let skipped = 0;
+
+  const insProvider = db.prepare('insert into providers (id, name, description, url, docs_url, base_url, auth) values (?,?,?,?,?,?,?) on conflict(id) do update set name=excluded.name, description=excluded.description, docs_url=coalesce(excluded.docs_url, providers.docs_url), base_url=coalesce(excluded.base_url, providers.base_url), auth=coalesce(excluded.auth, providers.auth)');
+  const insCategory = db.prepare('insert into categories (id, name, description) values (?,?,?) on conflict(id) do update set name=excluded.name');
+  const insEndpoint = db.prepare(`
+    insert into endpoints (id, provider_id, name, description, price_micros, category, tags, input_schema, handler, kind, spec, source, upstream_id, retired, price_type)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)
+    on conflict(id) do update set
+      provider_id=excluded.provider_id, name=excluded.name, description=excluded.description,
+      price_micros=excluded.price_micros, category=excluded.category, tags=excluded.tags,
+      input_schema=excluded.input_schema, kind=excluded.kind, spec=excluded.spec,
+      source=excluded.source, upstream_id=excluded.upstream_id, retired=0,
+      price_type=excluded.price_type`);
+
+  const stats = { providers: 0, categories: 0, inserted: 0, skipped: 0, retired: 0, complete: catalog.complete !== false };
+
+  tx(db, () => {
+    // Assume every harvested row is stale; each row this run inserts un-retires
+    // itself. Nothing is ever deleted: a run may reference the row, and run
+    // history is financial history.
+    db.prepare("update endpoints set retired = 1 where source = 'monid-odp'").run();
+
+    for (const p of catalog.providers || []) {
+      const cfg = PROVIDER_CONFIG[p.id] || null;
+      insProvider.run(
+        p.id,
+        p.name || p.id,
+        (p.description || '').slice(0, 2000),
+        cfg?.base_url || null,
+        cfg?.docs_url || null,
+        cfg?.base_url || null,
+        cfg?.auth ? JSON.stringify(cfg.auth) : null
+      );
+      stats.providers += 1;
+    }
+
+    for (const c of catalog.categories || []) {
+      insCategory.run(c.id, c.name || c.id, c.description || null);
+      stats.categories += 1;
+    }
+
+    for (const e of endpoints) {
+      if (!e.provider_id) { skipped += 1; continue; }
+      const rawPath = e.path || null;
+      const path = rawPath ? rewritePath(rawPath, PROVIDER_CONFIG[e.provider_id]) : null;
+      const base = path || e.name || e.upstream_id;
+      let id = `${slug(e.provider_id)}--${slug(base)}`;
+      if (seen.has(id)) { let n = 2; while (seen.has(`${id}_${n}`)) n += 1; id = `${id}_${n}`; }
+      seen.add(id);
+
+      const { schema, placement, flat, notes: n } = normalizeInput(e.input);
+      notes.push(n);
+
+      const method = (e.method || 'POST').toUpperCase();
+      const spec = {
+        method,
+        path: path || '',
+        query: flat ? (method === 'GET' ? Object.keys(schema.properties) : []) : placement.query,
+        body: flat ? (method === 'GET' ? [] : Object.keys(schema.properties)) : placement.body,
+        pathParams: flat ? [] : placement.path,
+        header: flat ? [] : placement.header,
+      };
+
+      insEndpoint.run(
+        id,
+        e.provider_id,
+        (e.name || e.upstream_id || id).slice(0, 300),
+        (e.description || '').slice(0, 4000),
+        Number.isFinite(e.price_micros) ? e.price_micros : 0,
+        e.category || 'uncategorized',
+        JSON.stringify(Array.isArray(e.tags) ? e.tags.slice(0, 12) : []),
+        JSON.stringify(schema),
+        'http',
+        'http',
+        JSON.stringify(spec),
+        'monid-odp',
+        e.upstream_id || null,
+        e.price_type || null
+      );
+      stats.inserted += 1;
+    }
+
+    stats.retired = db.prepare("select count(*) c from endpoints where source = 'monid-odp' and retired = 1").get().c;
+    db.prepare("insert into meta (k, v) values ('catalog_complete', ?) on conflict(k) do update set v = excluded.v")
+      .run(catalog.complete === false ? 'false' : 'true');
+    db.prepare("insert into meta (k, v) values ('harvested_at', ?) on conflict(k) do update set v = excluded.v")
+      .run(catalog.harvested_at || '');
+  });
+
+  stats.skipped = skipped;
+  stats.schema_coverage = summarizeNotes(notes);
+  stats.harvested_at = catalog.harvested_at || null;
+  if (verbose) {
+    const total = db.prepare('select count(*) c from endpoints').get().c;
+    const http = db.prepare("select count(*) c from endpoints where kind = 'http'").get().c;
+    stats.catalog_total = total;
+    stats.connector_total = http;
+  }
+  return stats;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const db = openDb(process.env.OPENOID_DB || 'data/openoid.db');
+  const out = ingestCatalog(db, { path: process.argv[2] || 'data/catalog.json', verbose: true });
+  console.log(JSON.stringify(out, null, 2));
+  db.close();
+}
