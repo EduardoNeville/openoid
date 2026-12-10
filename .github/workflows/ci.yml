@@ -14,9 +14,9 @@ concurrency:
 
 jobs:
   test:
-    # Public repository: standard GitHub-hosted minutes are free, and the
-    # Docker-capable self-hosted runner must not be exposed to fork pull requests.
-    runs-on: ubuntu-latest
+    # Self-hosted by request. This repository is public, so fork pull requests
+    # that run workflows execute on the host.
+    runs-on: [self-hosted, linux, x64, phalanx]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
