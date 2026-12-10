@@ -1,0 +1,21 @@
+[Unit]
+Description=Openoid — self-hosted tool marketplace (catalog + metered gateway + UI)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/projects/openoid
+# Bind to loopback by default. To serve over a private network, put
+# HOST=<your address> in ~/.config/openoid/env (read below) instead of editing this file.
+Environment=HOST=127.0.0.1
+Environment=PORT=8890
+EnvironmentFile=-%h/.config/openoid/env
+ExecStart=/usr/bin/env node src/server.mjs
+Restart=on-failure
+RestartSec=2
+StandardOutput=append:%h/.local/state/openoid.log
+StandardError=append:%h/.local/state/openoid.log
+
+[Install]
+WantedBy=default.target
