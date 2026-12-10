@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Public repository: standard GitHub-hosted minutes are free, and the
+    # Docker-capable self-hosted runner must not be exposed to fork pull requests.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Metering and catalog smoke
+        run: npm test
+
+      - name: Catalog QA
+        run: node test/catalog.test.mjs
+
+      - name: Connector executor
+        run: node test/executor.test.mjs
