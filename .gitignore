@@ -1,0 +1,20 @@
+node_modules/
+*.log
+.pi/
+
+# local runtime state and secrets
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/demo-key.txt
+data/catalog.base.json
+data/harvest/
+data/harvest-gap/
+
+# bulky reverse-engineering evidence (screenshots, raw captures, script dumps)
+evidence/
+
+# scratch
+*.tmp
+r3.json
+data/catalog-gap.json
