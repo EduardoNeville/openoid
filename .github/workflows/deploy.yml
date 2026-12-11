@@ -114,8 +114,10 @@ jobs:
           if [ "$has_pending" -eq 1 ]; then
             docker run --rm -u 0:0 -v "$CONFIG_ROOT:/work" \
               alpine:3.21 rm -f /work/cloudflared/.openoid-ingress.pending
+            docker restart cloudflare
+          else
+            echo "local ingress already has $OPENOID_HOST; skipping the tunnel restart"
           fi
-          docker restart cloudflare
 
       - name: Create the DNS route
         run: |
@@ -132,7 +134,10 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in $(seq 1 30); do
-            body="$(curl -fsS --max-time 15 "https://$OPENOID_HOST/" || true)"
+            # The host resolver can hold a long negative cache from before the DNS
+            # record existed. Resolve through Cloudflare DoH so a deploy does not
+            # fail on a stale local cache.
+            body="$(curl -fsS --max-time 15 --doh-url https://cloudflare-dns.com/dns-query "https://$OPENOID_HOST/" || true)"
             if printf '%s' "$body" | grep -q 'Openoid'; then
               echo "Openoid is reachable at https://$OPENOID_HOST/"
               exit 0

@@ -23,19 +23,29 @@ flowchart LR
 | `deploy/cloudflare-ingress.sh` | Idempotently inserts the one hostname before the `http_status:404` catch-all |
 | `.github/workflows/deploy.yml` | Builds on every PR/main push, deploys only on main push or manual dispatch |
 
-## One-time runner start
+## Runner
 
-The self-hosted runner `phalanx-EduardoNeville-openoid` is currently offline.
-It must run as root and the `install` command takes the run-as user as its
-second argument (verified in `svc.sh`):
+The self-hosted runner `phalanx-EduardoNeville-openoid` is online. It was
+started once as a detached process, so after a reboot it must be started again
+or installed as a service. `svc.sh` requires root and its `install` command
+takes the run-as user as the second argument (verified in `svc.sh`):
 
 ```bash
 cd /opt/actions-runner/EduardoNeville-openoid && sudo ./svc.sh install ghrunner && sudo ./svc.sh start
 ```
 
-Check it with `sudo ./svc.sh status`. Until it is running, the deploy job stays
-queued and the site is not live; the build job still runs on GitHub-hosted
-runners and validates the image.
+Check it with `sudo ./svc.sh status`. The site does not depend on the runner;
+the runner is needed only to build and deploy future changes.
+
+## Tunnel management
+
+The `01627bec-9f81-4672-9452-5e748bbdd4c2` tunnel is managed from the
+Cloudflare dashboard, not from the local `config.yml`. The live ingress is the
+remote configuration; `deepblue-flux/cloudflared/config.yml` is a fallback that
+is ignored while remote management is enabled. The Openoid hostname was added
+to the remote ingress on 2026-12-11. If the tunnel is ever switched back to a
+local configuration, `deploy/cloudflare-ingress.sh` provides the matching
+entry.
 
 ## Deploy
 
@@ -45,10 +55,10 @@ runners and validates the image.
   and `:sha-<commit>`, then deploys the exact SHA image.
 - `workflow_dispatch` does the same for the selected ref.
 - The deploy job pulls the SHA image, runs `docker compose -f deploy/docker-compose.yml up -d`
-  with `OPENOID_TAG=sha-<commit>`, edits only the Openoid ingress block,
+  with `OPENOID_TAG=sha-<commit>`, edits only the local fallback ingress block,
   validates it when cloudflared supports `tunnel ingress validate`, restarts
-  cloudflared, creates the DNS route, and curls the public URL until the
-  Openoid HTML appears.
+  cloudflared only if that file changed, creates the DNS route, and curls the
+  public URL through Cloudflare DoH until the Openoid HTML appears.
 
 ## First boot
 
