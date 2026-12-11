@@ -8,12 +8,13 @@ Runs on this machine at **http://localhost:8890** as a user
 systemd service. Zero runtime dependencies — Node built-ins only (`node:sqlite`,
 `node:http`, `fetch`).
 
-**4,456 endpoints from 117 providers** across 67 categories: 11 native handlers
-that work with no credentials, plus 4,445 catalog endpoints executed through a
-declarative HTTP connector layer. 12 providers have a researched connector
-(`base_url` + auth scheme), covering 2,413 endpoints; they run as soon as that
-provider's credential is in the environment, and return `provider_not_configured`
-— unbilled — until then.
+**4,463 endpoints from 118 providers** across 67 categories: 11 native handlers
+that work with no credentials, 4,445 catalog endpoints executed through a
+declarative HTTP connector layer, and 7 curated MobyRick endpoints that also run
+credential-free. 13 providers have a researched connector (`base_url` + auth
+scheme), covering 2,420 endpoints; they run as soon as that provider's credential
+is in the environment, and return `provider_not_configured` — unbilled — until
+then. The MobyRick connectors need no credential at all.
 
 Catalog coverage is **99.8%** of what the upstream advertises (4,445 of 4,455 at
 last merge), bounded by how many indexed queries exist, not by our patience —
@@ -33,6 +34,10 @@ agent ──► discover ──► inspect ──► run ──► wallet debite
 - **4,445 catalog endpoints** (harvested from monid's credential-free ODP API) run
   through one declarative executor: method, path, query/body split and auth style
   come from the catalog record plus a per-provider config. No per-endpoint code.
+- **7 curated MobyRick endpoints** (SEC reporting-owner search, positions, entity
+  graph, changes, moves, graph walk, coverage) come from `data/catalog.local.json`
+  and survive a re-harvest. The `/mcp` directory lists MCP servers, including
+  MobyRick's seven-tool stdio server.
 - **Metering you can audit.** The price is debited before the handler runs and
   refunded in full on failure. `Idempotency-Key` returns the original run instead
   of billing twice. Every movement lands in a `ledger` table.
@@ -50,6 +55,9 @@ agent ──► discover ──► inspect ──► run ──► wallet debite
 | `src/catalog.mjs` | the native marketplace: providers, endpoints, prices, input schemas |
 | `src/executor.mjs` | the generic HTTP connector: request building, auth, SSRF guard, caps |
 | `src/providers.config.mjs` | per-provider `base_url` / auth scheme / path rewrite |
+| `data/catalog.local.json` | curated endpoints outside the harvest (MobyRick) |
+| `data/mcp-servers.json` | MCP directory seed: public and local servers |
+| `src/mcp-directory.mjs` | validates and filters the MCP directory |
 | `src/schema.mjs` | flattens ODP parameter groups into one enforceable input schema |
 | `src/ingest.mjs` | loads `data/catalog.json` into SQLite (tombstones stale rows) |
 | `tools/harvest-odp.mjs` | harvests the catalog from monid's ODP API |
@@ -64,11 +72,11 @@ agent ──► discover ──► inspect ──► run ──► wallet debite
 ## Run it
 
 ```bash
-node src/seed.mjs owner@local 5     # seed native catalog, create an account with $5
+node src/seed.mjs owner@local 5     # native catalog + curated local endpoints, account with $5
 node tools/harvest-odp.mjs          # optional: re-harvest the catalog (~20 min)
 node tools/enrich-catalog.mjs       # attach the price model (fixed/metered/quote)
-node src/ingest.mjs                 # load data/catalog.json into SQLite
-npm test                            # metering + catalog + connector self-checks
+node src/ingest.mjs                 # load data/catalog.json + data/catalog.local.json
+npm test                            # metering smoke; test/ also has catalog, executor and MCP checks
 HOST=0.0.0.0 PORT=8890 node src/server.mjs
 ```
 
@@ -105,7 +113,8 @@ curl -s -X POST .../v1/run -H "Authorization: Bearer $KEY" \
 ```
 
 Other routes: `GET /v1/wallet`, `GET /v1/runs/{id}`, `GET /v1/runs`,
-`GET /public/v1/{stats,endpoints,providers,categories,runs}`, `GET /openapi.json`
+`GET /public/v1/{stats,endpoints,providers,categories,runs,mcp-servers}`,
+`GET /public/v1/mcp-servers/{id}`, `GET /openapi.json`
 (generated from the catalog), `GET /llms.txt`, `GET /SKILL.md`.
 
 Status codes: `400` invalid input (with per-field issues), `401` missing key,
@@ -129,6 +138,24 @@ Registered in `.pi/mcp.json` as `openoid` (5 tools, project scope):
 ```
 
 Without `OPENOID_API_KEY` it falls back to the demo key in `data/demo-key.txt`.
+
+## MCP directory
+
+`/mcp` lists MCP servers you can attach to an agent, separate from the priced
+endpoint catalog. The seed is `data/mcp-servers.json`; `GET /public/v1/mcp-servers`
+serves it and `GET /public/v1/mcp-servers/{id}` serves one entry. Filters:
+`visibility=public|local` and `q=`.
+
+- **public:** MobyRick.
+- **local (listed, not remotely executable):** Voicebox at `127.0.0.1:17493/mcp`,
+  Openoid's own stdio server, and OpenBot's `pi-web-access`, `local-gpu` and
+  `computer_use`.
+
+MobyRick is also a first-class marketplace provider: seven credential-free HTTP
+endpoints in `data/catalog.local.json` (the six MCP proxy routes plus
+`/api/health` for coverage). `src/seed.mjs`, `src/server.mjs`, `src/mcp.mjs` and
+`src/ingest.mjs` load the overlay; rows are tagged `source='local'`, so a monid
+re-harvest never retires them.
 
 ## Design decisions worth knowing
 

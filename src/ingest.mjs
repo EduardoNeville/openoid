@@ -129,9 +129,106 @@ export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false 
   return stats;
 }
 
+// Curated endpoints that are not in the harvested catalog, e.g. MobyRick.
+// They are inserted with source 'local', which the re-harvest never retires.
+// The file uses the same grouped input shape as data/catalog.json, plus an
+// optional `query_map` when the public parameter name differs from the upstream.
+export function ingestLocal(db, { path = 'data/catalog.local.json', verbose = false } = {}) {
+  const catalog = JSON.parse(readFileSync(path, 'utf8'));
+  const endpoints = catalog.endpoints || [];
+  if (!endpoints.length) throw new Error(`${path} contains no endpoints`);
+
+  const notes = [];
+  const seen = new Set();
+  let inserted = 0;
+
+  const insProvider = db.prepare('insert into providers (id, name, description, url, docs_url, base_url, auth) values (?,?,?,?,?,?,?) on conflict(id) do update set name=excluded.name, description=excluded.description, url=coalesce(excluded.url, providers.url), docs_url=coalesce(excluded.docs_url, providers.docs_url), base_url=coalesce(excluded.base_url, providers.base_url), auth=coalesce(excluded.auth, providers.auth)');
+  const insCategory = db.prepare('insert into categories (id, name, description) values (?,?,?) on conflict(id) do update set name=excluded.name');
+  const insEndpoint = db.prepare(`
+    insert into endpoints (id, provider_id, name, description, price_micros, category, tags, input_schema, handler, kind, spec, source, upstream_id, retired, price_type)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)
+    on conflict(id) do update set
+      provider_id=excluded.provider_id, name=excluded.name, description=excluded.description,
+      price_micros=excluded.price_micros, category=excluded.category, tags=excluded.tags,
+      input_schema=excluded.input_schema, handler=excluded.handler, kind=excluded.kind,
+      spec=excluded.spec, source=excluded.source, upstream_id=excluded.upstream_id,
+      retired=0, price_type=excluded.price_type`);
+
+  tx(db, () => {
+    for (const p of catalog.providers || []) {
+      const cfg = PROVIDER_CONFIG[p.id] || null;
+      insProvider.run(
+        p.id,
+        p.name || p.id,
+        (p.description || '').slice(0, 2000),
+        p.url || cfg?.base_url || null,
+        cfg?.docs_url || p.docs_url || null,
+        cfg?.base_url || null,
+        cfg?.auth ? JSON.stringify(cfg.auth) : null
+      );
+    }
+
+    for (const c of catalog.categories || []) {
+      insCategory.run(c.id, c.name || c.id, c.description || null);
+    }
+
+    for (const e of endpoints) {
+      if (!e.provider_id || !e.path) continue;
+      const id = e.id || `${slug(e.provider_id)}--${slug(e.path)}`;
+      if (seen.has(id)) throw new Error(`${path}: duplicate local endpoint id ${id}`);
+      seen.add(id);
+
+      const { schema, placement, flat, notes: n } = normalizeInput(e.input);
+      notes.push(n);
+
+      const method = (e.method || 'GET').toUpperCase();
+      const spec = {
+        method,
+        path: e.path,
+        query: flat ? (method === 'GET' ? Object.keys(schema.properties) : []) : placement.query,
+        body: flat ? (method === 'GET' ? [] : Object.keys(schema.properties)) : placement.body,
+        pathParams: flat ? [] : placement.path,
+        header: flat ? [] : placement.header,
+      };
+      if (e.query_map && typeof e.query_map === 'object') spec.queryMap = e.query_map;
+
+      insEndpoint.run(
+        id,
+        e.provider_id,
+        (e.name || id).slice(0, 300),
+        (e.description || '').slice(0, 4000),
+        Number.isFinite(e.price_micros) ? e.price_micros : 0,
+        e.category || 'uncategorized',
+        JSON.stringify(Array.isArray(e.tags) ? e.tags.slice(0, 12) : []),
+        JSON.stringify(schema),
+        'http',
+        'http',
+        JSON.stringify(spec),
+        'local',
+        e.upstream_id || e.path,
+        e.price_type || 'fixed'
+      );
+      inserted += 1;
+    }
+  });
+
+  const stats = {
+    providers: (catalog.providers || []).length,
+    categories: (catalog.categories || []).length,
+    inserted,
+    schema_coverage: summarizeNotes(notes),
+  };
+  if (verbose) {
+    stats.catalog_total = db.prepare('select count(*) c from endpoints').get().c;
+    stats.connector_total = db.prepare("select count(*) c from endpoints where kind = 'http'").get().c;
+  }
+  return stats;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const db = openDb(process.env.OPENOID_DB || 'data/openoid.db');
   const out = ingestCatalog(db, { path: process.argv[2] || 'data/catalog.json', verbose: true });
+  out.local = ingestLocal(db, { verbose: true });
   console.log(JSON.stringify(out, null, 2));
   db.close();
 }

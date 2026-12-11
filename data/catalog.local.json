@@ -1,0 +1,247 @@
+{
+  "generated_at": "2026-12-11",
+  "note": "Curated endpoints that are not part of the monid-odp harvest. They are ingested with source 'local', so a re-harvest never retires or replaces them.",
+  "providers": [
+    {
+      "id": "mobyrick",
+      "name": "MobyRick",
+      "description": "Person-level SEC disclosure: reporting-owner search, positions, entity graphs, filing changes and position history, with provenance on every edge.",
+      "url": "https://mobyrick.eduardoneville.com",
+      "docs_url": "https://github.com/EduardoNeville/mobyrick/blob/master/docs/mcp.md"
+    }
+  ],
+  "categories": [
+    {
+      "id": "finance",
+      "name": "Finance",
+      "description": "SEC disclosure, ownership and market data."
+    }
+  ],
+  "endpoints": [
+    {
+      "id": "mobyrick--search",
+      "provider_id": "mobyrick",
+      "name": "SEC reporting-owner search",
+      "description": "Find a person or entity among SEC reporting owners by name, ticker, CUSIP, accession or full CIK. Returns CIK, issuer and filing counts, lanes and badges.",
+      "method": "GET",
+      "path": "/api/search",
+      "price_micros": 1000,
+      "category": "finance",
+      "tags": ["sec", "ownership", "people"],
+      "price_type": "fixed",
+      "query_map": { "query": "q" },
+      "input": {
+        "queryParams": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["query"],
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Name, surname, ticker, CUSIP, accession, or a full CIK (all its digits)."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "description": "Maximum results to return."
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mobyrick--person",
+      "provider_id": "mobyrick",
+      "name": "Person disclosure perimeter",
+      "description": "Identity, issuers, positions by gate and value, and the four disclosure lanes with status and blind spots for one reporting owner.",
+      "method": "GET",
+      "path": "/api/person/{cik}",
+      "price_micros": 2000,
+      "category": "finance",
+      "tags": ["sec", "ownership", "13f", "form4"],
+      "price_type": "fixed",
+      "input": {
+        "pathParams": {
+          "type": "object",
+          "required": ["cik"],
+          "properties": {
+            "cik": {
+              "type": "string",
+              "pattern": "^[0-9]{1,10}$",
+              "description": "10-digit SEC CIK, zero-padded."
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mobyrick--entity_graph",
+      "provider_id": "mobyrick",
+      "name": "Entity graph",
+      "description": "Person-centred graph of issuers, co-filers, Form D funds, 13F managers and footnote vehicles. Every edge carries role, confidence and evidence.",
+      "method": "GET",
+      "path": "/api/entity-graph/{cik}",
+      "price_micros": 3000,
+      "category": "finance",
+      "tags": ["sec", "graph", "ownership"],
+      "price_type": "fixed",
+      "input": {
+        "pathParams": {
+          "type": "object",
+          "required": ["cik"],
+          "properties": {
+            "cik": {
+              "type": "string",
+              "pattern": "^[0-9]{1,10}$",
+              "description": "10-digit SEC CIK, zero-padded."
+            }
+          }
+        },
+        "queryParams": {
+          "type": "object",
+          "properties": {
+            "deep": {
+              "type": "boolean",
+              "default": false,
+              "description": "Include the cached 13D/G co-reporting group (slower)."
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mobyrick--changes",
+      "provider_id": "mobyrick",
+      "name": "Record changes since a date",
+      "description": "New filings, new graph links and a snapshot diff of added or removed edges since an ISO date. The first call is a baseline.",
+      "method": "GET",
+      "path": "/api/changes/{cik}",
+      "price_micros": 1000,
+      "category": "finance",
+      "tags": ["sec", "filings", "monitoring"],
+      "price_type": "fixed",
+      "input": {
+        "pathParams": {
+          "type": "object",
+          "required": ["cik"],
+          "properties": {
+            "cik": {
+              "type": "string",
+              "pattern": "^[0-9]{1,10}$",
+              "description": "10-digit SEC CIK, zero-padded."
+            }
+          }
+        },
+        "queryParams": {
+          "type": "object",
+          "properties": {
+            "since": {
+              "type": "string",
+              "format": "date",
+              "description": "ISO date YYYY-MM-DD; default 90 days ago."
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mobyrick--moves",
+      "provider_id": "mobyrick",
+      "name": "Position history",
+      "description": "Form 4 trades at the filed price and quarter-over-quarter 13F book moves with quarter-end implied price, newest first.",
+      "method": "GET",
+      "path": "/api/moves/{cik}",
+      "price_micros": 1500,
+      "category": "finance",
+      "tags": ["sec", "trades", "holdings"],
+      "price_type": "fixed",
+      "input": {
+        "pathParams": {
+          "type": "object",
+          "required": ["cik"],
+          "properties": {
+            "cik": {
+              "type": "string",
+              "pattern": "^[0-9]{1,10}$",
+              "description": "10-digit SEC CIK, zero-padded."
+            }
+          }
+        },
+        "queryParams": {
+          "type": "object",
+          "properties": {
+            "since": {
+              "type": "string",
+              "format": "date",
+              "description": "ISO date YYYY-MM-DD; omit for all history."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 200,
+              "description": "Maximum moves to return."
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mobyrick--walk",
+      "provider_id": "mobyrick",
+      "name": "Walk the entity graph",
+      "description": "Follow stored edges from one CIK or CUSIP node, out, in or both. Each path carries its weakest edge confidence; truncated walks say so.",
+      "method": "GET",
+      "path": "/api/walk",
+      "price_micros": 3000,
+      "category": "finance",
+      "tags": ["sec", "graph", "research"],
+      "price_type": "fixed",
+      "input": {
+        "queryParams": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "10-digit CIK, a p:/c: CIK node id, or k:<CUSIP>."
+            },
+            "depth": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4,
+              "default": 2
+            },
+            "direction": {
+              "type": "string",
+              "enum": ["out", "in", "both"],
+              "default": "out",
+              "description": "Follow edges away from the start, into it, or both."
+            },
+            "max_nodes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 200
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mobyrick--coverage",
+      "provider_id": "mobyrick",
+      "name": "Build coverage and health",
+      "description": "Store counts, quarters covered, filer and submission totals, crosswalk size and the checks this build could not make. Free health probe.",
+      "method": "GET",
+      "path": "/api/health",
+      "price_micros": 0,
+      "category": "finance",
+      "tags": ["sec", "health", "free"],
+      "price_type": "fixed",
+      "input": {}
+    }
+  ]
+}

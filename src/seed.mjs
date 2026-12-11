@@ -1,8 +1,10 @@
 import { open, createAccount, topUp } from './db.mjs';
 import { seed, stats } from './core.mjs';
+import { ingestLocal } from './ingest.mjs';
 
 const db = open(process.env.OPENOID_DB || 'data/openoid.db');
 const seeded = seed(db);
+const local = ingestLocal(db);
 
 const email = process.argv[2] || 'owner@local';
 const usd = Number(process.argv[3] || 5);
@@ -16,4 +18,4 @@ if (existing) {
   account = createAccount(db, { email, balanceMicros: Math.round(usd * 1e6) });
 }
 
-console.log(JSON.stringify({ seeded, account, stats: stats(db) }, null, 2));
+console.log(JSON.stringify({ seeded, local, account, stats: stats(db) }, null, 2));

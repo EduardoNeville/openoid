@@ -88,6 +88,13 @@ export const PROVIDER_CONFIG = {
     auth: { in: 'none' },
     docs_url: 'https://api.kadec0.xyz/openapi.json',
   },
+  // 7 curated endpoints — public SEC disclosure API, no credential; the
+  // stdio MCP server proxies the same routes (docs/mcp.md in that repo).
+  mobyrick: {
+    base_url: 'https://mobyrick.eduardoneville.com',
+    auth: { in: 'none' },
+    docs_url: 'https://github.com/EduardoNeville/mobyrick/blob/master/docs/mcp.md',
+  },
 };
 
 // Unknown providers stay unconfigured: no base_url, no credential, no call.
