@@ -67,6 +67,10 @@ export async function executeHttp({ spec, provider, input }) {
   const queryNames = s.query ?? [];
   const bodyNames = s.body ?? [];
   const pathNames = s.pathParams ?? [];
+  const queryMap = s.queryMap ?? null;
+  if (queryMap !== null && (typeof queryMap !== 'object' || Array.isArray(queryMap))) {
+    throw fail('invalid_spec', 'spec.queryMap must be an object', { field: 'queryMap' });
+  }
 
   // ------------------------------------------------------------ URL
   let suffix = s.path.startsWith('/') ? s.path : `/${s.path}`;
@@ -89,7 +93,10 @@ export async function executeHttp({ spec, provider, input }) {
   for (const name of queryNames) {
     const value = fields[name];
     if (value === undefined || value === null) continue;
-    for (const item of Array.isArray(value) ? value : [value]) url.searchParams.append(name, String(item));
+    // A curated endpoint may expose the tool's parameter name while the upstream
+    // uses another (MobyRick's MCP `query` is the HTTP `q`).
+    const param = typeof queryMap?.[name] === 'string' && queryMap[name] ? queryMap[name] : name;
+    for (const item of Array.isArray(value) ? value : [value]) url.searchParams.append(param, String(item));
   }
 
   // ------------------------------------------------------------ request head
