@@ -141,7 +141,7 @@ function card(e, provMap, index) {
   return `<article class="card">
     <div class="card-no" aria-hidden="true">${String(index).padStart(3, '0')}</div>
     <div class="card-body">
-      <div class="provider">${kindBadge(e)} <a href="/p/${enc(e.provider_id)}">${esc(p?.name || e.provider_id)}</a><span class="sep">/</span><a href="/c/${enc(e.category)}">${esc(e.category)}</a></div>
+      <div class="provider">${kindBadge(e)} <a href="/p/${enc(e.provider_id)}">${esc(p?.name || e.provider_id)}</a><a class="cat-link" href="/c/${enc(e.category)}"><span class="sep">/</span>${esc(e.category)}</a></div>
       <h3><a href="/e/${enc(e.id)}">${esc(e.name)}</a></h3>
       <p>${esc(e.description || 'No description.')}</p>
       <div class="foot"><span class="tags">${tags}</span></div>
@@ -389,19 +389,20 @@ async function viewBrowse(mode, id, params) {
       ${controls}
     </header>`;
   } else {
+    const badges = [configuredBadge(prov?.configured), prov?.docs_url ? external(prov.docs_url, 'provider docs') : ''].filter(Boolean).join(' ');
     header = `<header class="page-head">
       <div class="eyebrow"><a href="/">Marketplace</a> / provider</div>
-      <h1 class="page-title">${esc(prov?.name || provider)} ${configuredBadge(prov?.configured)}</h1>
+      <h1 class="page-title">${esc(prov?.name || provider)}</h1>
       <p class="lede">${esc(prov?.description || '')}</p>
+      ${badges ? `<div class="badge-row">${badges}</div>` : ''}
       <div class="mini-stats">
         <span class="mono">${num(prov?.endpoint_count ?? total)}</span> <span class="muted">endpoints</span>
         <span class="muted">·</span>
         <span class="mono">${money(prov?.from_micros)}</span> <span class="muted">${money(prov?.from_micros) === 'free' ? 'to start' : 'from'}</span>
-        ${prov?.docs_url ? `<span class="muted">·</span> ${external(prov.docs_url, 'provider docs')}` : ''}
       </div>
       ${controls}
-      ${prov?.configured === false ? `<div class="notice warn">No credentials are configured for this provider on this instance. Connector endpoints are listed, but their runs fail with <code>provider_not_configured</code> and are refunded.</div>` : ''}
-    </header>`;
+    </header>
+    ${prov?.configured === false ? `<div class="notice warn"><strong>Provider not configured.</strong> Connector endpoints are listed, but their runs fail with <code>provider_not_configured</code> and are refunded.</div>` : ''}`;
   }
 
   const allCount = stats?.endpoint_count ?? (catItems.length ? catItems.reduce((a, c) => a + (Number(c.endpoint_count) || 0), 0) : total);
@@ -419,8 +420,8 @@ async function viewBrowse(mode, id, params) {
     if (activeCat && !indexCats.some((c) => c.id === category)) indexCats.push(activeCat);
   }
   const restIndex = catItems.filter((c) => !indexCats.some((t) => t.id === c.id));
-  const chips = mode === 'provider' ? '' : `<section class="subjects" aria-label="subjects">
-    <div class="subjects-head"><span class="eyebrow">Subjects</span><span class="small muted">${num(catItems.length)} categories</span></div>
+  const chips = mode === 'provider' ? '' : `<section class="subjects" aria-labelledby="subjects-title">
+    <div class="subjects-head"><h2 class="eyebrow" id="subjects-title">Subjects</h2><span class="small muted">${num(catItems.length)} categories</span></div>
     <div class="cat-index desktop-only">
       <a class="cat-row all ${!category ? 'on' : ''}" href="${esc(chipHref(''))}" data-href="${esc(chipHref(''))}"><span class="cat-name">All tools</span><span class="cat-leader" aria-hidden="true"></span><span class="cat-count">${num(allCount)}</span></a>
       ${indexCats.map(catRow).join('')}
@@ -437,7 +438,7 @@ async function viewBrowse(mode, id, params) {
 
   const clearHref = href({ q: undefined, page: undefined });
   const resultsHead = `<div class="results-head">
-    <div class="mono small">${total ? `${num(start)}–${num(end)} of <strong>${num(total)}</strong>` : '0 results'}${q ? ` for “${esc(q)}”` : ''}${q ? ` · <a href="${esc(clearHref)}" data-href="${esc(clearHref)}">clear</a>` : ''}</div>
+    <div class="mono small">${total ? `${num(start)}–${num(end)} of <strong>${num(total)}</strong>` : '0 results'}${q ? ` for <span class="query">“${esc(q)}”</span>` : ''}${q ? ` · <a href="${esc(clearHref)}" data-href="${esc(clearHref)}">clear</a>` : ''}</div>
     <div class="small muted">${pages > 1 ? `page ${num(page)} / ${num(pages)}` : ''}</div>
   </div>`;
 
@@ -488,7 +489,7 @@ async function viewEndpoint(id) {
   const inputExample = JSON.stringify(sampleInput(schema));
   const origin = location.origin;
 
-  statusText.textContent = `${e.id} · ${priceLabel(e)}`;
+  statusText.textContent = `${providerName} · ${priceLabel(e)}`;
 
   const sourceLink = external(e.source, 'upstream');
   const source = sourceLink ? ` · ${sourceLink}` : '';
@@ -503,34 +504,29 @@ async function viewEndpoint(id) {
       <p class="lede">${esc(e.description || '')}</p>
       <div class="badge-row">${kindBadge(e)} ${configuredBadge(configured)} <a class="small" href="/c/${enc(e.category)}">${esc(e.category)}</a>${source}</div>
       <div class="stats compact">
-        <div class="stat"><div class="n mono">${priceLabel(e)}</div><div class="l">${e.price_type === 'fixed' ? 'per call' : esc(e.price_type)}</div></div>
+        <div class="stat"><div class="n mono">${priceLabel(e)}</div><div class="l">${e.price_type === 'fixed' || e.price_type === 'free' ? 'per call' : esc(e.price_type)}</div></div>
         <div class="stat"><div class="n">${num((Array.isArray(e.tags) ? e.tags : []).length)}</div><div class="l">tags</div></div>
         <div class="stat"><div class="n">${num(entries.length)}</div><div class="l">input fields</div></div>
-        ${req ? `<div class="stat"><div class="n mono">${esc(req.method || 'GET')}</div><div class="l">${esc(req.path || '')}</div></div>` : ''}
       </div>
     </header>
     ${notConfigured}
-    <div class="split" style="margin-top:18px">
-      <div class="panel">
-        <div class="row" style="justify-content:space-between;margin-bottom:12px">
-          <h2 class="panel-title">Run it</h2>
-          ${configuredBadge(configured)}
-        </div>
-        <form id="runform" data-endpoint="${esc(e.id)}" data-provider="${esc(providerName)}" data-price="${esc(e.price_micros)}" data-schema="${esc(encodeURIComponent(JSON.stringify(schema)))}">
-          ${entries.length
-            ? `<div class="fields">${fields}</div>`
-            : '<div class="notice">No input required — this endpoint runs with an empty object.</div>'}
-          <div class="row" style="margin-top:14px">
-            <button type="submit" id="runbtn">Run · ${priceLabel(e)}</button>
-            <span class="small muted">${KEY ? 'using your key' : 'using the shared demo key'}</span>
-          </div>
-        </form>
-        <div id="runout" aria-live="polite"></div>
-      </div>
-      <div>
+    <div class="split endpoint-split">
+      <div class="endpoint-main">
         <div class="panel">
-          <h2 class="panel-title">Input schema</h2>
-          <pre class="json">${esc(JSON.stringify(schema, null, 2))}</pre>
+          <div class="panel-head">
+            <h2 class="panel-title">Run it</h2>
+            ${configuredBadge(configured)}
+          </div>
+          <form id="runform" data-endpoint="${esc(e.id)}" data-provider="${esc(providerName)}" data-price="${esc(e.price_micros)}" data-schema="${esc(encodeURIComponent(JSON.stringify(schema)))}">
+            ${entries.length
+              ? `<div class="fields">${fields}</div>`
+              : '<div class="notice">No input required — this endpoint runs with an empty object.</div>'}
+            <div class="row run-actions">
+              <button type="submit" id="runbtn">Run · ${priceLabel(e)}</button>
+              <span class="small muted">${KEY ? 'using your key' : 'using the shared demo key'}</span>
+            </div>
+          </form>
+          <div id="runout" aria-live="polite"></div>
         </div>
         <div class="panel">
           <h2 class="panel-title">Call it</h2>
@@ -539,6 +535,10 @@ async function viewEndpoint(id) {
   -H 'content-type: application/json' \\
   -d '{"endpoint":"${esc(e.id)}","input":${esc(inputExample)}}'</pre>
         </div>
+      </div>
+      <div class="panel">
+        <h2 class="panel-title">Input schema</h2>
+        <pre class="json">${esc(JSON.stringify(schema, null, 2))}</pre>
       </div>
     </div>`;
 }
@@ -552,15 +552,16 @@ async function viewRuns() {
       <h1 class="page-title">Run log</h1>
       <p class="lede">Every metered call this instance has served. Inputs and outputs stay with their account.</p>
     </header>
-    <div class="panel" style="margin-top:18px"><table>
-      <thead><tr><th>run</th><th>endpoint</th><th>status</th><th>cost</th><th>ms</th><th>when</th></tr></thead>
+    <div class="panel" style="margin-top:18px"><table class="table-stack">
+      <thead><tr><th scope="col">run</th><th scope="col">endpoint</th><th scope="col">status</th><th scope="col">cost</th><th scope="col">ms</th><th scope="col">when</th></tr></thead>
       <tbody>${items.map((r) => `<tr>
-        <td class="mono">${esc(r.id)}</td>
-        <td><a href="/e/${enc(r.endpoint_id)}">${esc(r.endpoint_id)}</a></td>
-        <td class="${r.status === 'ok' ? 'ok' : r.status === 'error' ? 'err' : 'run'}">${esc(r.status)}</td>
-        <td>${r.status === 'ok' ? money(r.cost_micros) : 'refunded'}</td>
-        <td>${r.elapsed_ms ?? '–'}</td><td>${ago(r.created_at)}</td>
-      </tr>`).join('') || '<tr><td colspan="6" class="muted">no runs yet — run an endpoint from the marketplace</td></tr>'}</tbody>
+        <td class="mono" data-label="run">${esc(r.id)}</td>
+        <td data-label="endpoint"><a href="/e/${enc(r.endpoint_id)}">${esc(r.endpoint_id)}</a></td>
+        <td data-label="status" class="${r.status === 'ok' ? 'ok' : r.status === 'error' ? 'err' : 'run'}">${esc(r.status)}</td>
+        <td data-label="cost">${r.status === 'ok' ? money(r.cost_micros) : 'refunded'}</td>
+        <td data-label="ms">${r.elapsed_ms ?? '–'}</td>
+        <td data-label="when">${ago(r.created_at)}</td>
+      </tr>`).join('') || '<tr class="empty-row"><td colspan="6" class="muted">no runs yet — run an endpoint from the marketplace</td></tr>'}</tbody>
     </table></div>`;
 }
 
@@ -602,11 +603,11 @@ async function viewDashboard() {
       </div>
     </div>
     <h2>Recent runs</h2>
-    <div class="panel"><table>
-      <thead><tr><th>run</th><th>endpoint</th><th>status</th><th>cost</th><th>when</th></tr></thead>
-      <tbody>${runs.items.map((r) => `<tr><td class="mono">${esc(r.id)}</td><td><a href="/e/${enc(r.endpoint_id)}">${esc(r.endpoint_id)}</a></td>
-        <td class="${r.status === 'ok' ? 'ok' : 'err'}">${esc(r.status)}</td><td>${r.status === 'ok' ? money(r.cost_micros) : 'refunded'}</td><td>${ago(r.created_at)}</td></tr>`).join('')
-        || '<tr><td colspan="5" class="muted">no runs yet</td></tr>'}</tbody>
+    <div class="panel"><table class="table-stack">
+      <thead><tr><th scope="col">run</th><th scope="col">endpoint</th><th scope="col">status</th><th scope="col">cost</th><th scope="col">when</th></tr></thead>
+      <tbody>${runs.items.map((r) => `<tr><td class="mono" data-label="run">${esc(r.id)}</td><td data-label="endpoint"><a href="/e/${enc(r.endpoint_id)}">${esc(r.endpoint_id)}</a></td>
+        <td data-label="status" class="${r.status === 'ok' ? 'ok' : 'err'}">${esc(r.status)}</td><td data-label="cost">${r.status === 'ok' ? money(r.cost_micros) : 'refunded'}</td><td data-label="when">${ago(r.created_at)}</td></tr>`).join('')
+        || '<tr class="empty-row"><td colspan="5" class="muted">no runs yet</td></tr>'}</tbody>
     </table></div>`;
 }
 
@@ -655,14 +656,14 @@ async function viewMcp() {
     ].filter(Boolean).join(' ');
     return `<section class="panel mcp-entry">
       <div class="mcp-no" aria-hidden="true">${n}</div>
-      <div class="row" style="justify-content:space-between;align-items:flex-start">
-        <div>
+      <div class="mcp-head">
+        <div class="mcp-title">
           <h2 class="mcp-name">${esc(s.name)}</h2>
           <div class="mono small muted">${esc(s.id)}</div>
         </div>
-        <div class="badge-row" style="margin:0">${vis} ${transport}</div>
+        <div class="badge-row">${vis} ${transport}</div>
       </div>
-      <p class="muted small" style="margin:10px 0 0">${esc(s.description)}</p>
+      <p class="muted small mcp-desc">${esc(s.description)}</p>
       <div class="split">
         <div>
           <h3 class="mcp-h">Tools (${num(s.tools.length)})</h3>
@@ -671,7 +672,7 @@ async function viewMcp() {
         <div>
           <h3 class="mcp-h">Connect</h3>
           <pre class="small">${esc(mcpConnectText(s))}</pre>
-          <div class="row" style="margin-top:10px">
+          <div class="row mcp-links">
             <span class="small muted">auth: ${esc(s.auth)}</span>
             ${links}
           </div>
@@ -786,11 +787,16 @@ async function render() {
     } else {
       nav('');
       statusText.textContent = 'not found';
-      html = `<header class="page-head">
+      html = `<div class="empty page-empty">
         <div class="eyebrow">Error / 404</div>
-        <h1 class="page-title">Not in the index.</h1>
-        <p class="lede">No such page. <a href="/">Back to the marketplace</a>.</p>
-      </header>`;
+        <h1 class="empty-title">Not in the index.</h1>
+        <p class="small muted">No such page. Search the marketplace, open the MCP directory, or read the manual.</p>
+        <div class="row">
+          <a class="ghost-btn" href="/">Back to the marketplace</a>
+          <a class="ghost-btn" href="/mcp">MCP directory</a>
+          <a class="ghost-btn" href="/docs">Docs</a>
+        </div>
+      </div>`;
     }
     if (seq !== renderSeq) return;
     app.innerHTML = html;
