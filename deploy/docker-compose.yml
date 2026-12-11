@@ -1,0 +1,35 @@
+name: openoid
+
+services:
+  openoid:
+    image: ghcr.io/eduardoneville/openoid:${OPENOID_TAG:-latest}
+    container_name: openoid
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8890"
+      OPENOID_DB: /app/data/openoid.db
+    volumes:
+      - openoid-data:/app/data
+    networks:
+      - proxy-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.openoid.rule=Host(`openoid.eduardoneville.com`)"
+      - "traefik.http.routers.openoid.entrypoints=web"
+      - "traefik.http.services.openoid.loadbalancer.server.port=8890"
+      - "traefik.docker.network=proxy-net"
+    # No published ports: cloudflared reaches Traefik, and Traefik reaches this
+    # container over proxy-net. The host's 8890 is left to the optional systemd unit.
+
+volumes:
+  openoid-data:
+    name: openoid-data
+
+networks:
+  proxy-net:
+    external: true

@@ -1,0 +1,147 @@
+name: Deploy Openoid
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # PRs build the image but do not push: a fork PR only has a read-only
+      # token, and a branch build should never move the :latest tag.
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ghcr.io/eduardoneville/openoid:latest
+            ghcr.io/eduardoneville/openoid:sha-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to phalanx
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: [self-hosted, linux, x64, phalanx]
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-openoid
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    env:
+      OPENOID_TAG: sha-${{ github.sha }}
+      OPENOID_HOST: openoid.eduardoneville.com
+      TUNNEL_ID: 01627bec-9f81-4672-9452-5e748bbdd4c2
+      CONFIG_ROOT: /home/eduardoneville/deepblue-flux
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the runner can reach Docker and proxy-net
+        run: |
+          docker info >/dev/null
+          docker network inspect proxy-net >/dev/null
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull the image built by the build job
+        run: docker pull "ghcr.io/eduardoneville/openoid:${OPENOID_TAG}"
+
+      - name: Start or update the container
+        run: docker compose -f deploy/docker-compose.yml up -d
+
+      - name: Add the hostname to the Cloudflare tunnel ingress
+        run: |
+          docker run --rm -u 0:0 \
+            -v "$CONFIG_ROOT:/work" \
+            -v "$GITHUB_WORKSPACE/deploy:/scripts:ro" \
+            alpine:3.21 sh /scripts/cloudflare-ingress.sh "$OPENOID_HOST"
+
+      - name: Validate and reload the tunnel
+        run: |
+          set -euo pipefail
+          has_pending=0
+          if docker run --rm -u 0:0 -v "$CONFIG_ROOT:/work" \
+              alpine:3.21 sh -c 'test -f /work/cloudflared/.openoid-ingress.pending'; then
+            has_pending=1
+          fi
+          if docker exec cloudflare cloudflared tunnel ingress --help 2>&1 | grep -q 'validate'; then
+            if ! docker exec cloudflare cloudflared tunnel ingress validate --config /etc/cloudflared/config.yml; then
+              echo "::error::Tunnel ingress validation failed"
+              if [ "$has_pending" -eq 1 ]; then
+                echo "Restoring the previous config"
+                docker run --rm -u 0:0 -v "$CONFIG_ROOT:/work" alpine:3.21 sh -c \
+                  'cd /work/cloudflared && cp -p config.yml.bak config.yml && chown 1000:1000 config.yml && rm -f .openoid-ingress.pending'
+                docker restart cloudflare
+              fi
+              exit 1
+            fi
+          else
+            echo "cloudflared has no 'tunnel ingress validate' subcommand; skipping validation"
+          fi
+          if [ "$has_pending" -eq 1 ]; then
+            docker run --rm -u 0:0 -v "$CONFIG_ROOT:/work" \
+              alpine:3.21 rm -f /work/cloudflared/.openoid-ingress.pending
+          fi
+          docker restart cloudflare
+
+      - name: Create the DNS route
+        run: |
+          set +e
+          out="$(docker exec cloudflare cloudflared tunnel route dns "$TUNNEL_ID" "$OPENOID_HOST" 2>&1)"
+          rc=$?
+          set -e
+          printf '%s\n' "$out"
+          if [ "$rc" -ne 0 ] && ! printf '%s' "$out" | grep -Eqi 'already (exists|configured)|already.*record'; then
+            exit "$rc"
+          fi
+
+      - name: Verify the public site
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            body="$(curl -fsS --max-time 15 "https://$OPENOID_HOST/" || true)"
+            if printf '%s' "$body" | grep -q 'Openoid'; then
+              echo "Openoid is reachable at https://$OPENOID_HOST/"
+              exit 0
+            fi
+            echo "attempt $attempt/30: not ready yet"
+            sleep 10
+          done
+          echo "::error::https://$OPENOID_HOST/ did not serve the Openoid UI"
+          docker logs openoid --tail=100 || true
+          echo '--- cloudflared ---'
+          docker logs cloudflare --tail=50 || true
+          exit 1
