@@ -3,15 +3,24 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="color-scheme" content="dark" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#f3eee3" />
 <title>Openoid — one key for every tool your agent needs</title>
-<meta name="description" content="Self-hosted tool marketplace. Browse thousands of metered endpoints, inspect their schemas and run them on one key over REST or MCP." />
+<meta name="description" content="Self-hosted tool marketplace. A printed index of priced endpoints for agents, with one metered key over REST or MCP." />
+<script>
+  try {
+    const saved = localStorage.getItem('openoid_theme');
+    const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'paper');
+    if (theme === 'night') document.documentElement.dataset.theme = 'night';
+  } catch {}
+</script>
 <link rel="stylesheet" href="/style.css" />
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230016d7'/><circle cx='16' cy='16' r='6' fill='none' stroke='white' stroke-width='3'/></svg>" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23b0311a'/><circle cx='16' cy='16' r='6' fill='none' stroke='%23f3eee3' stroke-width='3'/></svg>" />
 </head>
 <body>
+<a class="skip" href="#app">Skip to the index</a>
 <header class="top">
-  <a class="brand" href="/"><span class="dot"></span>Openoid</a>
+  <a class="brand" href="/"><span class="mark" aria-hidden="true"></span><span class="brand-name">Openoid</span><span class="brand-sub">Tool exchange</span></a>
   <nav>
     <a href="/" data-nav="home">Marketplace</a>
     <a href="/mcp" data-nav="mcp">MCP</a>
@@ -19,11 +28,14 @@
     <a href="/dashboard" data-nav="dashboard">Dashboard</a>
     <a href="/docs" data-nav="docs">Docs</a>
   </nav>
-  <div class="status" id="status"><span class="pulse"></span><span id="status-text">connecting…</span></div>
+  <div class="header-right">
+    <div class="status" id="status"><span class="pulse"></span><span id="status-text">connecting…</span></div>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to night edition">Night</button>
+  </div>
 </header>
-<main id="app"><div class="loading">loading…</div></main>
+<main id="app" tabindex="-1"><div class="loading">loading the index…</div></main>
 <footer>
-  <span>Openoid · self-hosted marketplace + metered gateway</span>
+  <span>Openoid · a self-hosted register of machine tools</span>
   <span class="mono" id="foot"></span>
 </footer>
 <script type="module" src="/app.js"></script>

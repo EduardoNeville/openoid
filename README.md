@@ -48,6 +48,16 @@ agent ──► discover ──► inspect ──► run ──► wallet debite
 - **Three interfaces, one core.** REST (`/v1/*`), public read-only (`/public/v1/*`),
   and MCP over stdio — all calling the same functions in `src/core.mjs`.
 
+## Interface
+
+The web UI is a printed index: warm paper and ink, serif headlines, tabular
+prices, hairline rules, and a compact market tape. Catalog entries read as
+numbered, ruled rows instead of cards. The 67 subjects become a two-column
+dotted index on desktop and a compact chip strip on mobile, with the rest
+behind **All subjects**. A **Night** edition in the header switches the same
+layout to a dark setting and is remembered in the browser. It stays
+dependency-free: no build step, external fonts or assets.
+
 ## Layout
 
 | path | role |

@@ -4,8 +4,28 @@
 // API strings always go through esc(); the catalog is untrusted input.
 const app = document.getElementById('app');
 const statusText = document.getElementById('status-text');
+const themeBtn = document.getElementById('theme-toggle');
 
 const PAGE_SIZE = 30; // UI budget is 60 items per request; 30 cards is one screen
+
+// Paper is the printed default; night is the same setting after dark.
+function paintTheme() {
+  const night = document.documentElement.dataset.theme === 'night';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', night ? '#12110e' : '#f3eee3');
+  if (!themeBtn) return;
+  themeBtn.textContent = night ? 'Paper' : 'Night';
+  themeBtn.setAttribute('aria-label', night ? 'Switch to paper edition' : 'Switch to night edition');
+}
+if (themeBtn) {
+  themeBtn.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'night' ? 'paper' : 'night';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('openoid_theme', next); } catch { /* private mode */ }
+    paintTheme();
+  });
+}
+paintTheme();
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enc = (s) => encodeURIComponent(String(s ?? ''));
@@ -21,7 +41,7 @@ const money = (micros) => {
 // A $0 amount only means free for a fixed price; metered/quote/starting_at rows
 // carry $0 because the amount is per unit or unknown until the upstream quotes.
 const priceLabel = (e) => {
-  if (e.free) return 'free';
+  if (e.price_type === 'free' || e.free) return 'free';
   if (e.price_type === 'metered') return `$${(e.price_micros / 1e6).toFixed(4)}/unit`;
   if (e.price_type === 'starting_at') return `from $${(e.price_micros / 1e6).toFixed(4)}`;
   if (e.price_type === 'quote') return e.price_micros ? `~$${(e.price_micros / 1e6).toFixed(4)}` : 'quote';
@@ -84,7 +104,12 @@ function cached(path, ttl = 120000) {
 }
 
 function nav(active) {
-  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === active));
+  document.querySelectorAll('[data-nav]').forEach((a) => {
+    const on = a.dataset.nav === active;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
 }
 
 function makeHref(base, v = {}) {
@@ -110,17 +135,21 @@ function kindBadge(e) {
   return `<span class="badge conn">connector</span>${req ? ` <code class="path">${esc(req.method || 'GET')} ${esc(req.path || '')}</code>` : ''}`;
 }
 
-function card(e, provMap) {
+function card(e, provMap, index) {
   const p = provMap?.get(e.provider_id);
   const tags = (Array.isArray(e.tags) ? e.tags : []).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
   return `<article class="card">
-    <div class="head">
+    <div class="card-no" aria-hidden="true">${String(index).padStart(3, '0')}</div>
+    <div class="card-body">
+      <div class="provider">${kindBadge(e)} <a href="/p/${enc(e.provider_id)}">${esc(p?.name || e.provider_id)}</a><span class="sep">/</span><a href="/c/${enc(e.category)}">${esc(e.category)}</a></div>
       <h3><a href="/e/${enc(e.id)}">${esc(e.name)}</a></h3>
-      <span class="price ${e.free ? 'free' : ''}">${priceLabel(e)}</span>
+      <p>${esc(e.description || 'No description.')}</p>
+      <div class="foot"><span class="tags">${tags}</span></div>
     </div>
-    <div class="provider">${kindBadge(e)} <a href="/p/${enc(e.provider_id)}">${esc(p?.name || e.provider_id)}</a> · <a href="/c/${enc(e.category)}">${esc(e.category)}</a></div>
-    <p>${esc(e.description || 'No description.')}</p>
-    <div class="foot"><span>${tags}</span><a class="small" href="/e/${enc(e.id)}">open →</a></div>
+    <div class="card-aside">
+      <span class="price ${e.free ? 'free' : ''}">${priceLabel(e)}</span>
+      <a class="open" href="/e/${enc(e.id)}" aria-label="Open ${esc(e.name)}">open <span aria-hidden="true">→</span></a>
+    </div>
   </article>`;
 }
 
@@ -307,63 +336,104 @@ async function viewBrowse(mode, id, params) {
     ? href({ category: catId || undefined, page: undefined })
     : makeHref(catId ? `/c/${enc(catId)}` : '/', { q, provider });
 
-  let header;
-  if (mode === 'marketplace') {
-    header = `<section class="hero">
-      <div class="eyebrow">Self-hosted tool marketplace</div>
-      <h1>One key for <span class="grad">every tool</span><br/>your agent needs.</h1>
-      <p class="lede">Agents describe what they need, Openoid returns the endpoints that fit, and every call is metered on one balance. ${stats ? `${num(stats.endpoint_count)} priced endpoints, crawled and indexed here.` : ''}</p>
-      ${stats ? `<div class="stats">
-        <div class="stat"><div class="n">${num(stats.endpoint_count)}</div><div class="l">endpoints</div></div>
-        <div class="stat"><div class="n">${num(stats.provider_count)}</div><div class="l">providers</div></div>
-        <div class="stat"><div class="n">${num(stats.category_count)}</div><div class="l">categories</div></div>
-        <div class="stat"><div class="n">${num(stats.free_endpoints)}</div><div class="l">free</div></div>
-        <div class="stat"><div class="n">${num(stats.runs_24h)}</div><div class="l">runs 24h</div></div>
-      </div>` : ''}
-    </section>`;
-  } else if (mode === 'category') {
-    const count = cat?.endpoint_count ?? total;
-    header = `<div class="eyebrow"><a href="/">Marketplace</a> / category</div>
-      <h1 class="page-title">${esc(cat?.name || id)}</h1>
-      <p class="lede">${esc(cat?.description || 'Endpoints in this category.')}</p>
-      <div class="mini-stats">
-        <span class="mono">${num(count)}</span> <span class="muted">endpoints</span>
-        <span class="muted">·</span>
-        <span class="mono">${money(cat?.from_micros)}</span> <span class="muted">from</span>
-      </div>`;
-  } else {
-    header = `<div class="eyebrow"><a href="/">Marketplace</a> / provider</div>
-      <h1 class="page-title">${esc(prov?.name || provider)} ${configuredBadge(prov?.configured)}</h1>
-      <p class="lede">${esc(prov?.description || '')}</p>
-      <div class="mini-stats">
-        <span class="mono">${num(prov?.endpoint_count ?? total)}</span> <span class="muted">endpoints</span>
-        <span class="muted">·</span>
-        <span class="mono">${money(prov?.from_micros)}</span> <span class="muted">from</span>
-        ${prov?.docs_url ? `<span class="muted">·</span> ${external(prov.docs_url, 'provider docs')}` : ''}
-      </div>
-      ${prov?.configured === false ? `<div class="notice warn">No credentials are configured for this provider on this instance. Connector endpoints are listed, but their runs fail with <code>provider_not_configured</code> and are refunded.</div>` : ''}`;
-  }
-
-  const placeholder = mode === 'provider' ? `Search ${prov?.name || provider}…` : 'What does your agent need? e.g. page metadata, dns records, translate';
-  const search = `<form class="search" id="search">
-    <input type="text" name="q" value="${esc(q)}" placeholder="${esc(placeholder)}" autocomplete="off" />
-    <button type="submit">Search</button>
+  const placeholder = mode === 'provider' ? `Search ${prov?.name || provider}…` : 'Search by need or subject…';
+  const search = `<form class="search" id="search" role="search">
+    <label class="search-label" for="q">${mode === 'provider' ? 'Search this provider' : 'Look up a tool'}</label>
+    <div class="search-field">
+      <input id="q" type="text" name="q" value="${esc(q)}" placeholder="${esc(placeholder)}" autocomplete="off" />
+      <button type="submit">Search</button>
+    </div>
   </form>`;
 
   const providerFilter = mode !== 'provider' && provItems.length
     ? `<div class="filter-row">
-        <label for="provider-filter" class="small muted">provider</label>
+        <label for="provider-filter">Provider</label>
         <select id="provider-filter">
           <option value="">All providers (${num(provItems.length)})</option>
           ${provItems.map((p) => `<option value="${esc(p.id)}" ${p.id === provider ? 'selected' : ''}>${esc(p.name)} (${num(p.endpoint_count)})</option>`).join('')}
         </select>
       </div>` : '';
+  const controls = `<div class="desk${providerFilter ? '' : ' solo'}">${search}${providerFilter}</div>`;
+
+  let header;
+  if (mode === 'marketplace') {
+    header = `<section class="hero${stats ? '' : ' solo'}">
+      <div class="hero-copy">
+        <div class="eyebrow">Self-hosted tool exchange</div>
+        <h1>One key.<br/><em>Every tool.</em></h1>
+        <p class="lede">A printed index of ${stats ? `${num(stats.endpoint_count)} priced` : 'priced'} tools for agents. Search by need, read the schema, and run it on one metered balance.</p>
+        ${controls}
+      </div>
+      ${stats ? `<aside class="hero-tape" aria-label="Marketplace at a glance">
+        <div class="tape-head"><span>Market tape</span><span class="tape-live"><i></i>current</span></div>
+        <div class="stats">
+          <div class="stat"><div class="n">${num(stats.endpoint_count)}</div><div class="l">endpoints</div></div>
+          <div class="stat"><div class="n">${num(stats.provider_count)}</div><div class="l">providers</div></div>
+          <div class="stat"><div class="n">${num(stats.category_count)}</div><div class="l">subjects</div></div>
+          <div class="stat"><div class="n">${num(stats.free_endpoints)}</div><div class="l">free</div></div>
+        </div>
+        <div class="tape-note">${num(stats.runs_24h)} run${Number(stats.runs_24h) === 1 ? '' : 's'} / 24h · one balance · failed runs refunded</div>
+      </aside>` : ''}
+    </section>`;
+  } else if (mode === 'category') {
+    const count = cat?.endpoint_count ?? total;
+    header = `<header class="page-head">
+      <div class="eyebrow"><a href="/">Marketplace</a> / subject</div>
+      <h1 class="page-title">${esc(cat?.name || id)}</h1>
+      <p class="lede">${esc(cat?.description || 'Endpoints in this category.')}</p>
+      <div class="mini-stats">
+        <span class="mono">${num(count)}</span> <span class="muted">endpoints</span>
+        <span class="muted">·</span>
+        <span class="mono">${money(cat?.from_micros)}</span> <span class="muted">${money(cat?.from_micros) === 'free' ? 'to start' : 'from'}</span>
+      </div>
+      ${controls}
+    </header>`;
+  } else {
+    header = `<header class="page-head">
+      <div class="eyebrow"><a href="/">Marketplace</a> / provider</div>
+      <h1 class="page-title">${esc(prov?.name || provider)} ${configuredBadge(prov?.configured)}</h1>
+      <p class="lede">${esc(prov?.description || '')}</p>
+      <div class="mini-stats">
+        <span class="mono">${num(prov?.endpoint_count ?? total)}</span> <span class="muted">endpoints</span>
+        <span class="muted">·</span>
+        <span class="mono">${money(prov?.from_micros)}</span> <span class="muted">${money(prov?.from_micros) === 'free' ? 'to start' : 'from'}</span>
+        ${prov?.docs_url ? `<span class="muted">·</span> ${external(prov.docs_url, 'provider docs')}` : ''}
+      </div>
+      ${controls}
+      ${prov?.configured === false ? `<div class="notice warn">No credentials are configured for this provider on this instance. Connector endpoints are listed, but their runs fail with <code>provider_not_configured</code> and are refunded.</div>` : ''}
+    </header>`;
+  }
 
   const allCount = stats?.endpoint_count ?? (catItems.length ? catItems.reduce((a, c) => a + (Number(c.endpoint_count) || 0), 0) : total);
-  const chips = mode === 'provider' ? '' : `<div class="chips" aria-label="categories">
-    <a class="chip ${!category ? 'on' : ''}" href="${esc(chipHref(''))}" data-href="${esc(chipHref(''))}">All <span class="muted">${num(allCount)}</span></a>
-    ${catItems.map((c) => `<a class="chip ${category === c.id ? 'on' : ''}" href="${esc(chipHref(c.id))}" data-href="${esc(chipHref(c.id))}">${esc(c.name)} <span class="muted">${num(c.endpoint_count)}</span></a>`).join('')}
-  </div>`;
+  const chip = (c) => `<a class="chip ${category === c.id ? 'on' : ''}" href="${esc(chipHref(c.id))}" data-href="${esc(chipHref(c.id))}">${esc(c.name)} <span class="muted">${num(c.endpoint_count)}</span></a>`;
+  const catRow = (c) => `<a class="cat-row ${category === c.id ? 'on' : ''}" href="${esc(chipHref(c.id))}" data-href="${esc(chipHref(c.id))}"><span class="cat-name">${esc(c.name)}</span><span class="cat-leader" aria-hidden="true"></span><span class="cat-count">${num(c.endpoint_count)}</span></a>`;
+  const mobileCats = catItems.slice(0, 7);
+  if (category) {
+    const activeCat = catItems.find((c) => c.id === category);
+    if (activeCat && !mobileCats.some((c) => c.id === category)) mobileCats.push(activeCat);
+  }
+  const restChips = catItems.filter((c) => !mobileCats.some((t) => t.id === c.id));
+  const indexCats = catItems.slice(0, 8);
+  if (category) {
+    const activeCat = catItems.find((c) => c.id === category);
+    if (activeCat && !indexCats.some((c) => c.id === category)) indexCats.push(activeCat);
+  }
+  const restIndex = catItems.filter((c) => !indexCats.some((t) => t.id === c.id));
+  const chips = mode === 'provider' ? '' : `<section class="subjects" aria-label="subjects">
+    <div class="subjects-head"><span class="eyebrow">Subjects</span><span class="small muted">${num(catItems.length)} categories</span></div>
+    <div class="cat-index desktop-only">
+      <a class="cat-row all ${!category ? 'on' : ''}" href="${esc(chipHref(''))}" data-href="${esc(chipHref(''))}"><span class="cat-name">All tools</span><span class="cat-leader" aria-hidden="true"></span><span class="cat-count">${num(allCount)}</span></a>
+      ${indexCats.map(catRow).join('')}
+    </div>
+    <div class="chips mobile-only">
+      <a class="chip ${!category ? 'on' : ''}" href="${esc(chipHref(''))}" data-href="${esc(chipHref(''))}">All <span class="muted">${num(allCount)}</span></a>
+      ${mobileCats.map(chip).join('')}
+    </div>
+    ${catItems.length ? `<details class="subjects-more"><summary>All ${num(catItems.length)} subjects</summary>
+      <div class="cat-index desktop-only">${restIndex.map(catRow).join('')}</div>
+      <div class="chips mobile-only">${restChips.map(chip).join('')}</div>
+    </details>` : ''}
+  </section>`;
 
   const clearHref = href({ q: undefined, page: undefined });
   const resultsHead = `<div class="results-head">
@@ -373,9 +443,9 @@ async function viewBrowse(mode, id, params) {
 
   const prev = page > 1 ? href({ page: page - 1 }) : null;
   const next = page < pages ? href({ page: page + 1 }) : null;
-  const pager = pages > 1 ? `<nav class="pager" aria-label="pagination">
+  const pagerBottom = pages > 1 ? `<nav class="pager bottom" aria-label="pagination bottom">
     ${prev ? `<a class="ghost-btn" href="${esc(prev)}" data-href="${esc(prev)}">← prev</a>` : '<span class="ghost-btn off" aria-disabled="true">← prev</span>'}
-    <span class="mono small">${num(start)}–${num(end)} of ${num(total)}</span>
+    <span class="mono small">page ${num(page)} / ${num(pages)}</span>
     ${next ? `<a class="ghost-btn" href="${esc(next)}" data-href="${esc(next)}">next →</a>` : '<span class="ghost-btn off" aria-disabled="true">next →</span>'}
     <form class="jump" id="jump">
       <label for="jumppage" class="small muted">page</label>
@@ -383,27 +453,21 @@ async function viewBrowse(mode, id, params) {
       <button class="ghost" type="submit">go</button>
     </form>
   </nav>` : '';
-  const pagerBottom = pages > 1 ? `<nav class="pager bottom" aria-label="pagination bottom">
-    ${prev ? `<a class="ghost-btn" href="${esc(prev)}" data-href="${esc(prev)}">← prev</a>` : '<span class="ghost-btn off" aria-disabled="true">← prev</span>'}
-    <span class="mono small">page ${num(page)} / ${num(pages)}</span>
-    ${next ? `<a class="ghost-btn" href="${esc(next)}" data-href="${esc(next)}">next →</a>` : '<span class="ghost-btn off" aria-disabled="true">next →</span>'}
-  </nav>` : '';
 
-  const empty = `<div class="panel empty">
-    <p>No endpoints match ${q ? `“${esc(q)}”` : 'those filters'}.</p>
-    <a class="small" href="/" data-href="/">Back to the full catalog →</a>
+  const empty = `<div class="empty">
+    <div class="eyebrow">No entry</div>
+    <p class="empty-title">Nothing matches ${q ? `“${esc(q)}”` : 'those filters'}.</p>
+    <p class="small muted">Try a shorter query, or clear the filters and browse the full index.</p>
+    <a class="ghost-btn" href="/" data-href="/">Back to the full index</a>
   </div>`;
 
   if (mode === 'marketplace') statusText.textContent = stats ? `${num(stats.endpoint_count)} endpoints · ${num(stats.provider_count)} providers` : `${num(total)} endpoints`;
   else statusText.textContent = `${num(total)} endpoints`;
 
   return `${header}
-    ${search}
-    ${providerFilter}
     ${chips}
     ${resultsHead}
-    ${pager}
-    ${total ? `<div class="grid">${list.items.map((e) => card(e, provMap)).join('')}</div>` : empty}
+    ${total ? `<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
     ${pagerBottom}`;
 }
 
@@ -426,24 +490,27 @@ async function viewEndpoint(id) {
 
   statusText.textContent = `${e.id} · ${priceLabel(e)}`;
 
-  const source = e.source ? ` · ${external(e.source, 'upstream')}` : '';
+  const sourceLink = external(e.source, 'upstream');
+  const source = sourceLink ? ` · ${sourceLink}` : '';
   const req = e.request && typeof e.request === 'object' ? e.request : null;
   const notConfigured = configured !== false ? '' : (e.kind === 'http' || req)
     ? `<div class="notice warn"><strong>Provider not configured.</strong> This instance has no credentials for <strong>${esc(providerName)}</strong>. Runs fail with <code>provider_not_configured</code> and are <strong>refunded</strong>.</div>`
     : `<div class="notice warn"><strong>Provider not configured</strong> for connector calls. Connector runs would fail with <code>provider_not_configured</code> and are refunded; this endpoint is implemented natively and still runs on this instance.</div>`;
 
-  return `<div class="eyebrow"><a href="/">Marketplace</a> / <a href="/p/${enc(e.provider_id)}">${esc(providerName)}</a> / <span class="mono">${esc(e.id)}</span></div>
-    <h1 class="page-title">${esc(e.name)}</h1>
-    <p class="lede">${esc(e.description || '')}</p>
-    <div class="badge-row">${kindBadge(e)} ${configuredBadge(configured)} <a class="small" href="/c/${enc(e.category)}">${esc(e.category)}</a>${source}</div>
-    <div class="stats compact">
-      <div class="stat"><div class="n">${priceLabel(e)}</div><div class="l">${e.price_type === 'fixed' ? 'per call' : esc(e.price_type)}</div></div>
-      <div class="stat"><div class="n">${num((Array.isArray(e.tags) ? e.tags : []).length)}</div><div class="l">tags</div></div>
-      <div class="stat"><div class="n">${num(entries.length)}</div><div class="l">input fields</div></div>
-      ${req ? `<div class="stat"><div class="n mono">${esc(req.method || 'GET')}</div><div class="l">${esc(req.path || '')}</div></div>` : ''}
-    </div>
+  return `<header class="page-head">
+      <div class="eyebrow"><a href="/">Marketplace</a> / <a href="/p/${enc(e.provider_id)}">${esc(providerName)}</a> / <span class="mono">${esc(e.id)}</span></div>
+      <h1 class="page-title">${esc(e.name)}</h1>
+      <p class="lede">${esc(e.description || '')}</p>
+      <div class="badge-row">${kindBadge(e)} ${configuredBadge(configured)} <a class="small" href="/c/${enc(e.category)}">${esc(e.category)}</a>${source}</div>
+      <div class="stats compact">
+        <div class="stat"><div class="n mono">${priceLabel(e)}</div><div class="l">${e.price_type === 'fixed' ? 'per call' : esc(e.price_type)}</div></div>
+        <div class="stat"><div class="n">${num((Array.isArray(e.tags) ? e.tags : []).length)}</div><div class="l">tags</div></div>
+        <div class="stat"><div class="n">${num(entries.length)}</div><div class="l">input fields</div></div>
+        ${req ? `<div class="stat"><div class="n mono">${esc(req.method || 'GET')}</div><div class="l">${esc(req.path || '')}</div></div>` : ''}
+      </div>
+    </header>
     ${notConfigured}
-    <div class="split">
+    <div class="split" style="margin-top:18px">
       <div class="panel">
         <div class="row" style="justify-content:space-between;margin-bottom:12px">
           <h2 class="panel-title">Run it</h2>
@@ -480,9 +547,12 @@ async function viewEndpoint(id) {
 async function viewRuns() {
   const { items } = await api('/public/v1/runs?limit=60');
   statusText.textContent = 'run log';
-  return `<h1 class="page-title">Run log</h1>
-    <p class="lede">Every metered call this instance has served. Inputs and outputs stay with their account.</p>
-    <div class="panel"><table>
+  return `<header class="page-head">
+      <div class="eyebrow">Ledger / runs</div>
+      <h1 class="page-title">Run log</h1>
+      <p class="lede">Every metered call this instance has served. Inputs and outputs stay with their account.</p>
+    </header>
+    <div class="panel" style="margin-top:18px"><table>
       <thead><tr><th>run</th><th>endpoint</th><th>status</th><th>cost</th><th>ms</th><th>when</th></tr></thead>
       <tbody>${items.map((r) => `<tr>
         <td class="mono">${esc(r.id)}</td>
@@ -499,17 +569,22 @@ async function viewDashboard() {
   const k = KEY || await demoKey();
   const [wallet, runs] = await Promise.all([api('/v1/wallet', { key: k }), api('/v1/runs?limit=25', { key: k })]);
   statusText.textContent = KEY ? 'your account' : 'demo account';
-  return `<h1 class="page-title">Dashboard</h1>
-    <p class="lede">${KEY ? 'Your account on this instance.' : 'You are looking at the shared demo account. Mint your own key below.'}</p>
-    <div class="split">
+  return `<header class="page-head">
+      <div class="eyebrow">Account / ledger</div>
+      <h1 class="page-title">Dashboard</h1>
+      <p class="lede">${KEY ? 'Your account on this instance.' : 'You are looking at the shared demo account. Mint your own key below.'}</p>
+    </header>
+    <div class="split" style="margin-top:18px">
       <div class="panel">
         <h2 class="panel-title">Wallet</h2>
+        <div class="passbook">
+          <div class="balance-label">Available balance</div>
+          <div class="balance">$${(wallet.balance_micros / 1e6).toFixed(4)}</div>
+          <div class="balance-sub">held $${(wallet.held_micros / 1e6).toFixed(4)} · spent $${(wallet.spent_micros / 1e6).toFixed(4)}</div>
+        </div>
         <dl class="kv">
           <dt>account</dt><dd>${esc(wallet.account_id)}</dd>
           <dt>key prefix</dt><dd>${esc(wallet.key_prefix)}…</dd>
-          <dt>balance</dt><dd>$${(wallet.balance_micros / 1e6).toFixed(4)}</dd>
-          <dt>held</dt><dd>$${(wallet.held_micros / 1e6).toFixed(4)}</dd>
-          <dt>spent</dt><dd>$${(wallet.spent_micros / 1e6).toFixed(4)}</dd>
         </dl>
         <div class="row" style="margin-top:16px">
           <button class="ghost" type="button" data-action="topup">Top up demo $1</button>
@@ -568,7 +643,8 @@ async function viewMcp() {
   const localCount = items.length - publicCount;
   statusText.textContent = `${num(items.length)} MCP servers`;
 
-  const cards = items.map((s) => {
+  const cards = items.map((s, i) => {
+    const n = String(i + 1).padStart(2, '0');
     const vis = s.visibility === 'public'
       ? '<span class="badge good">public</span>'
       : '<span class="badge warn">local</span>';
@@ -578,15 +654,16 @@ async function viewMcp() {
       external(s.source_repo, 'source'),
     ].filter(Boolean).join(' ');
     return `<section class="panel mcp-entry">
+      <div class="mcp-no" aria-hidden="true">${n}</div>
       <div class="row" style="justify-content:space-between;align-items:flex-start">
         <div>
-          <h2 class="panel-title" style="font-size:18px">${esc(s.name)}</h2>
+          <h2 class="mcp-name">${esc(s.name)}</h2>
           <div class="mono small muted">${esc(s.id)}</div>
         </div>
         <div class="badge-row" style="margin:0">${vis} ${transport}</div>
       </div>
       <p class="muted small" style="margin:10px 0 0">${esc(s.description)}</p>
-      <div class="split" style="margin-top:16px">
+      <div class="split">
         <div>
           <h3 class="mcp-h">Tools (${num(s.tools.length)})</h3>
           ${mcpTools(s)}
@@ -603,7 +680,8 @@ async function viewMcp() {
     </section>`;
   }).join('');
 
-  return `<div class="eyebrow">Directory</div>
+  return `<header class="page-head">
+    <div class="eyebrow">Directory / MCP</div>
     <h1 class="page-title">MCP servers</h1>
     <p class="lede">Servers that give an agent tools. Public entries can be reached from here; local entries run only on this host and are listed for discovery. Priced HTTP endpoints live in the <a href="/">marketplace</a>.</p>
     <div class="stats compact">
@@ -611,16 +689,20 @@ async function viewMcp() {
       <div class="stat"><div class="n">${num(publicCount)}</div><div class="l">public</div></div>
       <div class="stat"><div class="n">${num(localCount)}</div><div class="l">local</div></div>
     </div>
-    ${cards || '<div class="panel empty"><p>No MCP servers listed.</p></div>'}`;
+  </header>
+  ${cards || '<div class="panel empty"><p>No MCP servers listed.</p></div>'}`;
 }
 
 // ------------------------------------------------------------------ docs
 async function viewDocs() {
   statusText.textContent = 'docs';
   const o = location.origin;
-  return `<h1 class="page-title">Docs</h1>
-    <p class="lede">Three calls, one key. Discover, inspect, run — over REST, or as MCP tools in any harness. The web UI uses the same public API.</p>
-    <div class="panel">
+  return `<header class="page-head">
+      <div class="eyebrow">Manual / REST + MCP</div>
+      <h1 class="page-title">Docs</h1>
+      <p class="lede">Three calls, one key. Discover, inspect, run — over REST, or as MCP tools in any harness. The web UI uses the same public API.</p>
+    </header>
+    <div class="panel" style="margin-top:18px">
       <h2 class="panel-title">1. Get a key</h2>
       <pre>curl -s -X POST ${esc(o)}/v1/keys -H 'content-type: application/json' -d '{"email":"you@example.com"}'</pre>
     </div>
@@ -703,7 +785,12 @@ async function render() {
       html = await viewDocs();
     } else {
       nav('');
-      html = '<h1 class="page-title">404</h1><p class="lede">No such page. <a href="/">Back to the marketplace</a>.</p>';
+      statusText.textContent = 'not found';
+      html = `<header class="page-head">
+        <div class="eyebrow">Error / 404</div>
+        <h1 class="page-title">Not in the index.</h1>
+        <p class="lede">No such page. <a href="/">Back to the marketplace</a>.</p>
+      </header>`;
     }
     if (seq !== renderSeq) return;
     app.innerHTML = html;
