@@ -12,7 +12,7 @@ const PAGE_SIZE = 30; // UI budget is 60 items per request; 30 cards is one scre
 function paintTheme() {
   const night = document.documentElement.dataset.theme === 'night';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', night ? '#12110e' : '#f3eee3');
+  if (meta) meta.setAttribute('content', night ? '#0f1620' : '#f3efe5');
   if (!themeBtn) return;
   themeBtn.textContent = night ? 'Paper' : 'Night';
   themeBtn.setAttribute('aria-label', night ? 'Switch to paper edition' : 'Switch to night edition');
