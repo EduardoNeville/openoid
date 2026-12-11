@@ -1,17 +1,15 @@
-// Independent QA of the harvested catalog at scale. Offline: temp DB, no HTTP.
+// Independent QA of the harvested catalog at scale. Offline: in-memory DB, no HTTP.
 // Run: node test/catalog.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { open, createAccount, topUp } from '../src/db.mjs';
 import * as core from '../src/core.mjs';
 import { ingestCatalog } from '../src/ingest.mjs';
 
-const DB = '/tmp/openoid-qa.db';
 const CATALOG = fileURLToPath(new URL('../data/catalog.json', import.meta.url));
-for (const suffix of ['', '-wal', '-shm']) rmSync(DB + suffix, { force: true });
 
-const db = open(DB);
+const db = open(':memory:');
 const catalog = JSON.parse(readFileSync(CATALOG, 'utf8'));
 
 // Deterministic sampling so a failure is reproducible from the seed alone.
