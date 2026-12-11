@@ -398,7 +398,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/demo/')) return await handleDemo(req, res, url);
     if (url.pathname.startsWith('/public/') || url.pathname.startsWith('/v1/')) return await handleApi(req, res, url);
     if (await serveStatic(res, url.pathname)) return;
-    if (!url.pathname.includes('.')) {
+    const appRoute = /^\/(?:[epc]\/|runs\/?$|dashboard\/?$|mcp\/?$|docs\/?$)/.test(url.pathname);
+    if (!url.pathname.includes('.') || appRoute) {
       const shell = await readFile(resolve(PUBLIC_DIR, 'index.html'));
       res.writeHead(200, { 'content-type': MIME['.html'] });
       return res.end(shell);

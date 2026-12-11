@@ -79,6 +79,10 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
   background: var(--ink); color: var(--paper); padding: 10px 14px;
 }
 .skip:focus { left: 12px; top: 12px; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
 
 /* ------------------------------------------------------------------ masthead */
 header.top {
@@ -135,6 +139,8 @@ header nav a.active { color: var(--accent); border-bottom-color: var(--accent); 
 }
 .status #status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--good); animation: pulse 2.4s infinite; }
+.status[data-state="error"] { color: var(--bad); }
+.status[data-state="error"] .pulse { background: var(--bad); animation: none; }
 @keyframes pulse { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
 .theme-toggle {
   background: transparent; border: 1px solid var(--line-strong); color: var(--muted);
@@ -183,6 +189,16 @@ p.lede { color: var(--muted); font-size: 17px; line-height: 1.55; max-width: 58c
 .eyebrow a { color: var(--accent-ink); }
 .eyebrow a:hover { color: var(--accent); }
 .eyebrow .mono { text-transform: none; letter-spacing: 0; }
+.desc-more { margin: 12px 0 0; max-width: 58ch; }
+.desc-more summary {
+  cursor: pointer; color: var(--accent); font-family: var(--mono);
+  font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase;
+}
+.desc-body {
+  margin-top: 8px; max-height: 260px; overflow: auto; padding-right: 6px;
+  color: var(--muted); font-size: 14px; line-height: 1.55;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
 
 /* ------------------------------------------------------------------ hero */
 .hero {
@@ -317,6 +333,11 @@ p.lede { color: var(--muted); font-size: 17px; line-height: 1.55; max-width: 58c
 .subjects-more summary::before { content: "+ "; }
 .subjects-more[open] summary::before { content: "− "; }
 .subjects-more .chips { padding-top: 8px; }
+.subjects-fold summary {
+  cursor: pointer; color: var(--accent); font-family: var(--mono);
+  font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase;
+}
+.subjects-fold .chips { padding-top: 8px; }
 
 /* ------------------------------------------------------------------ index rows */
 .results-head {
@@ -331,6 +352,7 @@ p.lede { color: var(--muted); font-size: 17px; line-height: 1.55; max-width: 58c
 .results-head .mono strong { color: var(--ink); font-weight: 500; }
 .results-head .query { color: var(--ink); letter-spacing: 0; text-transform: none; }
 .results-head .small { overflow-wrap: anywhere; }
+.results { min-width: 0; }
 
 .grid { display: block; }
 .card {
@@ -425,6 +447,7 @@ p.lede { color: var(--muted); font-size: 17px; line-height: 1.55; max-width: 58c
 .endpoint-split { margin-top: 18px; }
 .endpoint-main { display: grid; gap: 18px; align-content: start; min-width: 0; }
 .endpoint-main > .panel { margin: 0; }
+.endpoint-main pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .panel-head {
   display: flex; align-items: flex-start; justify-content: space-between;
   gap: 12px; margin-bottom: 12px;

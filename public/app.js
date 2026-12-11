@@ -4,7 +4,13 @@
 // API strings always go through esc(); the catalog is untrusted input.
 const app = document.getElementById('app');
 const statusText = document.getElementById('status-text');
+const statusEl = document.querySelector('.status');
 const themeBtn = document.getElementById('theme-toggle');
+
+function setStatus(text, state = 'live') {
+  statusText.textContent = text;
+  if (statusEl) statusEl.dataset.state = state;
+}
 
 const PAGE_SIZE = 30; // UI budget is 60 items per request; 30 cards is one screen
 
@@ -55,6 +61,45 @@ const ago = (iso) => {
   if (s < 3600) return `${Math.round(s / 60)}m ago`;
   if (s < 86400) return `${Math.round(s / 3600)}h ago`;
   return `${Math.round(s / 86400)}d ago`;
+};
+
+// Catalog descriptions arrive as raw markdown from the harvest. Keep the
+// printed register readable: strip heading and list markers, show the first
+// paragraph, and put the full text behind a disclosure when it is long.
+const plainText = (s) => String(s ?? '')
+  .replace(/\r/g, '')
+  .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+  .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+  .replace(/^#{1,6}\s+[^\n]*(?:\n|$)/gm, '')
+  .replace(/^\s*[-*+]\s+/gm, '')
+  .replace(/^\s*\d+\.\s+/gm, '')
+  .replace(/^\s*[-*_]{3,}\s*$/gm, '')
+  .replace(/^\s*>\s?/gm, '')
+  .replace(/\*\*([^*]+)\*\*/g, '$1')
+  .replace(/__([^_]+)__/g, '$1')
+  .replace(/`([^`]+)`/g, '$1')
+  .replace(/[ \t]+/g, ' ')
+  .replace(/\n{3,}/g, '\n\n')
+  .trim();
+const firstParagraph = (s) => plainText(s).split(/\n\s*\n/)[0].replace(/\s+/g, ' ').trim();
+const clampText = (s, limit) => {
+  if (s.length <= limit) return s;
+  const cut = s.slice(0, limit);
+  const at = cut.lastIndexOf(' ');
+  return `${(at > limit * 0.6 ? cut.slice(0, at) : cut).replace(/[.,;:\s]+$/, '')}…`;
+};
+const summary = (s, limit = 320) => clampText(firstParagraph(s), limit);
+const descriptionMore = (s, shown) => {
+  const full = plainText(s);
+  return full.length > shown.length + 20 ? full : '';
+};
+
+const priceNote = (e) => {
+  if (e.price_type === 'fixed' || e.price_type === 'free') return 'per call';
+  if (e.price_type === 'metered') return 'metered';
+  if (e.price_type === 'starting_at') return 'minimum';
+  if (e.price_type === 'quote') return 'estimate';
+  return e.price_type ? String(e.price_type).replace(/_/g, ' ') : 'price';
 };
 
 let KEY = localStorage.getItem('openoid_key') || null;
@@ -143,7 +188,7 @@ function card(e, provMap, index) {
     <div class="card-body">
       <div class="provider">${kindBadge(e)} <a href="/p/${enc(e.provider_id)}">${esc(p?.name || e.provider_id)}</a><a class="cat-link" href="/c/${enc(e.category)}"><span class="sep">/</span>${esc(e.category)}</a></div>
       <h3><a href="/e/${enc(e.id)}">${esc(e.name)}</a></h3>
-      <p>${esc(e.description || 'No description.')}</p>
+      <p>${esc(summary(e.description, 180) || 'No description.')}</p>
       <div class="foot"><span class="tags">${tags}</span></div>
     </div>
     <div class="card-aside">
@@ -203,11 +248,29 @@ function sampleFor(spec) {
   return 'value';
 }
 
-function sampleInput(schema) {
+function sampleValue(spec) {
+  const value = sampleFor(spec);
+  if (typeof value === 'string' && value.length > 64) return `${value.slice(0, 61)}...`;
+  if (value && typeof value === 'object') {
+    const text = JSON.stringify(value);
+    if (text.length > 120) return Array.isArray(value) ? [] : {};
+  }
+  return value;
+}
+
+function sampleInput(schema, maxKeys = 6) {
   const props = schema?.properties || {};
   const required = Array.isArray(schema?.required) ? schema.required : [];
-  const keys = [...new Set([...required, ...Object.keys(props).slice(0, 3)])];
-  return Object.fromEntries(keys.map((k) => [k, sampleFor(props[k])]));
+  const optional = Object.keys(props).filter((k) => !required.includes(k));
+  const all = [...required, ...optional];
+  let keys = all.slice(0, maxKeys);
+  const make = (list) => Object.fromEntries(list.map((k) => [k, sampleValue(props[k])]));
+  let input = make(keys);
+  while (keys.length > 1 && JSON.stringify(input).length > 160) {
+    keys = keys.slice(0, -1);
+    input = make(keys);
+  }
+  return { input, omitted: all.length - keys.length };
 }
 
 function collectInput(form, schema) {
@@ -377,29 +440,35 @@ async function viewBrowse(mode, id, params) {
     </section>`;
   } else if (mode === 'category') {
     const count = cat?.endpoint_count ?? total;
+    const catDesc = summary(cat?.description, 280);
+    const catMore = descriptionMore(cat?.description, catDesc);
     header = `<header class="page-head">
       <div class="eyebrow"><a href="/">Marketplace</a> / subject</div>
       <h1 class="page-title">${esc(cat?.name || id)}</h1>
-      <p class="lede">${esc(cat?.description || 'Endpoints in this category.')}</p>
+      <p class="lede">${esc(catDesc || 'Endpoints in this category.')}</p>
       <div class="mini-stats">
         <span class="mono">${num(count)}</span> <span class="muted">endpoints</span>
         <span class="muted">·</span>
         <span class="mono">${money(cat?.from_micros)}</span> <span class="muted">${money(cat?.from_micros) === 'free' ? 'to start' : 'from'}</span>
       </div>
+      ${catMore ? `<details class="desc-more"><summary>Full description</summary><div class="desc-body">${esc(catMore)}</div></details>` : ''}
       ${controls}
     </header>`;
   } else {
     const badges = [configuredBadge(prov?.configured), prov?.docs_url ? external(prov.docs_url, 'provider docs') : ''].filter(Boolean).join(' ');
+    const provDesc = summary(prov?.description, 280);
+    const provMore = descriptionMore(prov?.description, provDesc);
     header = `<header class="page-head">
       <div class="eyebrow"><a href="/">Marketplace</a> / provider</div>
       <h1 class="page-title">${esc(prov?.name || provider)}</h1>
-      <p class="lede">${esc(prov?.description || '')}</p>
+      <p class="lede">${esc(provDesc)}</p>
       ${badges ? `<div class="badge-row">${badges}</div>` : ''}
       <div class="mini-stats">
         <span class="mono">${num(prov?.endpoint_count ?? total)}</span> <span class="muted">endpoints</span>
         <span class="muted">·</span>
         <span class="mono">${money(prov?.from_micros)}</span> <span class="muted">${money(prov?.from_micros) === 'free' ? 'to start' : 'from'}</span>
       </div>
+      ${provMore ? `<details class="desc-more"><summary>Full description</summary><div class="desc-body">${esc(provMore)}</div></details>` : ''}
       ${controls}
     </header>
     ${prov?.configured === false ? `<div class="notice warn"><strong>Provider not configured.</strong> Connector endpoints are listed, but their runs fail with <code>provider_not_configured</code> and are refunded.</div>` : ''}`;
@@ -420,7 +489,11 @@ async function viewBrowse(mode, id, params) {
     if (activeCat && !indexCats.some((c) => c.id === category)) indexCats.push(activeCat);
   }
   const restIndex = catItems.filter((c) => !indexCats.some((t) => t.id === c.id));
-  const chips = mode === 'provider' ? '' : `<section class="subjects" aria-labelledby="subjects-title">
+  const chips = mode === 'provider' || q ? '' : mode === 'category'
+    ? `<details class="subjects subjects-fold"><summary>Browse other subjects (${num(catItems.length)})</summary>
+      <div class="chips">${catItems.map(chip).join('')}</div>
+    </details>`
+    : `<section class="subjects" aria-labelledby="subjects-title">
     <div class="subjects-head"><h2 class="eyebrow" id="subjects-title">Subjects</h2><span class="small muted">${num(catItems.length)} categories</span></div>
     <div class="cat-index desktop-only">
       <a class="cat-row all ${!category ? 'on' : ''}" href="${esc(chipHref(''))}" data-href="${esc(chipHref(''))}"><span class="cat-name">All tools</span><span class="cat-leader" aria-hidden="true"></span><span class="cat-count">${num(allCount)}</span></a>
@@ -462,13 +535,16 @@ async function viewBrowse(mode, id, params) {
     <a class="ghost-btn" href="/" data-href="/">Back to the full index</a>
   </div>`;
 
-  if (mode === 'marketplace') statusText.textContent = stats ? `${num(stats.endpoint_count)} endpoints · ${num(stats.provider_count)} providers` : `${num(total)} endpoints`;
-  else statusText.textContent = `${num(total)} endpoints`;
+  if (mode === 'marketplace') setStatus(stats ? `${num(stats.endpoint_count)} endpoints · ${num(stats.provider_count)} providers` : `${num(total)} endpoints`);
+  else setStatus(`${num(total)} endpoints`);
 
   return `${header}
     ${chips}
-    ${resultsHead}
-    ${total ? `<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
+    <section class="results" aria-labelledby="results-title">
+      <h2 class="sr-only" id="results-title">${q ? 'Search results' : 'Endpoints'}</h2>
+      ${resultsHead}
+      ${total ? `<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
+    </section>
     ${pagerBottom}`;
 }
 
@@ -486,10 +562,14 @@ async function viewEndpoint(id) {
   const required = Array.isArray(schema.required) ? schema.required : [];
   const entries = Object.entries(props);
   const fields = entries.map(([k, v], i) => fieldHtml(i, k, v, required.includes(k))).join('');
-  const inputExample = JSON.stringify(sampleInput(schema));
+  const sample = sampleInput(schema);
+  const inputExample = JSON.stringify(sample.input);
+  const sampleNote = sample.omitted ? `# ${sample.omitted} more input field${sample.omitted === 1 ? '' : 's'} omitted from this example\n` : '';
+  const desc = summary(e.description, 320);
+  const descMore = descriptionMore(e.description, desc);
   const origin = location.origin;
 
-  statusText.textContent = `${providerName} · ${priceLabel(e)}`;
+  setStatus(`${providerName} · ${priceLabel(e)}`);
 
   const sourceLink = external(e.source, 'upstream');
   const source = sourceLink ? ` · ${sourceLink}` : '';
@@ -501,13 +581,14 @@ async function viewEndpoint(id) {
   return `<header class="page-head">
       <div class="eyebrow"><a href="/">Marketplace</a> / <a href="/p/${enc(e.provider_id)}">${esc(providerName)}</a> / <span class="mono">${esc(e.id)}</span></div>
       <h1 class="page-title">${esc(e.name)}</h1>
-      <p class="lede">${esc(e.description || '')}</p>
+      <p class="lede">${esc(desc)}</p>
       <div class="badge-row">${kindBadge(e)} ${configuredBadge(configured)} <a class="small" href="/c/${enc(e.category)}">${esc(e.category)}</a>${source}</div>
       <div class="stats compact">
-        <div class="stat"><div class="n mono">${priceLabel(e)}</div><div class="l">${e.price_type === 'fixed' || e.price_type === 'free' ? 'per call' : esc(e.price_type)}</div></div>
-        <div class="stat"><div class="n">${num((Array.isArray(e.tags) ? e.tags : []).length)}</div><div class="l">tags</div></div>
-        <div class="stat"><div class="n">${num(entries.length)}</div><div class="l">input fields</div></div>
+        <div class="stat"><div class="n mono">${priceLabel(e)}</div><div class="l">${esc(priceNote(e))}</div></div>
+        <div class="stat"><div class="n">${num((Array.isArray(e.tags) ? e.tags : []).length)}</div><div class="l">${(Array.isArray(e.tags) ? e.tags : []).length === 1 ? 'tag' : 'tags'}</div></div>
+        <div class="stat"><div class="n">${num(entries.length)}</div><div class="l">${entries.length === 1 ? 'input field' : 'input fields'}</div></div>
       </div>
+      ${descMore ? `<details class="desc-more"><summary>Full description</summary><div class="desc-body">${esc(descMore)}</div></details>` : ''}
     </header>
     ${notConfigured}
     <div class="split endpoint-split">
@@ -515,7 +596,6 @@ async function viewEndpoint(id) {
         <div class="panel">
           <div class="panel-head">
             <h2 class="panel-title">Run it</h2>
-            ${configuredBadge(configured)}
           </div>
           <form id="runform" data-endpoint="${esc(e.id)}" data-provider="${esc(providerName)}" data-price="${esc(e.price_micros)}" data-schema="${esc(encodeURIComponent(JSON.stringify(schema)))}">
             ${entries.length
@@ -530,7 +610,7 @@ async function viewEndpoint(id) {
         </div>
         <div class="panel">
           <h2 class="panel-title">Call it</h2>
-          <pre>curl -s -X POST ${esc(origin)}/v1/run \\
+          <pre>${sampleNote}curl -s -X POST ${esc(origin)}/v1/run \\
   -H "Authorization: Bearer $KEY" \\
   -H 'content-type: application/json' \\
   -d '{"endpoint":"${esc(e.id)}","input":${esc(inputExample)}}'</pre>
@@ -546,7 +626,7 @@ async function viewEndpoint(id) {
 // ------------------------------------------------------------------ runs
 async function viewRuns() {
   const { items } = await api('/public/v1/runs?limit=60');
-  statusText.textContent = 'run log';
+  setStatus('run log');
   return `<header class="page-head">
       <div class="eyebrow">Ledger / runs</div>
       <h1 class="page-title">Run log</h1>
@@ -569,7 +649,7 @@ async function viewRuns() {
 async function viewDashboard() {
   const k = KEY || await demoKey();
   const [wallet, runs] = await Promise.all([api('/v1/wallet', { key: k }), api('/v1/runs?limit=25', { key: k })]);
-  statusText.textContent = KEY ? 'your account' : 'demo account';
+  setStatus(KEY ? 'your account' : 'demo account');
   return `<header class="page-head">
       <div class="eyebrow">Account / ledger</div>
       <h1 class="page-title">Dashboard</h1>
@@ -642,7 +722,7 @@ async function viewMcp() {
   const { items } = await api('/public/v1/mcp-servers');
   const publicCount = items.filter((s) => s.visibility === 'public').length;
   const localCount = items.length - publicCount;
-  statusText.textContent = `${num(items.length)} MCP servers`;
+  setStatus(`${num(items.length)} MCP servers`);
 
   const cards = items.map((s, i) => {
     const n = String(i + 1).padStart(2, '0');
@@ -696,7 +776,7 @@ async function viewMcp() {
 
 // ------------------------------------------------------------------ docs
 async function viewDocs() {
-  statusText.textContent = 'docs';
+  setStatus('docs');
   const o = location.origin;
   return `<header class="page-head">
       <div class="eyebrow">Manual / REST + MCP</div>
@@ -786,7 +866,7 @@ async function render() {
       html = await viewDocs();
     } else {
       nav('');
-      statusText.textContent = 'not found';
+      setStatus('not found', 'error');
       html = `<div class="empty page-empty">
         <div class="eyebrow">Error / 404</div>
         <h1 class="empty-title">Not in the index.</h1>
@@ -803,7 +883,7 @@ async function render() {
     window.scrollTo(0, 0);
   } catch (err) {
     if (seq !== renderSeq) return;
-    statusText.textContent = 'error';
+    setStatus('error', 'error');
     app.innerHTML = `<div class="notice bad"><strong>${esc(err.status || 'error')}</strong> · ${esc(err.message)}${err.status === 404 ? ' — <a href="/">back to the marketplace</a>' : ''}</div>`;
   }
 }
@@ -890,7 +970,7 @@ document.addEventListener('submit', (ev) => {
       KEY = created.api_key;
       const box = document.getElementById('minted');
       if (box) box.innerHTML = `<div class="notice"><strong class="mono">${esc(created.api_key)}</strong><br/>stored in this browser. Trial balance $${(created.trial_micros / 1e6).toFixed(2)}.</div>`;
-      statusText.textContent = 'your account';
+      setStatus('your account');
     }).catch((err) => {
       const box = document.getElementById('minted');
       if (box) box.innerHTML = `<div class="notice bad">${esc(err.data?.error?.message || err.message)}</div>`;
