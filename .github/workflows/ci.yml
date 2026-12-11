@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Self-hosted by request. This repository is public, so fork pull requests
+    # that run workflows execute on the host.
+    runs-on: [self-hosted, linux, x64, phalanx]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Metering and catalog smoke
+        run: npm test
+
+      - name: Catalog QA
+        run: node test/catalog.test.mjs
+
+      - name: Connector executor
+        run: node test/executor.test.mjs
