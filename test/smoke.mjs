@@ -1,12 +1,9 @@
 // Assert-based self-check for the metering core. No network, no HTTP server.
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
 import { open, createAccount, topUp } from '../src/db.mjs';
 import * as core from '../src/core.mjs';
 
-const path = '/tmp/openoid-smoke.db';
-for (const suffix of ['', '-wal', '-shm']) rmSync(path + suffix, { force: true });
-const db = open(path);
+const db = open(':memory:');
 
 const seeded = core.seed(db);
 assert.equal(seeded.endpoints, 11, 'seed inserts every endpoint');
