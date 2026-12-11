@@ -1,0 +1,23 @@
+# Version control and CI
+.git
+.github
+
+# Local dependencies (the app has none, but keep the context small)
+node_modules
+
+# Runtime state and secrets
+data/openoid.db*
+data/demo-key.txt
+data/harvest*
+data/catalog.base.json
+
+# Reverse-engineering evidence and generated reports
+evidence
+reports
+reports/**
+logs
+logs/**
+*.log
+
+# Scratch
+*.tmp

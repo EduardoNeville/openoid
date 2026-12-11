@@ -1,0 +1,133 @@
+# Deploying Openoid
+
+Openoid is one stateless Node container plus a SQLite volume. Cloudflare Tunnel
+terminates TLS, Traefik routes by hostname, and the container serves port 8890
+on the external `proxy-net`. No host port is published.
+
+```mermaid
+flowchart LR
+  B[Browser] -->|HTTPS| CF[Cloudflare edge]
+  CF -->|tunnel 01627bec| CD[cloudflared container]
+  CD -->|http://traefik:80| TR[Traefik container]
+  TR -->|Host openoid.eduardoneville.com| O[openoid container :8890]
+  O --- V[(openoid-data volume)]
+```
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `Dockerfile` | `node:24-bookworm-slim`, no build step, runs as `node`, healthcheck on `/` |
+| `deploy/entrypoint.sh` | Seeds `data/catalog.json` when the DB has no live harvested endpoints, then `exec`s the server |
+| `deploy/docker-compose.yml` | `openoid` service, `openoid-data` volume, Traefik labels, `proxy-net`, no published ports |
+| `deploy/cloudflare-ingress.sh` | Idempotently inserts the one hostname before the `http_status:404` catch-all |
+| `.github/workflows/deploy.yml` | Builds on every PR/main push, deploys only on main push or manual dispatch |
+
+## One-time runner start
+
+The self-hosted runner `phalanx-EduardoNeville-openoid` is currently offline.
+It must run as root and the `install` command takes the run-as user as its
+second argument (verified in `svc.sh`):
+
+```bash
+cd /opt/actions-runner/EduardoNeville-openoid && sudo ./svc.sh install ghrunner && sudo ./svc.sh start
+```
+
+Check it with `sudo ./svc.sh status`. Until it is running, the deploy job stays
+queued and the site is not live; the build job still runs on GitHub-hosted
+runners and validates the image.
+
+## Deploy
+
+- A pull request builds the image but never pushes or deploys. Fork PRs keep
+  their read-only token and do not touch `:latest`.
+- A push to `main` builds and pushes `ghcr.io/eduardoneville/openoid:latest`
+  and `:sha-<commit>`, then deploys the exact SHA image.
+- `workflow_dispatch` does the same for the selected ref.
+- The deploy job pulls the SHA image, runs `docker compose -f deploy/docker-compose.yml up -d`
+  with `OPENOID_TAG=sha-<commit>`, edits only the Openoid ingress block,
+  validates it when cloudflared supports `tunnel ingress validate`, restarts
+  cloudflared, creates the DNS route, and curls the public URL until the
+  Openoid HTML appears.
+
+## First boot
+
+`deploy/entrypoint.sh` checks the SQLite DB for live rows with
+`source = 'monid-odp'`. If there are none, it runs `node src/ingest.mjs` with
+the bundled catalog (4,445 endpoints), then starts `node src/server.mjs`. The
+server seeds the native endpoints and demo account itself. The database,
+WAL files, and `demo-key.txt` live on the `openoid-data` volume, not in the
+image.
+
+The catalog bundled in the image is copied into a fresh volume on first boot.
+An existing volume keeps its database across redeploys.
+
+## Manual fallback
+
+Use this if the runner cannot be started. Run as a user with Docker access,
+from a checkout of `main` after merge:
+
+```bash
+cd ~/projects/openoid
+git pull
+
+# Image built by Actions (needs a GHCR token with read:packages):
+docker login ghcr.io
+OPENOID_TAG=sha-<commit> docker compose -f deploy/docker-compose.yml up -d
+
+# Or build the image locally instead:
+# docker build -t ghcr.io/eduardoneville/openoid:manual .
+# OPENOID_TAG=manual docker compose -f deploy/docker-compose.yml up -d
+```
+
+Then add this two-line block to
+`/home/eduardoneville/deepblue-flux/cloudflared/config.yml`, immediately
+before the final `- service: http_status:404` entry:
+
+```yaml
+  - hostname: openoid.eduardoneville.com
+    service: http://traefik:80
+```
+
+```bash
+docker restart cloudflare
+docker exec cloudflare cloudflared tunnel route dns \
+  01627bec-9f81-4672-9452-5e748bbdd4c2 openoid.eduardoneville.com
+# "record already exists" is fine on a rerun.
+curl -fsS https://openoid.eduardoneville.com/ | grep -q Openoid && echo live
+```
+
+Traefik discovers the container from its labels, so no Traefik restart is
+needed.
+
+## Rollback
+
+```bash
+# Stop and remove the container. The openoid-data volume is kept.
+OPENOID_TAG=sha-<commit> docker compose -f deploy/docker-compose.yml down
+```
+
+1. Remove the `# Openoid` block from
+   `/home/eduardoneville/deepblue-flux/cloudflared/config.yml` (or restore
+   `config.yml.bak` if it is the pre-deploy copy) and run `docker restart cloudflare`.
+2. Delete the `openoid` CNAME in the Cloudflare dashboard (DNS → Records).
+   `cloudflared tunnel route dns` creates records but does not delete them.
+3. Optional, destructive: `docker volume rm openoid-data` removes accounts,
+   runs, and the demo key.
+
+## Existing tailnet service
+
+The user systemd unit from `deploy/openoid.service` can stay. It binds the
+tailnet address on port 8890, while the container publishes no host ports, so
+the two do not conflict. Stop it with `systemctl --user disable --now openoid`
+if you want only the container. The unit and the container keep separate
+databases (`~/projects/openoid/data/openoid.db` vs the `openoid-data` volume).
+
+## Security notes
+
+- The container is not privileged, mounts no Docker socket, publishes no
+  ports, drops all capabilities, and runs as the unprivileged `node` user.
+- No secrets are baked into the image: `.dockerignore` excludes the DB, demo
+  key, and harvest/evidence data. `GITHUB_TOKEN` comes from Actions.
+- A public instance exposes the shared demo key and the signup faucet. Add
+  `OPENOID_ALLOW_SIGNUP: "0"` to the service environment if that is not wanted.
