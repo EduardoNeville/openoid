@@ -535,6 +535,85 @@ async function viewDashboard() {
     </table></div>`;
 }
 
+// ------------------------------------------------------------------ MCP directory
+function mcpConnectText(entry) {
+  const c = entry.connect && typeof entry.connect === 'object' ? entry.connect : {};
+  const lines = [];
+  if (typeof c.url === 'string' && c.url) lines.push(`url: ${c.url}`);
+  if (c.headers && typeof c.headers === 'object') {
+    for (const [name, value] of Object.entries(c.headers)) lines.push(`header ${name}: ${value}`);
+  }
+  if (typeof c.command === 'string' && c.command) {
+    const args = Array.isArray(c.args) ? c.args.map((a) => (/[\s"]/.test(String(a)) ? JSON.stringify(String(a)) : String(a))).join(' ') : '';
+    lines.push(`command: ${c.command}${args ? ` ${args}` : ''}`);
+    if (c.env && typeof c.env === 'object') {
+      for (const [name, value] of Object.entries(c.env)) lines.push(`env ${name}=${value}`);
+    }
+  }
+  if (!lines.length && c.managed_by) lines.push(`managed by ${c.managed_by}`);
+  if (c.note) lines.push(`# ${c.note}`);
+  return lines.join('\n') || 'managed by OpenBot';
+}
+
+function mcpTools(entry) {
+  const items = entry.tools.map((t) => `<li><code>${esc(t.name)}</code><span>${esc(t.purpose)}</span></li>`).join('');
+  const list = `<ul class="mcp-tools">${items}</ul>`;
+  if (entry.tools.length <= 8) return list;
+  return `<details class="mcp-tools-wrap"><summary>${num(entry.tools.length)} tools</summary>${list}</details>`;
+}
+
+async function viewMcp() {
+  const { items } = await api('/public/v1/mcp-servers');
+  const publicCount = items.filter((s) => s.visibility === 'public').length;
+  const localCount = items.length - publicCount;
+  statusText.textContent = `${num(items.length)} MCP servers`;
+
+  const cards = items.map((s) => {
+    const vis = s.visibility === 'public'
+      ? '<span class="badge good">public</span>'
+      : '<span class="badge warn">local</span>';
+    const transport = `<span class="badge conn">${esc(s.transport)}</span>`;
+    const links = [
+      external(s.docs_url, 'docs'),
+      external(s.source_repo, 'source'),
+    ].filter(Boolean).join(' ');
+    return `<section class="panel mcp-entry">
+      <div class="row" style="justify-content:space-between;align-items:flex-start">
+        <div>
+          <h2 class="panel-title" style="font-size:18px">${esc(s.name)}</h2>
+          <div class="mono small muted">${esc(s.id)}</div>
+        </div>
+        <div class="badge-row" style="margin:0">${vis} ${transport}</div>
+      </div>
+      <p class="muted small" style="margin:10px 0 0">${esc(s.description)}</p>
+      <div class="split" style="margin-top:16px">
+        <div>
+          <h3 class="mcp-h">Tools (${num(s.tools.length)})</h3>
+          ${mcpTools(s)}
+        </div>
+        <div>
+          <h3 class="mcp-h">Connect</h3>
+          <pre class="small">${esc(mcpConnectText(s))}</pre>
+          <div class="row" style="margin-top:10px">
+            <span class="small muted">auth: ${esc(s.auth)}</span>
+            ${links}
+          </div>
+        </div>
+      </div>
+    </section>`;
+  }).join('');
+
+  return `<div class="eyebrow">Directory</div>
+    <h1 class="page-title">MCP servers</h1>
+    <p class="lede">Servers that give an agent tools. Public entries can be reached from here; local entries run only on this host and are listed for discovery. Priced HTTP endpoints live in the <a href="/">marketplace</a>.</p>
+    <div class="stats compact">
+      <div class="stat"><div class="n">${num(items.length)}</div><div class="l">servers</div></div>
+      <div class="stat"><div class="n">${num(publicCount)}</div><div class="l">public</div></div>
+      <div class="stat"><div class="n">${num(localCount)}</div><div class="l">local</div></div>
+    </div>
+    ${cards || '<div class="panel empty"><p>No MCP servers listed.</p></div>'}`;
+}
+
 // ------------------------------------------------------------------ docs
 async function viewDocs() {
   statusText.textContent = 'docs';
@@ -580,7 +659,7 @@ curl -s '${esc(o)}/public/v1/categories'</pre>
     }
   }
 }</pre>
-      <p class="small muted" style="margin:10px 0 0">Machine-readable surface: <a href="/llms.txt">/llms.txt</a> · <a href="/openapi.json">/openapi.json</a> · <a href="/SKILL.md">/SKILL.md</a></p>
+      <p class="small muted" style="margin:10px 0 0">Machine-readable surface: <a href="/llms.txt">/llms.txt</a> · <a href="/openapi.json">/openapi.json</a> · <a href="/SKILL.md">/SKILL.md</a> · <a href="/mcp">MCP directory</a></p>
     </div>
     <div class="panel">
       <h2 class="panel-title">How metering works</h2>
@@ -610,6 +689,9 @@ async function render() {
     } else if (path === '/') {
       nav('home');
       html = await viewBrowse('marketplace', '', params);
+    } else if (path === '/mcp') {
+      nav('mcp');
+      html = await viewMcp();
     } else if (path === '/runs') {
       nav('runs');
       html = await viewRuns();

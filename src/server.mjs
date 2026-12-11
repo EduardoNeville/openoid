@@ -5,6 +5,8 @@ import { resolve, extname } from 'node:path';
 import { open, createAccount, topUp } from './db.mjs';
 import * as core from './core.mjs';
 import { ENDPOINTS, PROVIDERS, CATEGORIES } from './catalog.mjs';
+import { ingestLocal } from './ingest.mjs';
+import { listMcpServers, getMcpServer } from './mcp-directory.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -18,6 +20,7 @@ const MAX_SIGNUPS_PER_HOUR = 10;
 
 const db = open(DB_PATH);
 core.seed(db);
+ingestLocal(db);
 
 // ---------------------------------------------------------------- demo account
 let demoKey = null;
@@ -258,6 +261,18 @@ async function handleApi(req, res, url) {
   if (p === '/public/v1/providers' && method === 'GET') {
     const items = publicProviders();
     return send(res, 200, { count: items.length, items });
+  }
+  if (p === '/public/v1/mcp-servers' && method === 'GET') {
+    const visibility = url.searchParams.get('visibility');
+    if (visibility && !['public', 'local'].includes(visibility)) {
+      return fail(res, 400, 'invalid_visibility', 'visibility must be public or local');
+    }
+    const items = listMcpServers({ visibility, q: url.searchParams.get('q') || '' });
+    return send(res, 200, { count: items.length, items });
+  }
+  if (p.startsWith('/public/v1/mcp-servers/') && method === 'GET') {
+    const entry = getMcpServer(decodeURIComponent(p.slice('/public/v1/mcp-servers/'.length)));
+    return entry ? send(res, 200, entry) : fail(res, 404, 'mcp_server_not_found', 'no such MCP server');
   }
   if (p === '/public/v1/categories' && method === 'GET') {
     const rows = db.prepare(`

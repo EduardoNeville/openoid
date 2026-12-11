@@ -4,9 +4,11 @@ import { createInterface } from 'node:readline';
 import { readFileSync } from 'node:fs';
 import { open } from './db.mjs';
 import * as core from './core.mjs';
+import { ingestLocal } from './ingest.mjs';
 
 const db = open(process.env.OPENOID_DB || 'data/openoid.db');
 core.seed(db);
+ingestLocal(db);
 
 function resolveAccount() {
   const presented = process.env.OPENOID_API_KEY
