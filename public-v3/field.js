@@ -45,11 +45,11 @@ function tileSize(count) {
 async function boot() {
   [STATS, { items: PROVIDERS }] = await Promise.all([api('/public/v1/stats'), api('/public/v1/providers')]);
   meta.innerHTML = `<b>${STATS.endpoint_count.toLocaleString()}</b> endpoints · <b>${STATS.provider_count}</b> providers`;
-  render();
+  // Initial render handled by router
   history.replaceState({ level: 'field' }, '');
 }
 
-function render() {
+function renderField() {
   const maxPrice = Math.max(...PROVIDERS.map((p) => p.from_micros || 1), 1);
   view.innerHTML = `
     <div class="field-head">
@@ -72,14 +72,16 @@ function render() {
     </div>`;
   crumb.innerHTML = '<span>field</span>';
   document.title = 'Openoid — field';
+  updateNav('field');
 }
 
 // ------------------------------------------------------------------ ledger
 async function ledger(providerId) {
   const p = PROVIDERS.find((x) => x.id === providerId);
   const { items, total } = await api(`/public/v1/endpoints?provider=${encodeURIComponent(providerId)}&limit=100`);
-  crumb.innerHTML = `<a href="/" data-back>field</a> / <span>${esc(p?.name || providerId)}</span>`;
+  crumb.innerHTML = `<a href="/field" data-back>field</a> / <span>${esc(p?.name || providerId)}</span>`;
   document.title = `${p?.name || providerId} — Openoid`;
+  updateNav('field');
   view.innerHTML = `
     <div class="field-head">
       <h1>${esc(p?.name || providerId)}</h1>
@@ -144,8 +146,9 @@ async function tool(endpointId) {
   const props = e.input_schema?.properties || {};
   const required = e.input_schema?.required || [];
   const title = pretty(e);
-  crumb.innerHTML = `<a href="/" data-back>field</a> / <a href="/p/${esc(e.provider_id)}" data-provider="${esc(e.provider_id)}">${esc(e.provider.name)}</a> / <span>${esc(short(e.id))}</span>`;
+  crumb.innerHTML = `<a href="/field" data-back>field</a> / <a href="/p/${esc(e.provider_id)}" data-provider="${esc(e.provider_id)}">${esc(e.provider.name)}</a> / <span>${esc(short(e.id))}</span>`;
   document.title = `${title} — Openoid`;
+  updateNav('field');
   const others = (await api(`/public/v1/endpoints?provider=${encodeURIComponent(e.provider_id)}&limit=8`)).items
     .filter((x) => x.id !== e.id).slice(0, 6);
   view.innerHTML = `
@@ -294,6 +297,24 @@ presults.addEventListener('click', (ev) => {
   if (li) choose(Number(li.dataset.i));
 });
 
+function updateNav(active) {
+  document.querySelectorAll('.nav-links a').forEach(a => {
+    a.classList.toggle('active', a.dataset.nav === active);
+  });
+}
+
+function renderPlaceholder(title, message) {
+  view.innerHTML = `
+    <div class="placeholder">
+      <h1>${esc(title)}</h1>
+      <p>${esc(message)}</p>
+      <p class="hint">Not implemented yet.</p>
+    </div>`;
+  crumb.innerHTML = `<a href="/field" data-back>field</a> / <span>${esc(title)}</span>`;
+  document.title = `${title} — Openoid`;
+  updateNav(title.toLowerCase());
+}
+
 // ------------------------------------------------------------------ routing
 document.addEventListener('click', (ev) => {
   const tile = ev.target.closest('[data-provider]');
@@ -303,7 +324,7 @@ document.addEventListener('click', (ev) => {
   const th = ev.target.closest('th[data-sort]');
   if (th) { sortRows(CURRENT.length ? CURRENT : [], th.dataset.sort); return; }
   const back = ev.target.closest('[data-back]');
-  if (back) { ev.preventDefault(); location.pathname = '/'; }
+  if (back) { ev.preventDefault(); location.pathname = '/field'; }
 });
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest('.tile');
@@ -314,10 +335,25 @@ async function route() {
   const path = location.pathname;
   const [, kind, raw] = path.split('/');
   try {
-    if (path === '/') return render();
+    if (path === '/') {
+      // Home page is rendered by home.js
+      if (window.homeRender) window.homeRender();
+      updateNav('home');
+      // The header strip and footer belong to the atlas, not the landing page.
+      if (meta) meta.innerHTML = '';
+      const footLeft = document.getElementById('foot-left');
+      if (footLeft) footLeft.textContent = 'openoid \u00b7 self-hosted tool router';
+      document.title = 'Openoid \u2014 one key for every tool your agent needs';
+      return;
+    }
+    if (path === '/field') return renderField();
     if (kind === 'p' && raw) return await ledger(decodeURIComponent(raw));
     if (kind === 'e' && raw) return await tool(decodeURIComponent(raw));
-    location.pathname = '/';
+    if (kind === 'runs') return renderPlaceholder('Runs', 'Run history and ledger — coming soon.');
+    if (kind === 'dashboard') return renderPlaceholder('Dashboard', 'Wallet, keys, and usage — coming soon.');
+    if (kind === 'docs') return renderPlaceholder('Docs', 'API reference and guides — coming soon.');
+    if (kind === 'mcp') return renderPlaceholder('MCP', 'Model Context Protocol server — coming soon.');
+    location.pathname = '/field';
   } catch (err) {
     view.innerHTML = `<div class="notice bad">${esc(err.message)}</div>`;
   }

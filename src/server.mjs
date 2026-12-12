@@ -1,12 +1,13 @@
 import http from 'node:http';
 import { readFile, writeFile, stat, chmod } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { resolve, extname } from 'node:path';
 import { open, createAccount, topUp } from './db.mjs';
 import * as core from './core.mjs';
 import { ENDPOINTS, PROVIDERS, CATEGORIES } from './catalog.mjs';
 import { ingestLocal } from './ingest.mjs';
 import { listMcpServers, getMcpServer } from './mcp-directory.mjs';
+import { seal, isConfigured } from './crypto.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -40,6 +41,16 @@ async function ensureDemoAccount() {
   return demoKey;
 }
 const hash = (k) => createHash('sha256').update(k).digest('hex');
+
+// Anonymous runs: $0 native endpoints are callable without any signup, so a
+// stranger can try the router before minting a key. Their runs are booked to a
+// keyless system account that no presented key can ever match.
+const ANON_ID = 'acct_anon';
+function ensureAnonAccount() {
+  if (db.prepare('select id from accounts where id = ?').get(ANON_ID)) return;
+  db.prepare('insert into accounts (id, email, key_hash, key_prefix, balance_micros, created_at) values (?,?,?,?,?,?)')
+    .run(ANON_ID, null, hash(`anon-${randomUUID()}`), 'anon', 0, new Date().toISOString());
+}
 const demoAccount = () => db.prepare('select * from accounts where email = ?').get('demo@local');
 
 // ---------------------------------------------------------------- utilities
@@ -121,6 +132,7 @@ function publicEndpoints(url) {
 function publicProviders() {
   const providers = core.providerMap(db);
   const all = core.listEndpoints(db);
+  const byok = isConfigured();
   return Object.values(providers).map((p) => {
     const eps = all.filter((e) => e.provider_id === p.id);
     let auth = null;
@@ -138,6 +150,7 @@ function publicProviders() {
       connector,
       credential_required: credentialRequired,
       configured,
+      byok_available: byok,
       endpoints: eps.length <= 50 ? eps.map((e) => e.id) : undefined,
     };
   }).sort((a, b) => b.endpoint_count - a.endpoint_count);
@@ -298,8 +311,67 @@ async function handleApi(req, res, url) {
     return send(res, 201, { account_id: created.id, api_key: created.key, trial_micros: SIGNUP_TRIAL_MICROS, note: 'the key is shown once' });
   }
 
+  // Free endpoints, no key required: 60 calls/hour per IP.
+  if (p === '/v1/run' && method === 'POST' && !bearer(req)) {
+    const body = await readJson(req);
+    const ep = core.inspect(db, body.endpoint);
+    if (!ep) return fail(res, 404, 'endpoint_not_found', `no endpoint ${body.endpoint}`);
+    if (ep.price_micros === 0 && ep.kind === 'native') {
+      if (!rateLimit(`anon:${clientIp(req)}`, 60, 3_600_000)) {
+        return fail(res, 429, 'anonymous_rate_limited', 'free anonymous calls are 60/hour per IP; POST /v1/keys for a key and higher limits');
+      }
+      try {
+        const out = await core.run(db, { accountId: ANON_ID, endpointId: ep.id, input: body.input ?? {}, idemKey: null });
+        return send(res, 200, { ...out, anonymous: true, hint: 'this endpoint is free; paid endpoints need a key from POST /v1/keys' });
+      } catch (err) {
+        if (err instanceof core.RunError) return fail(res, err.status, err.code, err.message, err.details);
+        throw err;
+      }
+    }
+    return fail(res, 401, 'unauthorized', `this endpoint costs ${ep.price_usd} and needs a key; $0 endpoints run without one`);
+  }
+
   const acct = requireAccount(req, res);
   if (!acct) return;
+
+  // --- provider keys (BYOK) ---
+  if (p === '/v1/provider-keys' && method === 'POST') {
+    if (!isConfigured()) return fail(res, 501, 'byok_unavailable', 'BYOK encryption is not configured; set OPENOID_SECRET');
+    const body = await readJson(req);
+    const providerId = typeof body.provider === 'string' ? body.provider.trim() : '';
+    const key = typeof body.key === 'string' ? body.key.trim() : '';
+    if (!providerId) return fail(res, 400, 'unknown_provider', 'provider is required');
+    if (!key) return fail(res, 400, 'invalid_key', 'key is required');
+    if (key.length > 512) return fail(res, 400, 'invalid_key', 'key exceeds 512 characters');
+    // Verify provider exists and has auth config
+    const provider = db.prepare('select auth from providers where id = ?').get(providerId);
+    if (!provider) return fail(res, 400, 'unknown_provider', 'provider not found in catalog');
+    let auth = null;
+    try { auth = provider.auth ? JSON.parse(provider.auth) : null; } catch { auth = null; }
+    if (!auth || auth.in === 'none') return fail(res, 400, 'unknown_provider', 'provider does not accept credentials');
+    // Store sealed key
+    const sealed = seal(key);
+    const keyLast4 = key.slice(-4);
+    db.prepare(
+      'insert or replace into provider_keys (account_id, provider_id, sealed, key_last4, created_at) values (?,?,?,?,?)'
+    ).run(acct.id, providerId, sealed, keyLast4, core.nowIso());
+    return send(res, 201, { provider: providerId, key_last4: keyLast4 });
+  }
+
+  if (p === '/v1/provider-keys' && method === 'GET') {
+    const rows = db.prepare(
+      'select provider_id, key_last4, created_at from provider_keys where account_id = ? order by created_at desc'
+    ).all(acct.id);
+    const items = rows.map((r) => ({ provider: r.provider_id, key_last4: r.key_last4, created_at: r.created_at }));
+    return send(res, 200, { items });
+  }
+
+  if (p.startsWith('/v1/provider-keys/') && method === 'DELETE') {
+    const providerId = decodeURIComponent(p.slice('/v1/provider-keys/'.length));
+    const result = db.prepare('delete from provider_keys where account_id = ? and provider_id = ?').run(acct.id, providerId);
+    if (result.changes === 0) return fail(res, 404, 'not_found', 'no such provider key for this account');
+    return send(res, 204, null);
+  }
 
   if (p === '/v1/wallet' && method === 'GET') return send(res, 200, core.wallet(db, acct.id));
   if (p === '/v1/runs' && method === 'GET') return send(res, 200, { items: core.runsFor(db, acct.id, Number(url.searchParams.get('limit') || 25)) });
@@ -413,6 +485,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 await ensureDemoAccount();
+ensureAnonAccount();
 server.listen(PORT, HOST, () => {
   console.log(`openoid listening on http://${HOST}:${PORT}  (${core.stats(db).endpoint_count} endpoints)`);
 });

@@ -1,0 +1,1201 @@
+{
+  "catalog_summary": {
+    "total_providers": 113,
+    "total_endpoints": 4445
+  },
+  "empty_descriptions": {
+    "providers": {
+      "count": 2,
+      "ids": [
+        "api.kadec0.xyz",
+        "www.capminal.ai"
+      ]
+    },
+    "endpoints": {
+      "count": 14,
+      "ids": [
+        "anyapi--~github.trending_repositories",
+        "anyapi--~google.lens",
+        "anyapi--~hackernews.profile",
+        "anyapi--~instagram.embed",
+        "anyapi--~instagram.post_likers",
+        "anyapi--~playstore.search",
+        "anyapi--~twitter.tweet_transcript",
+        "anyapi--~youtube.channel_public_email",
+        "defillama--~api~chainAssets",
+        "defillama--~api~entities",
+        "defillama--~api~v2~chains",
+        "everyinfra--~zhihu~article_relationship",
+        "everyinfra--~zhihu~search_suggest",
+        "tikhub--~api~v1~douyin~web~handler_shorten_url"
+      ]
+    }
+  },
+  "path_like_names": {
+    "count": 1045,
+    "percent": 23.5,
+    "worst_20": [
+      {
+        "upstream_id": "blockrun.ai--~api~v1~pm~polymarket~candlesticks~_hash",
+        "provider_id": "blockrun.ai",
+        "name": "/api/v1/pm/polymarket/candlesticks/:hash"
+      },
+      {
+        "upstream_id": "blockrun.ai--~api~v1~pm~polymarket~leaderboard~market~_condition_id",
+        "provider_id": "blockrun.ai",
+        "name": "/api/v1/pm/polymarket/leaderboard/market/:condition_id"
+      },
+      {
+        "upstream_id": "blockrun.ai--~api~v1~pm~polymarket~wallet~_address",
+        "provider_id": "blockrun.ai",
+        "name": "/api/v1/pm/polymarket/wallet/:address"
+      },
+      {
+        "upstream_id": "blockrun.ai--~api~v1~pm~polymarket~wallet~positions~_address",
+        "provider_id": "blockrun.ai",
+        "name": "/api/v1/pm/polymarket/wallet/positions/:address"
+      },
+      {
+        "upstream_id": "defillama--~api~categories",
+        "provider_id": "defillama",
+        "name": "/api/categories"
+      },
+      {
+        "upstream_id": "defillama--~api~chainAssets",
+        "provider_id": "defillama",
+        "name": "/api/chainAssets"
+      },
+      {
+        "upstream_id": "defillama--~api~emission~_protocol_",
+        "provider_id": "defillama",
+        "name": "/api/emission/{protocol}"
+      },
+      {
+        "upstream_id": "defillama--~api~emissions",
+        "provider_id": "defillama",
+        "name": "/api/emissions"
+      },
+      {
+        "upstream_id": "defillama--~api~entities",
+        "provider_id": "defillama",
+        "name": "/api/entities"
+      },
+      {
+        "upstream_id": "defillama--~api~forks",
+        "provider_id": "defillama",
+        "name": "/api/forks"
+      },
+      {
+        "upstream_id": "defillama--~api~hacks",
+        "provider_id": "defillama",
+        "name": "/api/hacks"
+      },
+      {
+        "upstream_id": "defillama--~api~historicalLiquidity~_token_",
+        "provider_id": "defillama",
+        "name": "/api/historicalLiquidity/{token}"
+      },
+      {
+        "upstream_id": "defillama--~api~inflows~_protocol_~_timestamp_",
+        "provider_id": "defillama",
+        "name": "/api/inflows/{protocol}/{timestamp}"
+      },
+      {
+        "upstream_id": "defillama--~api~lstRates",
+        "provider_id": "defillama",
+        "name": "/api/lstRates"
+      },
+      {
+        "upstream_id": "defillama--~api~oracles",
+        "provider_id": "defillama",
+        "name": "/api/oracles"
+      },
+      {
+        "upstream_id": "defillama--~api~overview~derivatives",
+        "provider_id": "defillama",
+        "name": "/api/overview/derivatives"
+      },
+      {
+        "upstream_id": "defillama--~api~overview~dexs",
+        "provider_id": "defillama",
+        "name": "/api/overview/dexs"
+      },
+      {
+        "upstream_id": "defillama--~api~overview~dexs~_chain_",
+        "provider_id": "defillama",
+        "name": "/api/overview/dexs/{chain}"
+      },
+      {
+        "upstream_id": "defillama--~api~overview~fees",
+        "provider_id": "defillama",
+        "name": "/api/overview/fees"
+      },
+      {
+        "upstream_id": "defillama--~api~overview~fees~_chain_",
+        "provider_id": "defillama",
+        "name": "/api/overview/fees/{chain}"
+      }
+    ]
+  },
+  "path_like_descriptions": {
+    "count": 0,
+    "percent": 0
+  },
+  "duplicate_descriptions": {
+    "providers": {
+      "groupCount": 0,
+      "totalRows": 0,
+      "largestGroups": []
+    },
+    "endpoints": {
+      "groupCount": 70,
+      "totalRows": 172,
+      "largestGroups": [
+        {
+          "text": "free lookup. returns rows of location_code, location_name, location_code_parent, country_iso_code, and location_type (country, state, city, ...). pass country (iso code) to scope the list and search t",
+          "count": 15,
+          "ids": [
+            "dataforseo--~ai~chatgpt-search-locations",
+            "dataforseo--~amazon~locations",
+            "dataforseo--~google-business~locations",
+            "dataforseo--~google-play~locations",
+            "dataforseo--~google-shopping~locations"
+          ]
+        },
+        {
+          "text": "free lookup. returns, per endpoint of the api, the fields that filters and order_by accept with their types. read it once before building a filter rule.",
+          "count": 9,
+          "ids": [
+            "dataforseo--~ai~keyword-filters",
+            "dataforseo--~ai~mentions-filters",
+            "dataforseo--~backlinks~filters",
+            "dataforseo--~business~listing-filters",
+            "dataforseo--~content~filters"
+          ]
+        },
+        {
+          "text": "extend an existing browserbase session by adding more prepaid time",
+          "count": 9,
+          "ids": [
+            "x402.browserbase.com--~browser~session~sess_7f3a9c2e~extend",
+            "x402.browserbase.com--~browser~session~sess_7f3a9c2e1b4d~extend",
+            "x402.browserbase.com--~browser~session~sess_7f3a9c2e1b8d4f6a~extend",
+            "x402.browserbase.com--~browser~session~sess_7f3a9d2e1b48c6~extend",
+            "x402.browserbase.com--~browser~session~sess_8f3a2b91-random-test-id~extend"
+          ]
+        },
+        {
+          "text": "get historical cumulative volume data for a market",
+          "count": 4,
+          "ids": [
+            "blockrun.ai--~api~v1~pm~polymarket~markets~_hash~volume",
+            "blockrun.ai--~api~v1~pm~polymarket~markets~_token_id~volume",
+            "blockrun.ai--~api~v1~pm~polymarket~markets~0~volume",
+            "blockrun.ai--~api~v1~pm~polymarket~markets~24311993416250967184934994624698800676997037532450350296031351132304163713420~volume"
+          ]
+        },
+        {
+          "text": "free lookup. returns rows of model_name with each model's web_search support. search matches the name.",
+          "count": 4,
+          "ids": [
+            "dataforseo--~ai~chatgpt-models",
+            "dataforseo--~ai~claude-models",
+            "dataforseo--~ai~gemini-models",
+            "dataforseo--~ai~perplexity-models"
+          ]
+        },
+        {
+          "text": "free lookup. returns rows of location_code, location_name, country_iso_code, and available_languages. search matches the country name.",
+          "count": 3,
+          "ids": [
+            "dataforseo--~ai~keyword-locations",
+            "dataforseo--~ai~mentions-locations",
+            "dataforseo--~keywords~clickstream-locations"
+          ]
+        },
+        {
+          "text": "returns items, rating, ratingdistribution, totalpages, totalreviews.",
+          "count": 2,
+          "ids": [
+            "anyapi--~aliexpress.reviews",
+            "anyapi--~walmart.reviews"
+          ]
+        },
+        {
+          "text": "returns address, city, companydomain, companyemployeecount, companyindustry, companylinkedinurl, companyname, companyphone, companyrevenue, country, email, emaildomain, emailverifiedutc, firstname, la",
+          "count": 2,
+          "ids": [
+            "anyapi--~email_finding.quickenrich",
+            "anyapi--~person_enrichment.quickenrich"
+          ]
+        },
+        {
+          "text": "returns answer, answermarkdown, citations, prompt.",
+          "count": 2,
+          "ids": [
+            "anyapi--~google.ai_mode",
+            "anyapi--~perplexity.search"
+          ]
+        },
+        {
+          "text": "returns `output.data.items[]`: handle, id, image, name, private, url, verified. also nextcursor.",
+          "count": 2,
+          "ids": [
+            "anyapi--~instagram.followers",
+            "anyapi--~instagram.following"
+          ]
+        }
+      ]
+    }
+  },
+  "templated_boilerplate": {
+    "### Purpose": 892,
+    "### Parameters": 833,
+    "### Return": 835,
+    "Returns the": 292,
+    "This endpoint": 74,
+    "ends with colon": 0
+  },
+  "length_distribution": {
+    "providers": {
+      "min": 36,
+      "p50": 264,
+      "p90": 598,
+      "max": 879,
+      "under60": 4,
+      "between60_160": 39,
+      "over160": 68
+    },
+    "endpoints": {
+      "min": 5,
+      "p50": 302,
+      "p90": 766,
+      "max": 17219,
+      "under60": 105,
+      "between60_160": 703,
+      "over160": 3637
+    }
+  },
+  "markdown_leakage": {
+    "providers": 0,
+    "endpoints": 1301
+  },
+  "name_quality_by_provider": [
+    {
+      "provider_id": "tikhub",
+      "provider_name": "TikHub",
+      "total_endpoints": 911,
+      "good_names": 0,
+      "quality_pct": 0,
+      "bad_examples": [
+        "/api/v1/bilibili/app/fetch_bangumi_tab",
+        "/api/v1/bilibili/app/fetch_one_video",
+        "/api/v1/bilibili/app/fetch_reply_detail"
+      ]
+    },
+    {
+      "provider_id": "defillama",
+      "provider_name": "DefiLlama",
+      "total_endpoints": 130,
+      "good_names": 0,
+      "quality_pct": 0,
+      "bad_examples": [
+        "/api/categories",
+        "/api/chainAssets",
+        "/api/emission/{protocol}"
+      ]
+    },
+    {
+      "provider_id": "blockrun.ai",
+      "provider_name": "BlockRun",
+      "total_endpoints": 36,
+      "good_names": 32,
+      "quality_pct": 88.9,
+      "bad_examples": [
+        "/api/v1/pm/polymarket/candlesticks/:hash",
+        "/api/v1/pm/polymarket/leaderboard/market/:condition_id",
+        "/api/v1/pm/polymarket/wallet/:address"
+      ]
+    },
+    {
+      "provider_id": "everyinfra",
+      "provider_name": "EveryInfra",
+      "total_endpoints": 797,
+      "good_names": 797,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "anyapi",
+      "provider_name": "AnyAPI",
+      "total_endpoints": 334,
+      "good_names": 334,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "dataforseo",
+      "provider_name": "DataForSEO",
+      "total_endpoints": 216,
+      "good_names": 216,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "litescrape",
+      "provider_name": "Litescrape",
+      "total_endpoints": 176,
+      "good_names": 176,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "scrapecreators",
+      "provider_name": "ScrapeCreators",
+      "total_endpoints": 185,
+      "good_names": 185,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "api.strale.io",
+      "provider_name": "Strale",
+      "total_endpoints": 188,
+      "good_names": 188,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "serpapi",
+      "provider_name": "SerpApi",
+      "total_endpoints": 124,
+      "good_names": 124,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "surf",
+      "provider_name": "Surf",
+      "total_endpoints": 105,
+      "good_names": 105,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "apify",
+      "provider_name": "Apify",
+      "total_endpoints": 61,
+      "good_names": 61,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "api.kadec0.xyz",
+      "provider_name": "api.kadec0.xyz",
+      "total_endpoints": 57,
+      "good_names": 57,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "mrscraper",
+      "provider_name": "MrScraper",
+      "total_endpoints": 50,
+      "good_names": 50,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "jinko",
+      "provider_name": "Jinko",
+      "total_endpoints": 38,
+      "good_names": 38,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "meshy",
+      "provider_name": "Meshy",
+      "total_endpoints": 38,
+      "good_names": 38,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "ahrefs",
+      "provider_name": "Ahrefs",
+      "total_endpoints": 36,
+      "good_names": 36,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "photon",
+      "provider_name": "Photon",
+      "total_endpoints": 36,
+      "good_names": 36,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "agentmail",
+      "provider_name": "AgentMail",
+      "total_endpoints": 35,
+      "good_names": 35,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "akta",
+      "provider_name": "akta",
+      "total_endpoints": 27,
+      "good_names": 27,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "context.dev",
+      "provider_name": "Context.dev",
+      "total_endpoints": 25,
+      "good_names": 25,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "tripo",
+      "provider_name": "Tripo",
+      "total_endpoints": 25,
+      "good_names": 25,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "datalegion",
+      "provider_name": "Data Legion",
+      "total_endpoints": 23,
+      "good_names": 23,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "topaz",
+      "provider_name": "Topaz Labs",
+      "total_endpoints": 23,
+      "good_names": 23,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "sft",
+      "provider_name": "Simple Free Tools",
+      "total_endpoints": 22,
+      "good_names": 22,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "contactout",
+      "provider_name": "ContactOut",
+      "total_endpoints": 20,
+      "good_names": 20,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "nasdaq",
+      "provider_name": "Nasdaq",
+      "total_endpoints": 20,
+      "good_names": 20,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "firecrawl",
+      "provider_name": "Firecrawl",
+      "total_endpoints": 19,
+      "good_names": 19,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "kling",
+      "provider_name": "Kling",
+      "total_endpoints": 20,
+      "good_names": 20,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "reversecontact",
+      "provider_name": "Reverse Contact",
+      "total_endpoints": 18,
+      "good_names": 18,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "tendata",
+      "provider_name": "Tendata",
+      "total_endpoints": 18,
+      "good_names": 18,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "fundable",
+      "provider_name": "Fundable",
+      "total_endpoints": 17,
+      "good_names": 17,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "channel3",
+      "provider_name": "Channel3",
+      "total_endpoints": 15,
+      "good_names": 15,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "marketbeat",
+      "provider_name": "MarketBeat",
+      "total_endpoints": 14,
+      "good_names": 14,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "outbound.dev",
+      "provider_name": "outbound.dev",
+      "total_endpoints": 14,
+      "good_names": 14,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "saperly",
+      "provider_name": "Saperly",
+      "total_endpoints": 14,
+      "good_names": 14,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "aaa-gas-prices",
+      "provider_name": "AAA Gas Prices",
+      "total_endpoints": 13,
+      "good_names": 13,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "agentline",
+      "provider_name": "AgentLine",
+      "total_endpoints": 13,
+      "good_names": 13,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "hunterio",
+      "provider_name": "Hunter",
+      "total_endpoints": 13,
+      "good_names": 13,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "lmarena",
+      "provider_name": "LMArena",
+      "total_endpoints": 13,
+      "good_names": 13,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "vaquill",
+      "provider_name": "Vaquill",
+      "total_endpoints": 13,
+      "good_names": 13,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "heygen",
+      "provider_name": "HeyGen",
+      "total_endpoints": 12,
+      "good_names": 12,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "smolmachine",
+      "provider_name": "Smol Machines",
+      "total_endpoints": 12,
+      "good_names": 12,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "x402.browserbase.com",
+      "provider_name": "Browserbase",
+      "total_endpoints": 12,
+      "good_names": 12,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "carfax",
+      "provider_name": "Carfax",
+      "total_endpoints": 11,
+      "good_names": 11,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "gemini",
+      "provider_name": "Google Gemini",
+      "total_endpoints": 11,
+      "good_names": 11,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "getapp",
+      "provider_name": "GetApp",
+      "total_endpoints": 11,
+      "good_names": 11,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "lob",
+      "provider_name": "Lob",
+      "total_endpoints": 11,
+      "good_names": 11,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "secform4",
+      "provider_name": "SECForm4",
+      "total_endpoints": 11,
+      "good_names": 11,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "zillow",
+      "provider_name": "Zillow",
+      "total_endpoints": 11,
+      "good_names": 11,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "alibaba",
+      "provider_name": "Alibaba Cloud",
+      "total_endpoints": 10,
+      "good_names": 10,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "bid.cars",
+      "provider_name": "Bid.Cars",
+      "total_endpoints": 10,
+      "good_names": 10,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "browseruse",
+      "provider_name": "Browser Use",
+      "total_endpoints": 10,
+      "good_names": 10,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "openai",
+      "provider_name": "OpenAI",
+      "total_endpoints": 10,
+      "good_names": 10,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "ploid",
+      "provider_name": "Ploid",
+      "total_endpoints": 10,
+      "good_names": 10,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "tinyfish",
+      "provider_name": "TinyFish",
+      "total_endpoints": 10,
+      "good_names": 10,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "weather-underground",
+      "provider_name": "Weather Underground",
+      "total_endpoints": 10,
+      "good_names": 10,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "artificial-analysis",
+      "provider_name": "Artificial Analysis",
+      "total_endpoints": 9,
+      "good_names": 9,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "elevenlabs",
+      "provider_name": "ElevenLabs",
+      "total_endpoints": 9,
+      "good_names": 9,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "idealist",
+      "provider_name": "Idealist",
+      "total_endpoints": 9,
+      "good_names": 9,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "videonest",
+      "provider_name": "VideoNest",
+      "total_endpoints": 9,
+      "good_names": 9,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "web3.career",
+      "provider_name": "Web3 Career",
+      "total_endpoints": 9,
+      "good_names": 9,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "apollo",
+      "provider_name": "Apollo",
+      "total_endpoints": 8,
+      "good_names": 8,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "fishaudio",
+      "provider_name": "Fish Audio",
+      "total_endpoints": 8,
+      "good_names": 8,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "fundmomentum",
+      "provider_name": "Fund Momentum",
+      "total_endpoints": 8,
+      "good_names": 8,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "levels.fyi",
+      "provider_name": "Levels.fyi",
+      "total_endpoints": 8,
+      "good_names": 8,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "minimax",
+      "provider_name": "MiniMax",
+      "total_endpoints": 8,
+      "good_names": 8,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "wellfound",
+      "provider_name": "Wellfound",
+      "total_endpoints": 8,
+      "good_names": 8,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "fuseai",
+      "provider_name": "Fuse",
+      "total_endpoints": 7,
+      "good_names": 7,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "stockanalysis",
+      "provider_name": "StockAnalysis",
+      "total_endpoints": 7,
+      "good_names": 7,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "trustpilot",
+      "provider_name": "Trustpilot",
+      "total_endpoints": 7,
+      "good_names": 7,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "cloro",
+      "provider_name": "cloro",
+      "total_endpoints": 6,
+      "good_names": 6,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "clutch",
+      "provider_name": "Clutch",
+      "total_endpoints": 6,
+      "good_names": 6,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "crunchbase",
+      "provider_name": "Crunchbase",
+      "total_endpoints": 6,
+      "good_names": 6,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "g2",
+      "provider_name": "G2",
+      "total_endpoints": 6,
+      "good_names": 6,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "google-trends.use.x402atlas.com",
+      "provider_name": "X402 Atlas",
+      "total_endpoints": 6,
+      "good_names": 6,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "sfs",
+      "provider_name": "Simple File System",
+      "total_endpoints": 6,
+      "good_names": 6,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "the-companies-api",
+      "provider_name": "The Companies API",
+      "total_endpoints": 6,
+      "good_names": 6,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "yahoo-finance",
+      "provider_name": "Yahoo Finance",
+      "total_endpoints": 6,
+      "good_names": 6,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "ycombinator",
+      "provider_name": "Y Combinator",
+      "total_endpoints": 6,
+      "good_names": 6,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "capterra",
+      "provider_name": "Capterra",
+      "total_endpoints": 5,
+      "good_names": 5,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "finviz",
+      "provider_name": "Finviz",
+      "total_endpoints": 5,
+      "good_names": 5,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "homes.com",
+      "provider_name": "Homes.com",
+      "total_endpoints": 5,
+      "good_names": 5,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "indeed",
+      "provider_name": "Indeed",
+      "total_endpoints": 5,
+      "good_names": 5,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "lev8",
+      "provider_name": "Lev8",
+      "total_endpoints": 5,
+      "good_names": 5,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "opoint",
+      "provider_name": "Opoint",
+      "total_endpoints": 5,
+      "good_names": 5,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "search1api",
+      "provider_name": "Search1API",
+      "total_endpoints": 5,
+      "good_names": 5,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "tavily",
+      "provider_name": "Tavily",
+      "total_endpoints": 5,
+      "good_names": 5,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "velabreakout",
+      "provider_name": "Vela Breakout",
+      "total_endpoints": 5,
+      "good_names": 5,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "bytedance",
+      "provider_name": "ByteDance",
+      "total_endpoints": 4,
+      "good_names": 4,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "cars.com",
+      "provider_name": "Cars.com",
+      "total_endpoints": 4,
+      "good_names": 4,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "exa",
+      "provider_name": "Exa",
+      "total_endpoints": 4,
+      "good_names": 4,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "iqair",
+      "provider_name": "IQAir",
+      "total_endpoints": 4,
+      "good_names": 4,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "loopnet",
+      "provider_name": "LoopNet",
+      "total_endpoints": 4,
+      "good_names": 4,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "octen",
+      "provider_name": "Octen",
+      "total_endpoints": 4,
+      "good_names": 4,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "orbit",
+      "provider_name": "Orbit",
+      "total_endpoints": 4,
+      "good_names": 4,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "parallel",
+      "provider_name": "Parallel",
+      "total_endpoints": 4,
+      "good_names": 4,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "pdl",
+      "provider_name": "People Data Labs",
+      "total_endpoints": 4,
+      "good_names": 4,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "stepfun",
+      "provider_name": "StepFun",
+      "total_endpoints": 4,
+      "good_names": 4,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "vyra",
+      "provider_name": "Vyra",
+      "total_endpoints": 4,
+      "good_names": 4,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "accuweather",
+      "provider_name": "AccuWeather",
+      "total_endpoints": 3,
+      "good_names": 3,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "builtin",
+      "provider_name": "Built In",
+      "total_endpoints": 3,
+      "good_names": 3,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "edmunds",
+      "provider_name": "Edmunds",
+      "total_endpoints": 3,
+      "good_names": 3,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "censusdata.xyz",
+      "provider_name": "censusdata.xyz",
+      "total_endpoints": 2,
+      "good_names": 2,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "keenable",
+      "provider_name": "Keenable",
+      "total_endpoints": 2,
+      "good_names": 2,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "linkedpulse",
+      "provider_name": "LinkedPulse",
+      "total_endpoints": 2,
+      "good_names": 2,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "x402.quicknode.com",
+      "provider_name": "QuickNode (x402)",
+      "total_endpoints": 2,
+      "good_names": 2,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "magichour",
+      "provider_name": "Magic Hour",
+      "total_endpoints": 1,
+      "good_names": 1,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "recall",
+      "provider_name": "Recall.ai",
+      "total_endpoints": 1,
+      "good_names": 1,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "typesafe",
+      "provider_name": "TypeSafe",
+      "total_endpoints": 1,
+      "good_names": 1,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "vidguy",
+      "provider_name": "VidGuy",
+      "total_endpoints": 1,
+      "good_names": 1,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "www.capminal.ai",
+      "provider_name": "www.capminal.ai",
+      "total_endpoints": 1,
+      "good_names": 1,
+      "quality_pct": 100,
+      "bad_examples": []
+    },
+    {
+      "provider_id": "crawl4ai",
+      "provider_name": "Crawl4AI",
+      "total_endpoints": 42,
+      "good_names": 42,
+      "quality_pct": 100,
+      "bad_examples": []
+    }
+  ]
+}

@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { open as openDb, tx } from './db.mjs';
 import { normalizeInput, summarizeNotes } from './schema.mjs';
+import { describeCatalog } from './describe.mjs';
 import { PROVIDER_CONFIG } from './providers.config.mjs';
 
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
@@ -22,7 +23,8 @@ function rewritePath(path, cfg) {
 }
 
 export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false } = {}) {
-  const catalog = JSON.parse(readFileSync(path, 'utf8'));
+  const rawCatalog = JSON.parse(readFileSync(path, 'utf8'));
+  const catalog = describeCatalog(rawCatalog);
   const endpoints = catalog.endpoints || [];
   if (!endpoints.length) throw new Error(`${path} contains no endpoints`);
 
@@ -134,7 +136,8 @@ export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false 
 // The file uses the same grouped input shape as data/catalog.json, plus an
 // optional `query_map` when the public parameter name differs from the upstream.
 export function ingestLocal(db, { path = 'data/catalog.local.json', verbose = false } = {}) {
-  const catalog = JSON.parse(readFileSync(path, 'utf8'));
+  const rawCatalog = JSON.parse(readFileSync(path, 'utf8'));
+  const catalog = describeCatalog(rawCatalog);
   const endpoints = catalog.endpoints || [];
   if (!endpoints.length) throw new Error(`${path} contains no endpoints`);
 

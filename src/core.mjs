@@ -3,6 +3,9 @@ import { timingSafeEqual } from 'node:crypto';
 import { tx, nowIso, hashKey } from './db.mjs';
 import { PROVIDERS, ENDPOINTS, CATEGORIES } from './catalog.mjs';
 import { HANDLERS, ToolError } from './tools.mjs';
+// Credential-free endpoints ship their own handlers; a catalog row is native for
+// both families, so the resolver has to know about both.
+import { FREE_HANDLERS } from './free.mjs';
 
 // ------------------------------------------------------------------ seeding
 export function seed(db) {
@@ -281,8 +284,8 @@ export async function run(db, { accountId, endpointId, input, idemKey = null }) 
 
   try {
     const output = endpoint.kind === 'http'
-      ? await runHttp(db, endpoint, validation.value)
-      : await HANDLERS[endpoint.handler](validation.value);
+      ? await runHttp(db, endpoint, validation.value, accountId)
+      : await (HANDLERS[endpoint.handler] || FREE_HANDLERS[endpoint.handler])(validation.value);
     if (output === undefined) throw new ToolError('handler_missing', 'endpoint has no implementation');
     const elapsed = Date.now() - startedAt;
     tx(db, () => {
@@ -323,13 +326,24 @@ function replay(row) {
 
 // HTTP-connector endpoints delegate to src/executor.mjs. The import is lazy so a
 // database full of connector rows still boots when the module is absent.
-async function runHttp(db, endpoint, input) {
+async function runHttp(db, endpoint, input, accountId) {
   const { executeHttp } = await import('./executor.mjs');
+  const { open, isConfigured } = await import('./crypto.mjs');
   const provider = db.prepare('select * from providers where id = ?').get(endpoint.provider_id);
+  let credential = null;
+  if (provider && provider.auth) {
+    const auth = JSON.parse(provider.auth);
+    if (auth.in !== 'none' && isConfigured()) {
+      const row = db.prepare('select sealed from provider_keys where account_id = ? and provider_id = ?')
+        .get(accountId, provider.id);
+      if (row) credential = open(row.sealed);
+    }
+  }
   const out = await executeHttp({
     spec: JSON.parse(db.prepare('select spec from endpoints where id = ?').get(endpoint.id).spec || '{}'),
     provider: { ...provider, auth: provider.auth ? JSON.parse(provider.auth) : null },
     input,
+    credential,
   });
   // Upstream payloads can be tens of MB. Bound what we store and say we did,
   // rather than persisting a megabyte of broken JSON per run.

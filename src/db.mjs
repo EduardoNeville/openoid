@@ -78,6 +78,15 @@ create table if not exists ledger (
   created_at text not null
 );
 
+create table if not exists provider_keys (
+  account_id text not null references accounts(id),
+  provider_id text not null,
+  sealed text not null,
+  key_last4 text not null,
+  created_at text not null,
+  primary key (account_id, provider_id)
+);
+
 create index if not exists runs_account on runs(account_id, created_at desc);
 create index if not exists ledger_account on ledger(account_id, id desc);
 `;
@@ -92,12 +101,29 @@ const MIGRATIONS = [
   ['endpoints', 'upstream_id', 'text'],
   ['endpoints', 'retired', 'integer not null default 0'],
   ['endpoints', 'price_type', 'text'],
+  ['provider_keys', 'account_id', 'text not null'],
+  ['provider_keys', 'provider_id', 'text not null'],
+  ['provider_keys', 'sealed', 'text not null'],
+  ['provider_keys', 'key_last4', 'text not null'],
+  ['provider_keys', 'created_at', 'text not null'],
 ];
 
 function migrate(db) {
   for (const [table, column, decl] of MIGRATIONS) {
     const cols = db.prepare(`pragma table_info(${table})`).all().map((c) => c.name);
     if (!cols.includes(column)) db.exec(`alter table ${table} add column ${column} ${decl}`);
+  }
+  // Ensure provider_keys table exists with primary key (SQLite doesn't support ALTER TABLE ADD PRIMARY KEY)
+  const pkCols = db.prepare(`pragma table_info(provider_keys)`).all().map((c) => c.name);
+  if (!pkCols.length) {
+    db.exec(`create table provider_keys (
+      account_id text not null references accounts(id),
+      provider_id text not null,
+      sealed text not null,
+      key_last4 text not null,
+      created_at text not null,
+      primary key (account_id, provider_id)
+    )`);
   }
   db.exec('create index if not exists endpoints_provider on endpoints(provider_id)');
   db.exec('create index if not exists endpoints_category on endpoints(category)');

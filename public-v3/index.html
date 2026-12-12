@@ -3,12 +3,19 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Openoid — field</title>
+<title>Openoid</title>
 <link rel="stylesheet" href="/field.css" />
+<link rel="stylesheet" href="/home.css" />
 </head>
 <body>
 <header class="bar">
-  <a class="mark" href="/" data-nav="field"><span class="glyph"></span>openoid</a>
+  <a class="mark" href="/" data-nav="home"><span class="glyph"></span>openoid</a>
+  <nav class="nav-links" aria-label="Main navigation">
+    <a href="/" data-nav="home" class="active">Home</a>
+    <a href="/field" data-nav="field">Field</a>
+    <a href="/runs" data-nav="runs">Runs</a>
+    <a href="/docs" data-nav="docs">Docs</a>
+  </nav>
   <div class="crumb" id="crumb"></div>
   <div class="find">
     <input id="q" type="search" placeholder="search 4,456 tools — name, provider, category, or a sentence" autocomplete="off" aria-label="Search the catalog" />
@@ -32,6 +39,7 @@
     <i class="k-off"></i>no connector
   </span>
 </footer>
+<script type="module" src="/home.js"></script>
 <script type="module" src="/field.js"></script>
 </body>
 </html>

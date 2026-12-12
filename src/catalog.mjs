@@ -1,6 +1,8 @@
 // The catalog. Everything the marketplace sells is declared here, then seeded
 // into SQLite. Handlers are implemented in src/tools.mjs.
 
+import { FREE_PROVIDERS, FREE_ENDPOINTS } from './free.mjs';
+
 const url = { type: 'string', format: 'uri', description: 'Absolute http(s) URL' };
 
 export const PROVIDERS = [
@@ -29,6 +31,9 @@ export const PROVIDERS = [
     url: 'https://example.invalid/compute',
   },
 ];
+
+// Append free (credential-free) providers
+PROVIDERS.push(...FREE_PROVIDERS);
 
 const base = { additionalProperties: false };
 
@@ -182,9 +187,21 @@ export const ENDPOINTS = [
   },
 ];
 
+// Append free (credential-free) endpoints
+ENDPOINTS.push(...FREE_ENDPOINTS);
+
 export const CATEGORIES = [
   { id: 'web', name: 'Web', description: 'Extract facts from live pages.' },
   { id: 'seo', name: 'Search & discovery', description: 'Sitemaps, robots and feeds.' },
   { id: 'infrastructure', name: 'Infrastructure', description: 'HTTP, DNS and edge behaviour.' },
   { id: 'compute', name: 'Compute', description: 'Deterministic primitives.' },
+  { id: 'weather', name: 'Weather', description: 'Current conditions and forecasts.' },
+  { id: 'geo', name: 'Geocoding', description: 'Place search and coordinate lookup.' },
+  { id: 'reference', name: 'Reference', description: 'Encyclopedias, scholarly works, and books.' },
+  { id: 'news', name: 'News', description: 'Tech news and community stories.' },
+  { id: 'dev', name: 'Developer', description: 'Code platforms and technical content.' },
+  { id: 'finance', name: 'Finance', description: 'FX rates and market data.' },
+  { id: 'crypto', name: 'Crypto', description: 'Cryptocurrency prices and DeFi data.' },
+  { id: 'debug', name: 'Debug', description: 'HTTP and connectivity testing.' },
+  { id: 'demographics', name: 'Demographics', description: 'Name-based gender and nationality analytics.' },
 ];

@@ -18,3 +18,7 @@ evidence/
 *.tmp
 r3.json
 data/catalog-gap.json
+data/catalog.described.json
+acceptance-report.json
+ACCEPTANCE_REPORT.md
+measure-cta*.mjs

@@ -29,7 +29,7 @@ async function readCapped(res) {
 
 const redact = (href, secret) => (secret ? href.split(secret).join('[redacted]').split(encodeURIComponent(secret)).join('[redacted]') : href);
 
-export async function executeHttp({ spec, provider, input }) {
+export async function executeHttp({ spec, provider, input, credential = null }) {
   const p = provider || {};
   const cfg = PROVIDER_CONFIG[p.id] ?? DEFAULT_PROVIDER_CONFIG ?? null;
   const baseUrl = p.base_url || cfg?.base_url || null;
@@ -50,7 +50,8 @@ export async function executeHttp({ spec, provider, input }) {
   }
   if (style !== 'none') {
     if (!auth.env) throw fail('provider_not_configured', `${p.id} auth has no env var configured`, { reason: 'no_auth_env' });
-    secret = process.env[auth.env];
+    // Prefer account credential (BYOK), fall back to environment variable
+    secret = credential ?? process.env[auth.env];
     if (!secret) throw fail('provider_not_configured', `missing credential ${auth.env}`, { reason: 'missing_credential', env: auth.env });
   }
 
