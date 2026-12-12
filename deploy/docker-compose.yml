@@ -13,6 +13,7 @@ services:
       HOST: 0.0.0.0
       PORT: "8890"
       OPENOID_DB: /app/data/openoid.db
+      OPENOID_PUBLIC_ORIGIN: ${OPENOID_PUBLIC_ORIGIN:-https://openoid.eduardoneville.com}
     volumes:
       - openoid-data:/app/data
     networks:

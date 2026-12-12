@@ -36,3 +36,12 @@ jobs:
 
       - name: MCP directory (public servers only)
         run: node test/mcp-servers.test.mjs
+
+      - name: Machine-readable docs (canonical origin, no IPs)
+        run: node test/docs.test.mjs
+
+      - name: BYOK crypto and routes
+        env:
+          # Test seed only: any 64 hex characters derive the sealing key.
+          OPENOID_SECRET: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        run: node test/byok.test.mjs

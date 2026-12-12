@@ -5,8 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#f3efe5" />
-<title>Openoid — one key for every tool your agent needs</title>
-<meta name="description" content="Self-hosted tool marketplace. A printed index of priced endpoints for agents, with one metered key over REST or MCP." />
+<title>Openoid — a self-hosted marketplace and metered gateway for agent tools</title>
+<meta name="description" content="One key for thousands of agent tools, billed per call and refunded on failure. Self-hosted, 0% markup, your own provider keys." />
+<link rel="canonical" href="https://openoid.eduardoneville.com/" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Openoid — one key for every tool your agent needs" />
+<meta property="og:description" content="A self-hosted marketplace and metered gateway for agent tools: one key, thousands of priced endpoints, billed per call, refunded on failure." />
+<meta property="og:image" content="https://openoid.eduardoneville.com/og.png" />
+<meta name="twitter:card" content="summary_large_image" />
 <script>
   try {
     const saved = localStorage.getItem('openoid_theme');
@@ -24,13 +30,15 @@
     <a class="brand" href="/"><span class="mark" aria-hidden="true"></span><span class="brand-name">Openoid</span><span class="brand-sub">Tool exchange</span></a>
     <nav aria-label="Primary">
       <a href="/" data-nav="home">Marketplace</a>
+      <a href="/pricing" data-nav="pricing">Pricing</a>
+      <a href="/docs" data-nav="docs">Docs</a>
       <a href="/mcp" data-nav="mcp">MCP</a>
       <a href="/runs" data-nav="runs">Runs</a>
       <a href="/dashboard" data-nav="dashboard">Dashboard</a>
-      <a href="/docs" data-nav="docs">Docs</a>
+      <a href="/about" data-nav="about">About</a>
     </nav>
     <div class="header-right">
-      <div class="status" id="status" data-state="live"><span class="pulse"></span><span id="status-text">connecting…</span></div>
+      <div class="status" id="status" data-state="live"><span class="pulse"></span><span id="status-text" role="status" aria-live="polite">connecting…</span></div>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to night edition">Night</button>
     </div>
   </div>

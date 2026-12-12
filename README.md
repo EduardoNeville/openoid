@@ -4,9 +4,9 @@ A self-hosted tool marketplace and metered gateway, built after reverse-engineer
 [monid.ai](REPORT.md). One key, a catalog of priced endpoints, per-call metering,
 a runnable web UI, and an MCP server any agent harness can attach to.
 
-Runs on this machine at **http://localhost:8890** as a user
-systemd service. Zero runtime dependencies — Node built-ins only (`node:sqlite`,
-`node:http`, `fetch`).
+Live at **https://openoid.eduardoneville.com**; the same process runs on this
+machine as a user systemd service on port 8890. Zero runtime dependencies — Node
+built-ins only (`node:sqlite`, `node:http`, `fetch`).
 
 **4,463 endpoints from 118 providers** across 67 categories: 11 native handlers
 that work with no credentials, 4,445 catalog endpoints executed through a
@@ -90,6 +90,10 @@ npm test                            # metering smoke; test/ also has catalog, ex
 HOST=0.0.0.0 PORT=8890 node src/server.mjs
 ```
 
+`OPENOID_PUBLIC_ORIGIN` sets the URL printed in `/llms.txt`, `/SKILL.md` and
+`/openapi.json`. It defaults to `https://openoid.eduardoneville.com` and is
+never taken from the request's `Host` header.
+
 A catalog endpoint only runs when its provider has a connector **and** a
 credential: `TIKHUB_API_TOKEN`, `ANYAPI_KEY`, `DATAFORSEO_*`, `APIFY_TOKEN`, …
 `GET /public/v1/providers` reports `connector`, `credential_required` and
@@ -105,7 +109,7 @@ loginctl show-user $USER --property=Linger   # Linger=yes ⇒ survives reboot
 ## API
 
 ```bash
-KEY=$(curl -s -X POST http://localhost:8890/v1/keys \
+KEY=$(curl -s -X POST https://openoid.eduardoneville.com/v1/keys \
   -H 'content-type: application/json' -d '{"email":"you@example.com"}' | jq -r .api_key)
 
 # 1. find something

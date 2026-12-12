@@ -739,3 +739,189 @@ footer::before { content: ""; position: absolute; top: 4px; left: 0; right: 0; h
   main { max-width: none; padding: 0; }
   .card, .panel { break-inside: avoid; }
 }
+
+/* ------------------------------------------------------------------ landing */
+.landing { padding: 44px 0 0; }
+.landing-top {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, .7fr);
+  gap: 56px; align-items: start;
+}
+.landing-copy { min-width: 0; }
+.landing h1 { margin-bottom: 18px; max-width: 24ch; }
+.landing-statement {
+  color: var(--ink); font-size: 17px; line-height: 1.55;
+  max-width: 56ch; margin: 0 0 12px; overflow-wrap: anywhere;
+}
+.landing-distinct {
+  color: var(--muted); font-size: 15px; line-height: 1.5; max-width: 56ch;
+  margin: 0 0 24px; padding-left: 12px; border-left: 2px solid var(--accent);
+}
+.landing-cta { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 20px; }
+.landing-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 20px;
+  border: 1px solid var(--ink); background: transparent; color: var(--ink);
+  font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+  text-transform: uppercase; white-space: nowrap;
+}
+.landing-btn:hover { background: var(--wash); text-decoration: none; }
+.landing-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+.landing-btn.primary:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.proof {
+  display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0;
+  padding: 12px 0 0; border-top: 1px solid var(--line);
+  font-family: var(--mono); font-size: 10px; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--muted);
+}
+.proof strong {
+  color: var(--ink); font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "lnum" 1, "tnum" 1;
+}
+
+/* the ledger figure: hand-written, no animation, inherits the theme ink */
+.landing-figure { margin: 0; border-top: 2px solid var(--ink); padding-top: 8px; min-width: 0; }
+.landing-figure svg { display: block; width: 100%; height: auto; }
+.landing-figure svg text {
+  font-family: var(--mono); font-size: 9px; letter-spacing: .08em; fill: var(--ink);
+}
+.landing-figure svg line { stroke: var(--ink); stroke-width: 1; }
+.landing-figure .fig-frame { stroke: var(--line-strong); }
+.landing-figure .fig-rule { stroke: var(--line); }
+.landing-figure .fig-strong { stroke-width: 2; }
+.landing-figure .fig-muted { fill: var(--muted); }
+.landing-figure .fig-bad { fill: var(--bad); }
+.landing-figure .fig-big { font-family: var(--serif); font-size: 14px; letter-spacing: -.01em; }
+.landing-figure figcaption {
+  margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line);
+  font-family: var(--mono); font-size: 9px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--faint); line-height: 1.5;
+}
+
+/* three steps as a ruled index */
+.steps {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none; margin: 34px 0 0; padding: 0;
+  border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line);
+}
+.step { min-width: 0; padding: 13px 22px 15px 0; }
+.step + .step { border-left: 1px solid var(--line); padding-left: 22px; }
+.step-no {
+  display: block; font-family: var(--mono); font-size: 9px;
+  letter-spacing: .14em; color: var(--accent-ink);
+}
+.step-name {
+  display: block; font-family: var(--serif); font-size: 21px; line-height: 1.1;
+  letter-spacing: .02em; text-transform: uppercase; margin: 3px 0 4px;
+}
+.step-line { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); max-width: 36ch; }
+
+/* the curl example */
+.landing-run {
+  display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: 40px; align-items: start; padding: 24px 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+.landing-run h2 {
+  font-family: var(--serif); font-size: 24px; line-height: 1.1;
+  letter-spacing: -.02em; font-weight: 500; margin: 0 0 8px;
+}
+.landing-run p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); max-width: 42ch; }
+pre.curl { font-size: 11.5px; line-height: 1.7; max-height: none; white-space: pre; }
+
+/* differentiators */
+.why { padding: 30px 0 0; }
+.why-title {
+  font-family: var(--mono); font-size: 9.5px; font-weight: 500; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--muted); margin: 0 0 14px;
+}
+.why-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px;
+  border-top: 1px solid var(--line); padding-top: 16px;
+}
+.why-item { min-width: 0; }
+.why-item .eyebrow { margin: 0 0 6px; font-size: 9px; }
+.why-item h3 {
+  font-family: var(--serif); font-size: 22px; font-weight: 500;
+  line-height: 1.1; letter-spacing: -.01em; margin: 0 0 6px;
+}
+.why-item p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+
+.landing-links {
+  display: flex; flex-wrap: wrap; gap: 8px 22px;
+  margin: 28px 0 0; padding: 12px 0;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+}
+.landing-links a { border-bottom: 1px solid transparent; padding-bottom: 1px; }
+.landing-links a:hover { border-bottom-color: currentColor; text-decoration: none; }
+
+/* the catalog keeps its own header, one heading level below the landing */
+.hero.market { scroll-margin-top: 100px; padding-top: 34px; border-top: 0; }
+.market-title {
+  font-family: var(--serif); font-size: clamp(32px, 3.6vw, 44px); line-height: 1;
+  letter-spacing: -.02em; font-weight: 500; margin: 0 0 10px;
+}
+
+@media (max-width: 1000px) {
+  .landing-top, .landing-run { grid-template-columns: 1fr; gap: 28px; }
+  .landing-figure { max-width: 460px; }
+}
+@media (max-width: 760px) {
+  .landing { padding-top: 28px; }
+  .steps { grid-template-columns: 1fr; margin-top: 26px; }
+  .step { padding: 12px 0; }
+  .step + .step { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; }
+  .why-grid { grid-template-columns: 1fr; gap: 20px; }
+  .landing-cta { gap: 8px; }
+  .landing-btn { flex: 1 1 auto; }
+  .hero.market { scroll-margin-top: 120px; }
+  pre.curl { font-size: 11px; }
+}
+
+/* ------------------------------------------------------------------ pricing / about / quickstart */
+/* The rate card reads as prose in a ruled table: label, figure, reason. */
+.rate-table td { vertical-align: top; }
+.rate-table td:first-child { font-family: var(--sans); font-size: 13px; color: var(--ink); }
+.rate-table td.rate {
+  color: var(--ink); white-space: nowrap;
+  font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "lnum" 1, "tnum" 1;
+}
+.rate-table td:last-child { font-family: var(--sans); font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.rate-table td code { font-size: 11px; }
+
+/* Lists that keep the hairline rules of the register. */
+.page-list { list-style: none; margin: 0; padding: 0; }
+.page-list li {
+  padding: 11px 0; border-bottom: 1px solid var(--line);
+  font-size: 13.5px; line-height: 1.6; color: var(--muted);
+}
+.page-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.page-list strong { color: var(--ink); font-weight: 500; }
+.page-list code { font-size: 11.5px; }
+
+/* Running prose, kept to a readable measure. */
+.prose { max-width: 68ch; }
+.prose p { margin: 0 0 14px; font-size: 15px; line-height: 1.65; color: var(--muted); }
+.prose p:last-child { margin-bottom: 0; }
+.prose strong { color: var(--ink); font-weight: 500; }
+
+/* Key/value blocks whose values are sentences rather than figures. */
+.kv-prose dd { font-family: var(--sans); font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.kv-prose dd code { font-size: 11px; }
+
+@media (max-width: 560px) {
+  .kv-prose { grid-template-columns: 1fr; }
+  .kv-prose dt { padding-bottom: 0; border-bottom: 0; }
+  .kv-prose dd { padding: 3px 0 10px; }
+}
+
+/* Below the fold the rate card reads as three stacked lines per row: the item,
+   its figure, its reason. The column labels are dropped; the table stays a table
+   for assistive tech. */
+@media (max-width: 760px) {
+  .rate-table tr { display: block; padding: 12px 0; }
+  .rate-table td { display: block; text-align: left; }
+  .rate-table td::before { content: none; }
+  .rate-table td:first-child { font-size: 14px; }
+  .rate-table td.rate { padding: 2px 0 5px; white-space: normal; }
+}

@@ -12,7 +12,7 @@ Search the catalog, inspect the schema, run the call — billed per use, refunde
 Search ranked endpoints by natural-language query.
 
 ```bash
-curl -X POST http://localhost:8890/v1/discover \
+curl -X POST https://openoid.eduardoneville.com/v1/discover \
   -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
   -d '{"query": "page metadata"}'
@@ -22,7 +22,7 @@ curl -X POST http://localhost:8890/v1/discover \
 Read the authoritative input schema and price for one endpoint.
 
 ```bash
-curl -X POST http://localhost:8890/v1/inspect \
+curl -X POST https://openoid.eduardoneville.com/v1/inspect \
   -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
   -d '{"endpoint": "webgraph--page_meta"}'
@@ -32,7 +32,7 @@ curl -X POST http://localhost:8890/v1/inspect \
 Execute the endpoint. Price debited upfront, refunded in full on failure. `Idempotency-Key` prevents double billing.
 
 ```bash
-curl -X POST http://localhost:8890/v1/run \
+curl -X POST https://openoid.eduardoneville.com/v1/run \
   -H "Authorization: Bearer $KEY" \
   -H "Idempotency-Key: demo-1" \
   -H "Content-Type: application/json" \
@@ -97,7 +97,7 @@ Hashed with SHA-256, stored in local SQLite, compared in constant time. Never lo
 The price is refunded in full automatically. The ledger records the debit, the failure, and the refund. `Idempotency-Key` returns the original result instead of billing twice.
 
 **Can I self-host?**  
-Yes. `node src/seed.mjs owner@local 5 && node src/ingest.mjs && node src/server.mjs`. Node 20+, zero runtime dependencies, SQLite file, systemd-ready.
+Yes. `node src/seed.mjs owner@local 5 && node src/ingest.mjs && node src/server.mjs`. Node 22.5+, zero runtime dependencies, SQLite file, systemd-ready.
 
 **Is there a rate limit?**  
 Per-process, in-memory, 60 requests/minute by default. Restarting resets it. Not distributed — single-host only.
