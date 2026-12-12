@@ -125,6 +125,20 @@
   .stat-card:nth-child(4), .stat-card:nth-child(5) { grid-column: span 1; }
   .home-header h1 { font-size: 28px; }
   .home-header .subline { font-size: 16px; }
+  /* Navigation must survive on a phone: the header wraps the links under the mark. */
+  .bar { flex-wrap: wrap; height: auto; padding: 10px 14px; row-gap: 8px; }
+  .nav-links { order: 3; width: 100%; overflow-x: auto; gap: 14px; }
+  .find { order: 2; flex: 1 1 100%; }
+  /* The footer label collides with the legend below ~600px. */
+  #foot-left { display: none; }
+}
+
+@media (max-width: 520px) {
+  .stats-strip { grid-template-columns: repeat(2, 1fr); }
+  /* 36px mono in a 2-up cell clips the number; measured at 390px. */
+  .stat-card .value { font-size: 22px; }
+  .stat-card { padding: 16px 10px; }
+  .home-header h1 { font-size: 24px; }
 }
 
 /* Section base */
@@ -351,7 +365,17 @@
 .nav-links a.active { color: var(--lime); }
 
 @media (max-width: 760px) {
-  .nav-links { display: none; }
+  /* Hiding navigation on a phone leaves a visitor with no way to reach the catalog.
+     Keep it, as a scrollable row under the wordmark. */
+  .nav-links {
+    display: flex;
+    order: 3;
+    width: 100%;
+    gap: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav-links::-webkit-scrollbar { display: none; }
 }
 
 /* Accessibility: visible focus */
