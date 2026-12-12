@@ -40,6 +40,15 @@ jobs:
       - name: Server boots and serves
         run: node test/boot.test.mjs
 
+      - name: Machine-readable docs (canonical origin, no IPs)
+        run: node test/docs.test.mjs
+
+      - name: BYOK crypto and routes
+        env:
+          # Test seed only: any 64 hex characters derive the sealing key.
+          OPENOID_SECRET: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        run: node test/byok.test.mjs
+
   image:
     # The image, not just the sources: build it, run it, and prove it serves.
     runs-on: [self-hosted, linux, x64, phalanx]

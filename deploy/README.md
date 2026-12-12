@@ -23,6 +23,13 @@ flowchart LR
 | `deploy/cloudflare-ingress.sh` | Idempotently inserts the one hostname before the `http_status:404` catch-all |
 | `.github/workflows/deploy.yml` | Builds on every PR/main push, deploys only on main push or manual dispatch |
 
+## Canonical origin
+
+`OPENOID_PUBLIC_ORIGIN` (compose default `https://openoid.eduardoneville.com`) is
+the one origin printed into the generated agent docs — `/llms.txt`, `/SKILL.md`
+and `/openapi.json`. It is never derived from the request's `Host` header, which
+would print the proxy's own address to visitors.
+
 ## Runner
 
 The self-hosted runner `phalanx-EduardoNeville-openoid` is online. It was

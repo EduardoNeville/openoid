@@ -37,7 +37,7 @@ The router adds **$0 markup** on every endpoint. Three tiers of "free":
 
 ## How you connect
 
-- **REST**: `curl -X POST https://your-host/v1/run -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $UUID" -d '{"endpoint":"tikhub--~api~v1~tiktok~web~fetch_one_video","input":{"url":"https://tiktok.com/..."}}'`
+- **REST**: `curl -X POST https://openoid.eduardoneville.com/v1/run -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $UUID" -d '{"endpoint":"tikhub--~api~v1~tiktok~web~fetch_one_video","input":{"url":"https://tiktok.com/..."}}'`
 - **MCP**: Add to your agent config — `"openoid": { "command": "node", "args": ["/path/to/src/mcp.mjs"], "env": { "OPENOID_API_KEY": "ok_..." } }`
 - **CLI**: `npx openoid run tikhub--~api~v1~tiktok~web~fetch_one_video '{"url":"https://tiktok.com/..."}' --key $KEY`
 

@@ -6,6 +6,9 @@ const app = document.getElementById('app');
 const statusText = document.getElementById('status-text');
 const statusEl = document.querySelector('.status');
 const themeBtn = document.getElementById('theme-toggle');
+// One canonical origin for any copy a visitor pastes into a shell. Never
+// location.origin: behind the tunnel that is the proxy's own address.
+const PUBLIC_URL = 'https://openoid.eduardoneville.com';
 
 function setStatus(text, state = 'live') {
   statusText.textContent = text;
@@ -355,6 +358,110 @@ async function runForm(form) {
   }
 }
 
+// ------------------------------------------------------------------ landing
+// The catalog browser is the product, but a stranger needs the statement first.
+// The curl block carries the canonical origin, never location.origin or an IP.
+const RUN_CURL = [
+  `curl -s ${PUBLIC_URL}/public/v1/endpoints/wikipedia--search`,
+  `curl -s -X POST ${PUBLIC_URL}/v1/run \\`,
+  '  -H "authorization: Bearer $OPENOID_KEY" \\',
+  '  -H "idempotency-key: 1f2c9a" \\',
+  '  -d \'{"endpoint":"wikipedia--search","input":{"q":"parchment","limit":2}}\'',
+].join('\n');
+
+function landing(stats) {
+  // Proof row: live counts when the API answers, a plain sentence when it does not.
+  const proof = stats
+    ? `<p class="proof">
+      <span><strong>${num(stats.endpoint_count)}</strong> endpoints</span>
+      <span><strong>${num(stats.provider_count)}</strong> providers</span>
+      <span><strong>${num(stats.category_count)}</strong> subjects</span>
+      <span><strong>${num(stats.free_endpoints)}</strong> free to run</span>
+    </p>`
+    : '<p class="proof">Live catalog counts are served by this instance\'s API.</p>';
+  return `<section class="landing" aria-labelledby="landing-title">
+    <div class="landing-top">
+      <div class="landing-copy">
+        <p class="eyebrow">Openoid · self-hosted tool exchange</p>
+        <h1 id="landing-title">One key for every tool <em>your agent calls.</em></h1>
+        <p class="landing-statement">A self-hosted marketplace and metered gateway for agent tools — one key to every priced endpoint in the catalog, billed per call, refunded on failure.</p>
+        <p class="landing-distinct">You pay the provider's price with no markup, with your own provider keys, and it runs on your machine.</p>
+        <div class="landing-cta">
+          <a class="landing-btn primary" href="#marketplace">Browse the catalog</a>
+          <a class="landing-btn" href="/docs">Read the docs</a>
+        </div>
+        ${proof}
+      </div>
+      <figure class="landing-figure">
+        <svg viewBox="0 0 340 224" aria-hidden="true" focusable="false">
+          <rect class="fig-frame" x="0.5" y="0.5" width="339" height="223" fill="none" />
+          <text x="16" y="21">RUN LEDGER</text>
+          <text x="324" y="21" text-anchor="end">MICROS</text>
+          <line x1="16" y1="31" x2="324" y2="31" />
+          <text class="fig-muted" x="16" y="53">001</text>
+          <text x="46" y="53">Discover</text>
+          <text class="fig-muted" x="324" y="53" text-anchor="end">index</text>
+          <line class="fig-rule" x1="16" y1="63" x2="324" y2="63" />
+          <text class="fig-muted" x="16" y="85">002</text>
+          <text x="46" y="85">Inspect</text>
+          <text class="fig-muted" x="324" y="85" text-anchor="end">schema</text>
+          <line class="fig-rule" x1="16" y1="95" x2="324" y2="95" />
+          <text class="fig-muted" x="16" y="117">003</text>
+          <text x="46" y="117">Run</text>
+          <text x="324" y="117" text-anchor="end">$0.001</text>
+          <line class="fig-rule" x1="16" y1="127" x2="324" y2="127" />
+          <text class="fig-muted" x="16" y="149">004</text>
+          <text class="fig-bad" x="46" y="149">Failed, refunded</text>
+          <text class="fig-bad" x="324" y="149" text-anchor="end">−$0.001</text>
+          <line class="fig-rule" x1="16" y1="159" x2="324" y2="159" />
+          <text class="fig-big" x="16" y="189">Net</text>
+          <text class="fig-big" x="324" y="189" text-anchor="end">$0.0000</text>
+          <line class="fig-strong" x1="16" y1="199" x2="324" y2="199" />
+          <text class="fig-muted" x="324" y="218" text-anchor="end">idempotent retries · full refunds</text>
+        </svg>
+        <figcaption>Every run is debited first; a failure returns the price.</figcaption>
+      </figure>
+    </div>
+    <ol class="steps">
+      <li class="step"><span class="step-no">01</span><span class="step-name">Discover</span><span class="step-line">Every tool is listed with its provider, subject and price.</span></li>
+      <li class="step"><span class="step-no">02</span><span class="step-name">Inspect</span><span class="step-line">Read the JSON Schema and a sample input before spending a cent.</span></li>
+      <li class="step"><span class="step-no">03</span><span class="step-name">Run</span><span class="step-line">One POST with your key and an Idempotency-Key; failures are refunded.</span></li>
+    </ol>
+    <div class="landing-run">
+      <div>
+        <h2>Two calls, no SDK</h2>
+        <p>Look up an endpoint, then run it with your key. The price is debited first and returned in full if the handler fails.</p>
+      </div>
+      <pre class="curl"><code>${esc(RUN_CURL)}</code></pre>
+    </div>
+  </section>
+  <section class="why" aria-labelledby="why-title">
+    <h2 class="why-title" id="why-title">Three things true of every run</h2>
+    <div class="why-grid">
+      <article class="why-item">
+        <p class="eyebrow">01 · markup</p>
+        <h3>0% markup</h3>
+        <p>The listed price is the provider's own price. Openoid adds no percentage on top and takes no spread on the run.</p>
+      </article>
+      <article class="why-item">
+        <p class="eyebrow">02 · meter</p>
+        <h3>Charged, then refunded</h3>
+        <p>The price is debited before the handler runs and returned in full if it fails. With an <code>Idempotency-Key</code>, a retry returns the original run instead of billing twice.</p>
+      </article>
+      <article class="why-item">
+        <p class="eyebrow">03 · keys</p>
+        <h3>BYOK with an SSRF guard</h3>
+        <p>Your provider keys stay in this deployment's database. Endpoints that fetch a URL refuse private, loopback and link-local addresses.</p>
+      </article>
+    </div>
+  </section>
+  <nav class="landing-links" aria-label="Read more">
+    <a href="/quickstart">Quickstart</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/about">About</a>
+  </nav>`;
+}
+
 // ------------------------------------------------------------------ browse
 async function viewBrowse(mode, id, params) {
   const q = (params.get('q') || '').trim();
@@ -420,11 +527,12 @@ async function viewBrowse(mode, id, params) {
 
   let header;
   if (mode === 'marketplace') {
-    header = `<section class="hero${stats ? '' : ' solo'}">
+    header = `${landing(stats)}
+    <section class="hero market${stats ? '' : ' solo'}" id="marketplace" aria-labelledby="market-title">
       <div class="hero-copy">
-        <div class="eyebrow">Self-hosted tool exchange</div>
-        <h1>One key.<br/><em>Every tool.</em></h1>
-        <p class="lede">A printed index of ${stats ? `${num(stats.endpoint_count)} priced` : 'priced'} tools for agents. Search by need, read the schema, and run it on one metered balance.</p>
+        <div class="eyebrow">The catalog</div>
+        <h2 class="market-title" id="market-title">Browse the catalog</h2>
+        <p class="lede">Search by need, read the schema, and run it on one metered balance.</p>
         ${controls}
       </div>
       ${stats ? `<aside class="hero-tape" aria-label="Marketplace at a glance">
@@ -567,7 +675,7 @@ async function viewEndpoint(id) {
   const sampleNote = sample.omitted ? `# ${sample.omitted} more input field${sample.omitted === 1 ? '' : 's'} omitted from this example\n` : '';
   const desc = summary(e.description, 320);
   const descMore = descriptionMore(e.description, desc);
-  const origin = location.origin;
+  const origin = PUBLIC_URL;
 
   setStatus(`${providerName} · ${priceLabel(e)}`);
 
@@ -769,7 +877,7 @@ async function viewMcp() {
 // ------------------------------------------------------------------ docs
 async function viewDocs() {
   setStatus('docs');
-  const o = location.origin;
+  const o = PUBLIC_URL;
   return `<header class="page-head">
       <div class="eyebrow">Manual / REST + MCP</div>
       <h1 class="page-title">Docs</h1>
@@ -828,6 +936,202 @@ curl -s '${esc(o)}/public/v1/categories'</pre>
     </div>`;
 }
 
+// ------------------------------------------------------------------ pricing
+// The rate card is a register, not a sales page: one row per thing that costs
+// something, the figure that applies, and the reason it is that figure.
+async function viewPricing() {
+  setStatus('pricing');
+  // Counts live in the database, not in the copy: a fresh harvest must not
+  // leave the rate card quoting yesterday's catalog.
+  const [stats, provs] = await Promise.all([
+    cached('/public/v1/stats').catch(() => null),
+    cached('/public/v1/providers').catch(() => null),
+  ]);
+  const items = Array.isArray(provs?.items) ? provs.items : [];
+  const connectors = items.filter((p) => p.connector === true).length;
+  const configured = items.filter((p) => p.connector === true && p.configured === true).length;
+  const rows = [
+    ['Router markup', '0%', 'The listed price is the provider’s own. Openoid adds no percentage on top and takes no spread on the run.'],
+    ['Price unit', '1,000 micros = $0.001', 'Every amount is stored in micro-dollars and printed at the provider’s figure, never rounded up.'],
+    ['Free endpoints', stats ? `${stats.free_endpoints} of ${stats.endpoint_count}` : 'a share of the catalog', 'Run at $0 once you have a key: the native handlers plus the credential-free sources.'],
+    ['Signup credit', '$0.50', 'Granted once by <code>POST /v1/keys</code>. It spends at the provider’s price like any other balance.'],
+    ['Shared demo account', 'capped at $10', 'The public playground key. Top it up $1 at a time; it never goes past the cap.'],
+    ['Credential-required provider', 'BYOK', 'Your own provider key unlocks that provider here. No reseller sits in between.'],
+    ['Connector providers', connectors ? String(connectors) : 'the configured ones', 'Providers with a researched base URL and auth scheme. The rest cannot run at all.'],
+    ['Configured on this instance', connectors ? `${configured} of ${connectors}` : '—', 'The others need their own credential here; without it a run answers <code>provider_not_configured</code> and is never billed.'],
+    ['Self-hosting', 'your machine + your accounts', 'Node 22.5+, one SQLite file, your own provider credentials. No managed SLA, no per-seat fee.'],
+  ];
+
+  return `<header class="page-head">
+      <div class="eyebrow">Rates / the honest table</div>
+      <h1 class="page-title">Pricing</h1>
+      <p class="lede">0% markup. You pay the provider’s listed price — 1,000 micros is $0.001 — printed exactly as the catalog prints it.</p>
+    </header>
+    <div class="panel"><table class="table-stack rate-table">
+      <thead><tr><th scope="col">line</th><th scope="col">rate</th><th scope="col">why</th></tr></thead>
+      <tbody>${rows.map(([line, rate, why]) => `<tr>
+        <td data-label="line">${line}</td>
+        <td class="rate" data-label="rate">${rate}</td>
+        <td data-label="why">${why}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+    <div class="panel">
+      <h2 class="panel-title">Charged, then refunded</h2>
+      <ul class="page-list">
+        <li><strong>The price is debited before the handler runs.</strong> The ledger records the debit, the failure and the refund, so every movement on your balance has a receipt.</li>
+        <li><strong>Every failure refunds in full.</strong> A <code>422</code> from the tool, a <code>500</code>, or a provider with no credentials on this instance returns the price to your balance.</li>
+        <li><strong>An <code>Idempotency-Key</code> makes a retry free.</strong> Repeating a request with the same key returns the original run instead of billing the call twice.</li>
+      </ul>
+    </div>
+    <nav class="landing-links" aria-label="Read more">
+      <a href="/quickstart">Quickstart</a>
+      <a href="/docs">Docs</a>
+    </nav>`;
+}
+
+// ------------------------------------------------------------------ about
+async function viewAbout() {
+  setStatus('about');
+  return `<header class="page-head">
+      <div class="eyebrow">Colophon / about</div>
+      <h1 class="page-title">Why the register exists</h1>
+      <p class="lede">Openoid is a self-hosted register of priced machine tools, rebuilt from a teardown of a commercial equivalent.</p>
+    </header>
+    <div class="panel">
+      <h2 class="panel-title">The reasoning</h2>
+      <div class="prose">
+        <p>It began as reverse engineering, not as a product idea. A commercial tool marketplace was taken apart layer by layer — a prerendered frontend whose catalog ships compiled into JavaScript chunks, a 63-operation OpenAPI gateway behind a bearer token, a separate docs deploy, an OAuth MCP server and a CLI — and every finding was written down in <code>REPORT.md</code> before a line of this was built.</p>
+        <p>The teardown answered the question worth asking: <strong>the catalog is the product.</strong> The marketing around it was noise. So the rebuild kept the catalog and the metering and dropped what only makes sense when someone else runs the service for you: prices you cannot see, spend you cannot audit, and keys held by a third party.</p>
+        <p>The result has the same shape as the original — discover, inspect, run — with the commercial middle removed: <strong>the whole catalog</strong>, at the provider’s own price, on your machine. The trade-off is stated rather than hidden: you self-host, so there is no managed SLA, and you supply the provider credentials yourself.</p>
+      </div>
+    </div>
+    <div class="panel">
+      <h2 class="panel-title">What it is not</h2>
+      <ul class="page-list">
+        <li><strong>Not a reseller.</strong> There is no spread. The catalog price is debited, and the upstream is called with your credential — never through a middleman’s account.</li>
+        <li><strong>Not a key custodian.</strong> Provider credentials are sealed with AES-256-GCM under your own <code>OPENOID_SECRET</code> and stored in this instance’s SQLite file; API keys are stored as SHA-256 hashes and compared in constant time.</li>
+        <li><strong>Not a lock-in.</strong> Node built-ins only, no build step, no external fonts or CDN. The whole catalogue is one SQLite file you can copy, back up and delete.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h2 class="panel-title">Security posture</h2>
+      <dl class="kv kv-prose">
+        <dt>provider keys</dt><dd>sealed at rest with AES-256-GCM under <code>OPENOID_SECRET</code>, opened in memory only for the call</dd>
+        <dt>api keys</dt><dd>SHA-256 hash, constant-time compare, shown once at mint</dd>
+        <dt>url fetches</dt><dd>refuse loopback, private, link-local, CGNAT and cloud-metadata addresses, <code>169.254.169.254</code> included</dd>
+        <dt>input</dt><dd>validated against the endpoint’s JSON Schema before any network call</dd>
+        <dt>storage</dt><dd>a local SQLite file in WAL mode, single host, no external database</dd>
+        <dt>telemetry</dt><dd>none — no analytics, no third-party scripts, no external fonts or assets in this UI</dd>
+      </dl>
+    </div>
+    <section class="why" aria-labelledby="about-who">
+      <h2 class="why-title" id="about-who">Who it is for</h2>
+      <div class="why-grid">
+        <article class="why-item">
+          <p class="eyebrow">01 · agents</p>
+          <h3>Agent builders</h3>
+          <p>One MCP server that unlocks the whole catalog, instead of a hundred vendor accounts and a hundred auth styles.</p>
+        </article>
+        <article class="why-item">
+          <p class="eyebrow">02 · research</p>
+          <h3>Researchers and analysts</h3>
+          <p>Pull SEC ownership graphs, SERP results or social data from one console, and audit every micro that leaves the balance.</p>
+        </article>
+        <article class="why-item">
+          <p class="eyebrow">03 · ops</p>
+          <h3>Self-hosters</h3>
+          <p>Node built-ins only, SQLite persistence, systemd-ready. It runs on a small VPS next to the rest of your services.</p>
+        </article>
+      </div>
+    </section>
+    <div class="panel">
+      <h2 class="panel-title">Self-host it</h2>
+      <pre>node src/seed.mjs owner@local 5     # native catalog + curated local endpoints, $5 balance
+node tools/harvest-odp.mjs          # optional: re-harvest the catalog (~20 min)
+node tools/enrich-catalog.mjs       # attach the price model (fixed / metered / quote)
+node src/ingest.mjs                 # load the catalog into SQLite
+node src/server.mjs                 # serves the API and this UI on :8787</pre>
+      <p class="small muted" style="margin:12px 0 0">No dependencies to install: Node 22.5+, built-in <code>node:sqlite</code>, and <code>fetch</code>. Persistence is the SQLite file; a backup is a file copy.</p>
+    </div>
+    <nav class="landing-links" aria-label="Read more">
+      <a href="/pricing">Pricing</a>
+      <a href="/quickstart">Quickstart</a>
+      <a href="/docs">Docs</a>
+    </nav>`;
+}
+
+// ------------------------------------------------------------------ quickstart
+async function viewQuickstart() {
+  setStatus('quickstart');
+  return `<header class="page-head">
+      <div class="eyebrow">Manual / quickstart</div>
+      <h1 class="page-title">Sixty seconds to a metered call</h1>
+      <p class="lede">One key, three calls, and you are running priced tools. No SDK, no build step, no account form you cannot audit.</p>
+    </header>
+    <div class="panel">
+      <h2 class="panel-title">1 · Mint a key</h2>
+      <pre>curl -s -X POST https://openoid.eduardoneville.com/v1/keys \\
+  -H 'content-type: application/json' \\
+  -d '{"email":"you@example.com"}'</pre>
+      <p class="small muted" style="margin:12px 0 0">The answer carries <code>api_key</code> (shown once) and <code>trial_micros: 500000</code> — the $0.50 trial credit. You can also mint one in the <a href="/dashboard">dashboard</a>.</p>
+    </div>
+    <div class="panel">
+      <h2 class="panel-title">2 · Discover</h2>
+      <pre>KEY=ok_...
+
+curl -s -X POST https://openoid.eduardoneville.com/v1/discover \\
+  -H "authorization: Bearer $KEY" -H 'content-type: application/json' \\
+  -d '{"query":"page metadata"}'</pre>
+      <p class="small muted" style="margin:12px 0 0">Ranked results, each with its id, price and whether this instance can run it. No key needed to browse: every card in the <a href="/">marketplace</a> is an endpoint.</p>
+    </div>
+    <div class="panel">
+      <h2 class="panel-title">3 · Inspect</h2>
+      <pre>curl -s -X POST https://openoid.eduardoneville.com/v1/inspect \\
+  -H "authorization: Bearer $KEY" -H 'content-type: application/json' \\
+  -d '{"endpoint":"webgraph--page_meta"}'</pre>
+      <p class="small muted" style="margin:12px 0 0">Returns the authoritative JSON Schema, the price model and the credential state. <code>webgraph--page_meta</code> takes one field, <code>url</code>, and costs <code>1000</code> micros — $0.001.</p>
+    </div>
+    <div class="panel">
+      <h2 class="panel-title">4 · Run</h2>
+      <pre>curl -s -X POST https://openoid.eduardoneville.com/v1/run \\
+  -H "authorization: Bearer $KEY" \\
+  -H 'idempotency-key: demo-1' \\
+  -H 'content-type: application/json' \\
+  -d '{"endpoint":"webgraph--page_meta","input":{"url":"https://example.com"}}'</pre>
+      <p class="small muted" style="margin:12px 0 0">The price is debited before the handler runs and refunded in full if it fails. Want a free one first? <code>wikipedia--search</code> costs $0: <code>-d '{"endpoint":"wikipedia--search","input":{"q":"parchment","limit":2}}'</code>. Hundreds of endpoints in the catalog are free.</p>
+    </div>
+    <div class="panel">
+      <h2 class="panel-title">Reading the answer</h2>
+      <dl class="kv kv-prose">
+        <dt>200</dt><dd>the run id, the output, and the <code>cost_micros</code> that left the balance</dd>
+        <dt>400</dt><dd>input does not match the schema; <code>details.issues</code> names each field. Nothing was charged.</dd>
+        <dt>401</dt><dd>missing or unknown key — mint one above</dd>
+        <dt>402</dt><dd>not enough balance for this call; the body carries <code>required_micros</code> and <code>balance_micros</code></dd>
+        <dt>422</dt><dd>the tool itself failed; the price is refunded in full and the ledger says so</dd>
+        <dt>429</dt><dd>rate limited — 120 requests per minute per IP, 240 for <code>/public/</code></dd>
+      </dl>
+    </div>
+    <div class="panel">
+      <h2 class="panel-title">Or hand it to the agent (MCP)</h2>
+      <pre>OPENOID_API_KEY=ok_... node src/mcp.mjs</pre>
+      <p class="small muted" style="margin:12px 0 10px">The same core over stdio, five tools: <code>discover</code>, <code>inspect</code>, <code>run</code>, <code>wallet</code>, <code>runs</code>. In a harness config:</p>
+      <pre>{
+  "mcpServers": {
+    "openoid": {
+      "command": "node",
+      "args": ["/path/to/openoid/src/mcp.mjs"],
+      "env": { "OPENOID_API_KEY": "ok_..." }
+    }
+  }
+}</pre>
+    </div>
+    <nav class="landing-links" aria-label="Read more">
+      <a href="/docs">Docs</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/mcp">MCP directory</a>
+    </nav>`;
+}
+
 // ------------------------------------------------------------------ router
 async function render() {
   const seq = ++renderSeq;
@@ -856,6 +1160,15 @@ async function render() {
     } else if (path === '/docs') {
       nav('docs');
       html = await viewDocs();
+    } else if (path === '/pricing') {
+      nav('pricing');
+      html = await viewPricing();
+    } else if (path === '/about') {
+      nav('about');
+      html = await viewAbout();
+    } else if (path === '/quickstart') {
+      nav('docs');
+      html = await viewQuickstart();
     } else {
       nav('');
       setStatus('not found', 'error');
@@ -872,7 +1185,8 @@ async function render() {
     }
     if (seq !== renderSeq) return;
     app.innerHTML = html;
-    window.scrollTo(0, 0);
+    // A #section jump also fires popstate; leave the browser's scroll position alone.
+    if (!location.hash) window.scrollTo(0, 0);
   } catch (err) {
     if (seq !== renderSeq) return;
     setStatus('error', 'error');
@@ -922,6 +1236,8 @@ document.addEventListener('click', (ev) => {
   if (a.origin !== location.origin) return;
   if (/^\/(api|v1|public)\//.test(a.pathname)) return;
   if (/\.(txt|json|md)$/.test(a.pathname)) return;
+  // Same-page section links keep native hash navigation; the router would wipe the hash.
+  if (a.hash && a.pathname === location.pathname) return;
   ev.preventDefault();
   navigate(a.pathname + a.search);
 });
