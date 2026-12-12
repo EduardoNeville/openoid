@@ -1,18 +1,8 @@
 import http from 'node:http';
 import { readFile, writeFile, stat, chmod } from 'node:fs/promises';
-<<<<<<< HEAD
-import { createHash } from 'node:crypto';
-import { resolve, extname, dirname, join } from 'node:path';
-import { open, createAccount, topUp, newKey } from './db.mjs';
-||||||| 0bc962a
-import { createHash } from 'node:crypto';
-import { resolve, extname } from 'node:path';
-import { open, createAccount, topUp } from './db.mjs';
-=======
 import { createHash, randomUUID } from 'node:crypto';
 import { resolve, extname } from 'node:path';
 import { open, createAccount, topUp } from './db.mjs';
->>>>>>> ui/v3
 import * as core from './core.mjs';
 import { ENDPOINTS, PROVIDERS, CATEGORIES } from './catalog.mjs';
 import { ingestLocal } from './ingest.mjs';
