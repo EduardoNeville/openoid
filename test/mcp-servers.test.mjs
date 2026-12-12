@@ -205,6 +205,11 @@ try {
   const missing = await fetch(`http://127.0.0.1:${port}/public/v1/mcp-servers/nope`);
   assert.equal(missing.status, 404, 'unknown directory id is a 404');
 
+  const dottedProvider = await fetch(`http://127.0.0.1:${port}/p/api.strale.io`);
+  assert.equal(dottedProvider.status, 200, 'a provider id with a dot still serves the app shell');
+  assert.match(dottedProvider.headers.get('content-type') || '', /text\/html/);
+  assert.match(await dottedProvider.text(), /<main id="app"/);
+
   const badFilter = await fetch(`http://127.0.0.1:${port}/public/v1/mcp-servers?visibility=secret`);
   assert.equal(badFilter.status, 400, 'unknown visibility is a 400');
 
