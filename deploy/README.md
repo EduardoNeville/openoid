@@ -54,11 +54,32 @@ entry.
 - A push to `main` builds and pushes `ghcr.io/eduardoneville/openoid:latest`
   and `:sha-<commit>`, then deploys the exact SHA image.
 - `workflow_dispatch` does the same for the selected ref.
-- The deploy job pulls the SHA image, runs `docker compose -f deploy/docker-compose.yml up -d`
+- The deploy job pulls the SHA image, runs `docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180`
   with `OPENOID_TAG=sha-<commit>`, edits only the local fallback ingress block,
   validates it when cloudflared supports `tunnel ingress validate`, restarts
   cloudflared only if that file changed, creates the DNS route, and curls the
   public URL through Cloudflare DoH until the Openoid HTML appears.
+- If the new container never reports healthy, that `up --wait` step fails and
+  the workflow redeploys the image that was running before the swap, so a
+  broken image does not stay live. `--wait-timeout 180` bounds the wait.
+  Expect up to 180 s of 5xx/connection errors during a failed deploy: the new
+  container replaces the old one before `--wait` gives up on it.
+
+After a deploy, confirm the container before trusting the site:
+
+```bash
+docker inspect -f '{{.State.Health.Status}}' openoid   # want: healthy
+docker logs openoid --tail=100
+```
+
+To roll back by hand to the image of an earlier commit (any `sha-<commit>` tag
+still in GHCR), read the tag the container is running, then replace it with
+that tag and the same health wait:
+
+```bash
+docker inspect -f '{{.Config.Image}}' openoid   # ghcr.io/eduardoneville/openoid:sha-<commit>
+OPENOID_TAG=sha-<previous-commit> docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
+```
 
 ## First boot
 
@@ -83,11 +104,11 @@ git pull
 
 # Image built by Actions (needs a GHCR token with read:packages):
 docker login ghcr.io
-OPENOID_TAG=sha-<commit> docker compose -f deploy/docker-compose.yml up -d
+OPENOID_TAG=sha-<commit> docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
 
 # Or build the image locally instead:
 # docker build -t ghcr.io/eduardoneville/openoid:manual .
-# OPENOID_TAG=manual docker compose -f deploy/docker-compose.yml up -d
+# OPENOID_TAG=manual docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
 ```
 
 Then add this two-line block to

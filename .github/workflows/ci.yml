@@ -36,3 +36,56 @@ jobs:
 
       - name: MCP directory (public servers only)
         run: node test/mcp-servers.test.mjs
+
+      - name: Server boots and serves
+        run: node test/boot.test.mjs
+
+  image:
+    # The image, not just the sources: build it, run it, and prove it serves.
+    runs-on: [self-hosted, linux, x64, phalanx]
+    timeout-minutes: 15
+    env:
+      CONTAINER: openoid-ci-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t openoid:ci .
+
+      - name: Run image
+        run: |
+          docker rm -f "$CONTAINER" 2>/dev/null || true
+          docker run -d --name "$CONTAINER" -p 8894:8890 \
+            --security-opt no-new-privileges --cap-drop ALL \
+            -e OPENOID_DB=/app/data/openoid.db openoid:ci
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8894/health >/dev/null 2>&1; then
+              echo "healthy after ${i}s"
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" != "true" ]; then
+              echo "container exited before answering /health"
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "no /health answer in 90s"
+          exit 1
+
+      - name: Runs as non-root
+        run: |
+          uid="$(docker exec "$CONTAINER" id -u)"
+          test "$uid" != 0
+          echo "container runs as uid $uid"
+
+      - name: Serves the app shell
+        run: curl -fsS http://127.0.0.1:8894/ | grep -q Openoid
+
+      - name: Cleanup
+        if: always()
+        run: |
+          if [ "${{ job.status }}" != success ]; then docker logs "$CONTAINER" 2>/dev/null || true; fi
+          docker rm -f "$CONTAINER" 2>/dev/null || true

@@ -1,8 +1,8 @@
 import http from 'node:http';
 import { readFile, writeFile, stat, chmod } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
-import { resolve, extname } from 'node:path';
-import { open, createAccount, topUp } from './db.mjs';
+import { resolve, extname, dirname, join } from 'node:path';
+import { open, createAccount, topUp, newKey } from './db.mjs';
 import * as core from './core.mjs';
 import { ENDPOINTS, PROVIDERS, CATEGORIES } from './catalog.mjs';
 import { ingestLocal } from './ingest.mjs';
