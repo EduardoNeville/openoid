@@ -25,16 +25,37 @@ async function jsonDoc(url, accept = 'application/json') {
   }
 }
 
-const oembed = async (endpoint, { url }) => jsonDoc(`${endpoint}${encodeURIComponent(url)}&format=json`).then((d) => ({
-  url,
-  title: d.title ?? null,
-  author: d.author_name ?? null,
-  author_url: d.author_url ?? null,
-  thumbnail: d.thumbnail_url ?? null,
-  width: d.width ?? null,
-  height: d.height ?? null,
-  provider: d.provider_name ?? null,
-}));
+// oEmbed is only trustworthy if the URL belongs to the provider and the payload
+// actually carries a title or thumbnail. TikTok now omits both, so an invented
+// video id produced a byte-identical "success" to a real one.
+const numOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
+
+const oembed = async (endpoint, { url }, allowedHosts, providerLabel) => {
+  const trimmed = String(url).trim();
+  let host;
+  try {
+    host = new URL(trimmed).hostname.toLowerCase();
+  } catch {
+    throw new ToolError('invalid_input', `${providerLabel}: url must be an absolute URL`);
+  }
+  if (!allowedHosts.some((h) => host === h || host.endsWith(`.${h}`))) {
+    throw new ToolError('invalid_input', `${providerLabel}: ${host} is not a ${providerLabel} host`);
+  }
+  const d = await jsonDoc(`${endpoint}${encodeURIComponent(trimmed)}&format=json`);
+  if (!d || (!d.title && !d.thumbnail_url)) {
+    throw new ToolError('not_found', `${providerLabel}: no embeddable video at that URL (title and thumbnail are both absent)`);
+  }
+  return {
+    url: trimmed,
+    title: d.title ?? null,
+    author: d.author_name ?? null,
+    author_url: d.author_url ?? null,
+    thumbnail: d.thumbnail_url ?? null,
+    width: numOrNull(d.width),
+    height: numOrNull(d.height),
+    provider: d.provider_name ?? null,
+  };
+};
 
 export const SOCIAL_PROVIDERS = [
   { id: 'youtube', name: 'YouTube', description: 'Public video metadata and channel uploads through oEmbed and the channel RSS feed. No key, no quota.', url: 'https://www.youtube.com', docs_url: 'https://oembed.com' },
@@ -102,7 +123,7 @@ export const SOCIAL_ENDPOINTS = [
 
 export const SOCIAL_HANDLERS = {
   async 'youtube--video-metadata'(input) {
-    return oembed('https://www.youtube.com/oembed?url=', input);
+    return oembed('https://www.youtube.com/oembed?url=', input, ['youtube.com', 'youtu.be'], 'YouTube');
   },
 
   async 'youtube--channel-uploads'({ channel_id }) {
@@ -122,11 +143,11 @@ export const SOCIAL_HANDLERS = {
   },
 
   async 'tiktok--oembed'(input) {
-    return oembed('https://www.tiktok.com/oembed?url=', input);
+    return oembed('https://www.tiktok.com/oembed?url=', input, ['tiktok.com'], 'TikTok');
   },
 
   async 'vimeo--oembed'(input) {
-    return oembed('https://vimeo.com/api/oembed.json?url=', input);
+    return oembed('https://vimeo.com/api/oembed.json?url=', input, ['vimeo.com'], 'Vimeo');
   },
 
   async 'dailymotion--videos'({ search, limit = 10 }) {
@@ -151,9 +172,10 @@ export const SOCIAL_HANDLERS = {
     if (!/^[a-z0-9.-]+$/i.test(instance)) throw new ToolError('invalid_input', 'instance must be a bare hostname');
     const n = Math.min(20, Math.max(1, Number(limit)));
     const d = await jsonDoc(`https://${instance}/api/v1/timelines/tag/${encodeURIComponent(tag)}?limit=${n}`);
+    if (!Array.isArray(d)) throw new ToolError('upstream_error', `${instance} did not answer with a status list — is it a Mastodon instance?`);
     return {
-      instance, tag, count: (d || []).length,
-      posts: (d || []).map((s) => ({ id: s.id, url: s.url, author: s.account?.acct, created: s.created_at, text: stripTags(s.content || '').slice(0, 280), boosts: s.reblogs_count, favourites: s.favourites_count })),
+      instance, tag, count: d.length,
+      posts: d.map((s) => ({ id: s.id, url: s.url, author: s.account?.acct, created: s.created_at, text: stripTags(s.content || '').slice(0, 280), boosts: s.reblogs_count, favourites: s.favourites_count })),
     };
   },
 
@@ -161,9 +183,10 @@ export const SOCIAL_HANDLERS = {
     if (!/^[a-z0-9.-]+$/i.test(instance)) throw new ToolError('invalid_input', 'instance must be a bare hostname');
     const n = Math.min(20, Math.max(1, Number(limit)));
     const d = await jsonDoc(`https://${instance}/api/v3/community/list?limit=${n}`);
+    if (!Array.isArray(d?.communities)) throw new ToolError('upstream_error', `${instance} did not answer with a community list — is it a Lemmy instance?`);
     return {
-      instance, count: (d.communities || []).length,
-      communities: (d.communities || []).map((c) => ({ name: c.community?.name, title: c.community?.title, url: c.community?.actor_id, subscribers: c.counts?.subscribers, posts: c.counts?.posts })),
+      instance, count: d.communities.length,
+      communities: d.communities.map((c) => ({ name: c.community?.name, title: c.community?.title, url: c.community?.actor_id, subscribers: c.counts?.subscribers, posts: c.counts?.posts })),
     };
   },
 
@@ -171,9 +194,10 @@ export const SOCIAL_HANDLERS = {
     if (!/^[a-z0-9.-]+$/i.test(instance)) throw new ToolError('invalid_input', 'instance must be a bare hostname');
     const n = Math.min(20, Math.max(1, Number(count)));
     const d = await jsonDoc(`https://${instance}/api/v1/videos?count=${n}`);
+    if (!Array.isArray(d?.data)) throw new ToolError('upstream_error', `${instance} did not answer with a video list — is it a PeerTube instance?`);
     return {
-      instance, count: (d.data || []).length,
-      videos: (d.data || []).map((v) => ({ name: v.name, url: v.url, duration_s: v.duration, views: v.views, channel: v.channel?.display_name, published: v.publishedAt })),
+      instance, count: d.data.length,
+      videos: d.data.map((v) => ({ name: v.name, url: v.url, duration_s: v.duration, views: v.views, channel: v.channel?.displayName ?? null, published: v.publishedAt })),
     };
   },
 

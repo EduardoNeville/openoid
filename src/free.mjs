@@ -143,11 +143,28 @@ async function nominatimRateLimit() {
   nominatimLastCall.ts = now;
 }
 
-const githubCache = { data: null, expires: 0 };
+const githubCache = { key: null, data: null, expires: 0 };
 const GITHUB_CACHE_TTL = 10 * 60 * 1000;
 
+// One guarded parse for every parser below: an HTML error page, a truncated body
+// or an {"error":...} envelope must become a typed upstream_error, never a raw
+// SyntaxError or a TypeError deep inside a mapper.
+function parseJson(text, label = 'upstream') {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    const head = String(text).trim().slice(0, 60).replace(/\s+/g, ' ');
+    throw new ToolError('upstream_error', `${label} returned a non-JSON body: ${head}`);
+  }
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.error) {
+    throw new ToolError('upstream_error', `${label} error: ${String(parsed.error).slice(0, 120)}`);
+  }
+  return parsed;
+}
+
 function parseWikipediaSearch(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
   const results = data.query?.search || [];
   return results.slice(0, 20).map((r) => ({
     pageid: r.pageid,
@@ -158,7 +175,7 @@ function parseWikipediaSearch(json) {
 }
 
 function parseOpenLibrary(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
   const docs = data.docs || [];
   return docs.slice(0, 20).map((d) => ({
     key: d.key,
@@ -171,12 +188,12 @@ function parseOpenLibrary(json) {
 }
 
 function parseHackerNewsTopstories(json) {
-  const ids = JSON.parse(json);
+  const ids = parseJson(json);
   return ids.slice(0, 20);
 }
 
 function parseDevTo(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
   return data.slice(0, 20).map((a) => ({
     id: a.id,
     title: a.title,
@@ -188,8 +205,15 @@ function parseDevTo(json) {
   }));
 }
 
+// A 200 with the wrong shape is still a failure: an unknown symbol or id must be
+// reported, not returned as an empty object the caller can mistake for data.
+function requireShape(cond, label, code = 'not_found') {
+  if (!cond) throw new ToolError(code, `${label} did not return a usable record`);
+}
+
 function parseGitHubRepo(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
+  requireShape(!!data.full_name, 'GitHub repository');
   return {
     id: data.id,
     name: data.name,
@@ -206,7 +230,12 @@ function parseGitHubRepo(json) {
 }
 
 function parseNominatim(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json, 'Nominatim');
+  // Nominatim answers with an array for json/jsonv2 and with an object for
+  // geojson/xml/errors. Previously that surfaced as `data.slice is not a function`.
+  if (!Array.isArray(data)) {
+    throw new ToolError('upstream_error', `Nominatim returned ${typeof data} where a result array was expected — request format json or jsonv2`);
+  }
   return data.slice(0, 20).map((r) => ({
     place_id: r.place_id,
     licence: r.licence,
@@ -222,7 +251,7 @@ function parseNominatim(json) {
 }
 
 function parseOpenMeteoForecast(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
   return {
     latitude: data.latitude,
     longitude: data.longitude,
@@ -235,7 +264,7 @@ function parseOpenMeteoForecast(json) {
 }
 
 function parseOpenMeteoGeocoding(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
   const results = data.results || [];
   return results.slice(0, 20).map((r) => ({
     id: r.id,
@@ -252,7 +281,8 @@ function parseOpenMeteoGeocoding(json) {
 }
 
 function parseFrankfurter(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
+  requireShape(data.rates && Object.keys(data.rates).length > 0, 'Frankfurter', 'invalid_input');
   return {
     base: data.base,
     date: data.date,
@@ -261,31 +291,34 @@ function parseFrankfurter(json) {
 }
 
 function parseCoinGeckoPing(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
   return { gecko_says: data.gecko_says };
 }
 
 function parseCoinGeckoSimplePrice(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
+  requireShape(data && Object.keys(data).length > 0, 'CoinGecko');
   return data;
 }
 
 function parseBinanceTicker(json) {
-  const data = JSON.parse(json);
-  return { symbol: data.symbol, price: data.price };
+  const data = parseJson(json);
+  requireShape(data.symbol && Number(data.price) > 0, 'Binance');
+  return { symbol: data.symbol, price: Number(data.price) };
 }
 
 function parseCoinbaseSpot(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
+  requireShape(data?.data?.amount && Number(data.data.amount) > 0, 'Coinbase');
   return {
     base: data.data.base,
     currency: data.data.currency,
-    amount: data.data.amount,
+    amount: Number(data.data.amount),
   };
 }
 
 function parseDictionaryApi(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
   return data.slice(0, 5).map((entry) => ({
     word: entry.word,
     phonetics: entry.phonetics?.slice(0, 3).map((p) => ({ text: p.text, audio: p.audio })),
@@ -302,7 +335,7 @@ function parseDictionaryApi(json) {
 }
 
 function parseGenderize(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
   return {
     name: data.name,
     gender: data.gender,
@@ -312,7 +345,7 @@ function parseGenderize(json) {
 }
 
 function parseNationalize(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
   return {
     name: data.name,
     country: data.country?.slice(0, 5).map((c) => ({ country_id: c.country_id, probability: c.probability })),
@@ -320,7 +353,7 @@ function parseNationalize(json) {
 }
 
 function parseHttpbin(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
   return {
     origin: data.origin,
     url: data.url,
@@ -330,7 +363,7 @@ function parseHttpbin(json) {
 }
 
 function parseDefiLlama(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
   const sorted = [...data].sort((a, b) => (b.tvl || 0) - (a.tvl || 0));
   const top = sorted.slice(0, 20).map((p) => ({
     id: p.id,
@@ -346,7 +379,7 @@ function parseDefiLlama(json) {
 }
 
 function parseOpenAlex(json) {
-  const data = JSON.parse(json);
+  const data = parseJson(json);
   const results = data.results || [];
   return results.slice(0, 20).map((w) => ({
     id: w.id,
@@ -420,14 +453,22 @@ export const FREE_HANDLERS = {
   },
 
   async 'github--repo'({ owner, repo }) {
+    // encodeURIComponent leaves ".." intact, which escaped /repos/ into /search.
+    for (const [field, value] of [['owner', owner], ['repo', repo]]) {
+      if (!/^[A-Za-z0-9._-]+$/.test(String(value)) || /^\.{1,2}$/.test(String(value))) {
+        throw new ToolError('invalid_input', `${field} must be a GitHub name (letters, digits, dot, dash, underscore)`);
+      }
+    }
     const now = Date.now();
-    if (githubCache.data && githubCache.expires > now && githubCache.data.owner === owner && githubCache.data.repo === repo) {
+    const cacheKey = `${owner}/${repo}`;
+    if (githubCache.data && githubCache.expires > now && githubCache.key === cacheKey) {
       return { ...githubCache.data, cached: true };
     }
     const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
     const doc = await fetchDoc(url);
     const parsed = parseGitHubRepo(doc.text);
-    githubCache.data = { ...parsed, owner, repo };
+    githubCache.data = parsed;
+    githubCache.key = cacheKey;
     githubCache.expires = now + GITHUB_CACHE_TTL;
     return { ...parsed, cached: false };
   },
@@ -528,7 +569,7 @@ export const FREE_ENDPOINTS = [
       properties: {
         latitude: { type: 'number', minimum: -90, maximum: 90, description: 'Latitude in decimal degrees, e.g. 52.52' },
         longitude: { type: 'number', minimum: -180, maximum: 180, description: 'Longitude in decimal degrees, e.g. 13.41' },
-        current: { type: 'string', description: 'Comma-separated weather variables', default: 'temperature_2m,relative_humidity_2m,wind_speed_10m' },
+        current: { type: 'string', pattern: '^[a-z0-9_,]{1,200}$', default: 'temperature_2m,relative_humidity_2m,wind_speed_10m', description: 'Comma-separated weather variables' },
       },
     },
   },
@@ -544,12 +585,12 @@ export const FREE_ENDPOINTS = [
     input: {
       ...base,
       type: 'object',
+      // Without `required`, { } validated and the handler searched for "undefined".
       required: ['name'],
       properties: {
         name: { type: 'string', description: 'Place name to search for, e.g. berlin' },
         count: { type: 'integer', minimum: 1, maximum: 20, default: 10, description: 'Maximum number of results' },
         language: { type: 'string', description: 'Language code for results', default: 'en' },
-        format: { type: 'string', description: 'Response format', default: 'json' },
       },
     },
   },
@@ -770,14 +811,15 @@ export const FREE_ENDPOINTS = [
     tags: ['free', 'no-markup', 'geocoding'],
     handler: 'nominatim--search',
     input: {
+      // The base spread had been dropped here, so unknown fields were accepted.
       ...base,
       type: 'object',
       required: ['q'],
       properties: {
         q: { type: 'string', description: 'Place name or address to geocode, e.g. berlin' },
-        format: { type: 'string', description: 'Response format', default: 'json' },
+        format: { type: 'string', enum: ['json', 'jsonv2'], default: 'json', description: 'Response format; json or jsonv2 only' },
         limit: { type: 'integer', minimum: 1, maximum: 50, default: 10, description: 'Maximum results' },
-        addressdetails: { type: 'integer', description: 'Include address breakdown (0 or 1)', default: 1 },
+        addressdetails: { type: 'integer', enum: [0, 1], default: 1, description: 'Include address breakdown (0 or 1)' },
       },
     },
   },
