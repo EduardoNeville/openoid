@@ -5,7 +5,7 @@ import { PROVIDERS, ENDPOINTS, CATEGORIES } from './catalog.mjs';
 import { HANDLERS, ToolError } from './tools.mjs';
 // Credential-free endpoints ship their own handlers; a catalog row is native for
 // both families, so the resolver has to know about both.
-import { FREE_HANDLERS } from './free.mjs';
+import { ALL_FREE_HANDLERS as FREE_HANDLERS } from './free-registry.mjs';
 
 // ------------------------------------------------------------------ seeding
 export function seed(db) {
@@ -20,6 +20,9 @@ export function seed(db) {
     for (const e of ENDPOINTS) {
       insE.run(e.id, e.provider, e.name, e.description, e.price_micros, e.category, JSON.stringify(e.tags), JSON.stringify(e.input), e.handler, 'native', 'native');
     }
+    // A free-cluster module may introduce a category the static list never had;
+    // every endpoint's category must exist, or the catalog UI cannot filter it.
+    db.prepare("insert or ignore into categories (id, name, description) select distinct category, replace(category, '-', ' '), null from endpoints where category is not null and category <> ''").run();
   });
   return { providers: PROVIDERS.length, endpoints: ENDPOINTS.length };
 }

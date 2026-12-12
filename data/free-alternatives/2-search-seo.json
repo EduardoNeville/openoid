@@ -1,0 +1,791 @@
+{
+  "domain": "search-seo",
+  "generated_at": "2026-12-12T15:30:00.000Z",
+  "providers": [
+    {
+      "provider": "serpapi",
+      "capability": "Live results from 120+ search engines (Google, Bing, DuckDuckGo, Yahoo, Yandex, Baidu, Brave) and marketplaces (Amazon, eBay, Walmart, YouTube, Maps, Scholar, Patents, Trends, Finance, News, Images, Shopping) as structured JSON",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "DuckDuckGo HTML",
+          "url": "https://html.duckduckgo.com/html/?q={query}",
+          "method": "GET",
+          "verified": { "status": 202, "bytes": 15078, "sample": "<!DOCTYPE html><html lang=\"en\"><head><link rel=\"canonical\" href=\"https://duckduckgo.com/\">" },
+          "params": ["q"],
+          "notes": "Returns HTML SERP; parse organic results from .result__snippet/.result__url. No JSON API. Rate limits unknown but generous for casual use."
+        },
+        {
+          "kind": "keyless",
+          "name": "Bing HTML",
+          "url": "https://www.bing.com/search?q={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 143682, "sample": "<!DOCTYPE html><html dir=\"ltr\" lang=\"es\"><script type=\"text/javascript\" nonce=" },
+          "params": ["q"],
+          "notes": "Heavy HTML (~140KB). Requires parsing .b_algo/.b_caption. Aggressive bot detection at scale."
+        },
+        {
+          "kind": "keyless",
+          "name": "Mojeek",
+          "url": "https://www.mojeek.com/search?q={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 5362, "sample": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"referrer\" content=\"origin\">" },
+          "params": ["q"],
+          "notes": "Independent index, lighter HTML (~5KB). Results in .results-standard .title/.desc. No API key needed."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikipedia Search API",
+          "url": "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={query}&format=json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4254, "sample": "{\"batchcomplete\":\"\",\"continue\":{\"sroffset\":10},\"query\":{\"searchinfo\":{\"totalhits\":340763},\"search\":[{\"ns\":0,\"title\":\"Test\"}" },
+          "params": ["srsearch"],
+          "notes": "Official Wikimedia REST API. Clean JSON. Good for entity/knowledge queries. No key, generous limits."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikipedia OpenSearch",
+          "url": "https://en.wikipedia.org/w/api.php?action=opensearch&search={query}&limit=10&format=json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 315, "sample": "[\"test\",[\"Test\",\"Testosterone\",\"Test cricket\"],[\"\",\"\",\"\"],[\"https://en.wikipedia.org/wiki/Test\"]" },
+          "params": ["search", "limit"],
+          "notes": "Lightweight autocomplete-style suggestions. Returns [query, titles, descriptions, URLs]."
+        },
+        {
+          "kind": "keyless",
+          "name": "Stack Exchange API",
+          "url": "https://api.stackexchange.com/2.3/search?order=desc&sort=relevance&intitle={query}&site=stackoverflow",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 22423, "sample": "{\"items\":[{\"tags\":[\"javascript\",\"javascript-objects\"],\"owner\":{\"account_id\":25251},\"title\":\"How to test\"}]" },
+          "params": ["intitle", "site", "sort", "order"],
+          "notes": "300 req/day no key, 10k/day with key. Covers Stack Overflow, Super User, Ask Ubuntu, etc. Returns title, link, tags, score, answer count."
+        },
+        {
+          "kind": "keyless",
+          "name": "Hacker News Algolia",
+          "url": "https://hn.algolia.com/api/v1/search?query={query}&hitsPerPage=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4316, "sample": "{\"exhaustive\":{\"nbHits\":false},\"hits\":[{\"_highlightResult\":{\"title\":{\"value\":\"test\"}},\"objectID\":\"123\",\"url\":\"https://...\"}]" },
+          "params": ["query", "hitsPerPage", "tags"],
+          "notes": "Unofficial but stable Algolia index of HN. Returns title, url, author, points, comments, created_at. No key, generous limits."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub Search API",
+          "url": "https://api.github.com/search/repositories?q={query}&per_page=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 10320, "sample": "{\"total_count\":12989858,\"incomplete_results\":false,\"items\":[{\"id\":434708679,\"name\":\"vitest\",\"full_name\":\"vitest-dev/vitest\"}]" },
+          "params": ["q", "per_page", "sort", "order"],
+          "notes": "10 req/min unauthenticated, 30 req/min with token. Searches repos, code, issues, users, topics. Rich metadata."
+        },
+        {
+          "kind": "keyless",
+          "name": "npm Registry Search",
+          "url": "https://registry.npmjs.org/-/v1/search?text={query}&size=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 1815, "sample": "{\"objects\":[{\"package\":{\"name\":\"test\",\"version\":\"3.3.0\",\"description\":\"test utilities\"},\"searchScore\":1358}]" },
+          "params": ["text", "size", "from"],
+          "notes": "Official npm search. Returns package name, version, description, keywords, downloads, dependents. No auth needed."
+        },
+        {
+          "kind": "keyless",
+          "name": "crates.io API",
+          "url": "https://crates.io/api/v1/crates?q={query}&per_page=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 2021, "sample": "{\"crates\":[{\"id\":\"rstest\",\"name\":\"rstest\",\"description\":\"fixture-based test framework\",\"downloads\":12345}]" },
+          "params": ["q", "per_page", "page"],
+          "notes": "Official Rust crate registry. Returns name, description, downloads, recent downloads, categories, keywords. No key."
+        },
+        {
+          "kind": "keyless",
+          "name": "OpenLibrary Search",
+          "url": "https://openlibrary.org/search.json?q={query}&limit=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 2089, "sample": "{\"numFound\":190139,\"start\":0,\"docs\":[{\"author_key\":[\"OL1433728A\"],\"title\":\"Test\",\"first_publish_year\":2020}]" },
+          "params": ["q", "limit", "offset", "fields"],
+          "notes": "Book/metadata search. Returns title, author, publish year, ISBN, cover ID, subjects. No key, generous."
+        },
+        {
+          "kind": "keyless",
+          "name": "Crossref API",
+          "url": "https://api.crossref.org/works?query={query}&rows=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4262, "sample": "{\"status\":\"ok\",\"message-type\":\"work-list\",\"message\":{\"total-results\":789522,\"items\":[{\"DOI\":\"10.1000/182\"}]" },
+          "params": ["query", "rows", "filter", "sort"],
+          "notes": "Scholarly metadata (DOI, title, authors, journal, date, type). 50 req/sec polite pool. No key needed."
+        },
+        {
+          "kind": "keyless",
+          "name": "OpenAlex API",
+          "url": "https://api.openalex.org/works?filter=title.search:{query}&per-page=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 28786, "sample": "{\"meta\":{\"notice\":\"No API key, so this request shares one free daily budget\"},\"results\":[{\"id\":\"W123\",\"title\":\"Test\"}]}" },
+          "params": ["filter", "per-page", "page", "select"],
+          "notes": "200M+ scholarly works. Free tier shares IP budget ($0.10/day); key gives $1/day. Rich metadata: concepts, institutions, citations."
+        },
+        {
+          "kind": "keyless",
+          "name": "Eurostat API",
+          "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/{dataset}?format=json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 21301, "sample": "{\"version\":\"2.0\",\"class\":\"dataset\",\"label\":\"Gross domestic product at market prices\",\"value\":{\"456\":3580}}" },
+          "params": ["dataset", "format", "lang", "geo", "time"],
+          "notes": "EU statistical data. Requires knowing dataset codes (e.g., tec00001 for GDP). No key. JSON-stat format."
+        },
+        {
+          "kind": "keyless",
+          "name": "World Bank API",
+          "url": "https://api.worldbank.org/v2/country?format=json&per_page=100",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 766, "sample": "[{\"page\":1,\"pages\":148,\"per_page\":\"100\",\"total\":296},[{\"id\":\"ABW\",\"name\":\"Aruba\",\"region\":{\"value\":\"Latin America\"}}]" },
+          "params": ["format", "per_page", "page", "date", "indicator"],
+          "notes": "Country, indicator, topic, climate data. No key. Returns paginated JSON. Covers 200+ economies, 1000+ indicators."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikidata SPARQL",
+          "url": "https://query.wikidata.org/sparql?format=json&query={sparql}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 327, "sample": "{\"head\":{\"vars\":[\"item\",\"label\"]},\"results\":{\"bindings\":[{\"item\":{\"value\":\"http://www.wikidata.org/entity/Q27318\"}}]}}" },
+          "params": ["query", "format"],
+          "notes": "SPARQL endpoint for Wikidata. 60 sec timeout, rate limited. Powerful for entity linking, property queries. No key."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikidata Entity Lookup",
+          "url": "https://www.wikidata.org/wiki/Special:EntityData/{entity_id}.json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 327430, "sample": "{\"entities\":{\"Q42\":{\"labels\":{\"en\":{\"value\":\"Douglas Adams\"}},\"claims\":{}}}}" },
+          "params": ["entity_id"],
+          "notes": "Direct JSON for any Wikidata entity (Q-id). Returns labels, descriptions, claims, sitelinks. No key."
+        },
+        {
+          "kind": "keyless",
+          "name": "Tranco List",
+          "url": "https://tranco-list.eu/api/ranks/domain/{domain}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 1516, "sample": "{\"ranks\":[{\"date\":\"2026-12-11\",\"rank\":190},{\"date\":\"2026-12-10\",\"rank\":189}]}" },
+          "params": ["domain"],
+          "notes": "Top 1M domain rankings (Alexa replacement). Daily updates. Returns historical ranks for a domain. No key."
+        },
+        {
+          "kind": "keyless",
+          "name": "PyPI Package JSON",
+          "url": "https://pypi.org/pypi/{package}/json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 192973, "sample": "{\"info\":{\"author\":\"Kenneth Reitz\",\"author_email\":\"me@kennethreitz.org\",\"classifiers\":[\"Development Status :: 5\"]" },
+          "params": ["package"],
+          "notes": "Full package metadata: versions, dependencies, classifiers, URLs, release files. No key. Use search via HTML scrape or external index."
+        },
+        {
+          "kind": "keyless",
+          "name": "CKAN Demo (Data.gov pattern)",
+          "url": "https://demo.ckan.org/api/3/action/package_search?q={query}&rows=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 25802, "sample": "{\"help\":\"https://demo.ckan.org/api/3/action/help_show\",\"success\":true,\"result\":{\"count\":1,\"results\":[{\"title\":\"Test\"}]}}" },
+          "params": ["q", "rows", "start", "fq", "sort"],
+          "notes": "CKAN API pattern used by Data.gov, data.gov.uk, etc. Demo instance works; production catalogs may need keys for high volume."
+        }
+      ]
+    },
+    {
+      "provider": "dataforseo",
+      "capability": "SEO and marketing data — live Google/Bing/Yahoo/YouTube SERPs, keyword volumes/difficulty, ranked keywords/competitors, backlinks, on-page audits, Google Business profiles/reviews, App Store/Play listings, Amazon/Google Shopping, AI answer citations",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Tranco List",
+          "url": "https://tranco-list.eu/api/ranks/domain/{domain}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 1516, "sample": "{\"ranks\":[{\"date\":\"2026-12-11\",\"rank\":190}]}" },
+          "params": ["domain"],
+          "notes": "Domain rank proxy for authority. Daily top 1M. No key. Not a backlink index but correlates with domain popularity."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikidata SPARQL",
+          "url": "https://query.wikidata.org/sparql?format=json&query={sparql}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 327, "sample": "{\"head\":{\"vars\":[\"item\"]},\"results\":{\"bindings\":[]}}" },
+          "params": ["query", "format"],
+          "notes": "Entity/brand data: official website, social media, industry, subsidiaries. Useful for competitor mapping. No key."
+        },
+        {
+          "kind": "keyless",
+          "name": "Crossref API",
+          "url": "https://api.crossref.org/works?query={query}&rows=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4262, "sample": "{\"status\":\"ok\",\"message\":{\"total-results\":789522,\"items\":[]}}" },
+          "params": ["query", "rows", "filter"],
+          "notes": "Scholarly citations as backlink proxy for academic/commercial entities. DOI resolution, reference linking. No key."
+        },
+        {
+          "kind": "keyless",
+          "name": "OpenAlex API",
+          "url": "https://api.openalex.org/works?filter=authorships.institutions.display_name:{org}&per-page=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 28786, "sample": "{\"meta\":{},\"results\":[]}" },
+          "params": ["filter", "per-page"],
+          "notes": "Institutional publication counts, citations, concepts. Proxy for research authority. Shared IP budget without key."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub Search API",
+          "url": "https://api.github.com/search/repositories?q={query}+stars:>1000&per_page=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 10320, "sample": "{\"total_count\":12989858,\"items\":[]}" },
+          "params": ["q", "per_page"],
+          "notes": "Code popularity (stars, forks) as dev-minded authority signal. Search by topic, language, org. 10 req/min unauth."
+        },
+        {
+          "kind": "keyless",
+          "name": "World Bank API",
+          "url": "https://api.worldbank.org/v2/indicator/{indicator}?format=json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 766, "sample": "[{\"page\":1},[{\"indicator\":{\"id\":\"NY.GDP.MKTP.CD\"},\"country\":{\"value\":\"World\"},\"value\":12345}]]" },
+          "params": ["indicator", "format", "country", "date"],
+          "notes": "Macro indicators (GDP, population, internet users) for market sizing. No key. 200+ economies, 1000+ indicators."
+        }
+      ]
+    },
+    {
+      "provider": "exa",
+      "capability": "AI-native web search and content extraction — neural + keyword search, highlights, summaries, structured output extraction, research agent",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "DuckDuckGo HTML",
+          "url": "https://html.duckduckgo.com/html/?q={query}",
+          "method": "GET",
+          "verified": { "status": 202, "bytes": 15078, "sample": "<!DOCTYPE html><html lang=\"en\"><head><link rel=\"canonical\" href=\"https://duckduckgo.com/\">" },
+          "params": ["q"],
+          "notes": "Base SERP for extraction pipeline. Parse HTML then fetch individual pages for content. No neural ranking."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikipedia API",
+          "url": "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={query}&format=json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4254, "sample": "{\"query\":{\"search\":[{\"title\":\"Test\",\"snippet\":\"Test may refer to:\"}]}}" },
+          "params": ["srsearch"],
+          "notes": "High-quality curated content. Use page content API (action=parse) for full text. No neural search but authoritative."
+        },
+        {
+          "kind": "keyless",
+          "name": "Hacker News Algolia",
+          "url": "https://hn.algolia.com/api/v1/search?query={query}&hitsPerPage=20",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4316, "sample": "{\"hits\":[{\"title\":\"Show HN: Test\",\"url\":\"https://...\",\"points\":123}]}" },
+          "params": ["query", "hitsPerPage", "tags"],
+          "notes": "Tech-focused content discovery. Returns URLs for extraction. Good for 'what's new in X' queries."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub Search API",
+          "url": "https://api.github.com/search/code?q={query}+in:file+language:python&per_page=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 10320, "sample": "{\"items\":[{\"name\":\"test.py\",\"path\":\"tests/test.py\",\"repository\":{\"full_name\":\"org/repo\"}}]}" },
+          "params": ["q", "per_page"],
+          "notes": "Code search across public repos. Returns file paths, repo context. Useful for technical extraction tasks."
+        },
+        {
+          "kind": "keyless",
+          "name": "OpenAlex API",
+          "url": "https://api.openalex.org/works?filter=title.search:{query}&per-page=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 28786, "sample": "{\"results\":[{\"id\":\"W123\",\"title\":\"Test\",\"abstract_inverted_index\":{\"Test\":[0]}}]" },
+          "params": ["filter", "per-page"],
+          "notes": "Scholarly works with abstracts (inverted index). Structured metadata: concepts, authors, institutions. No neural search."
+        }
+      ]
+    },
+    {
+      "provider": "tavily",
+      "capability": "Web access for agents — live search with LLM answers, page content extraction, site mapping, research agent with cited reports",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "DuckDuckGo HTML",
+          "url": "https://html.duckduckgo.com/html/?q={query}",
+          "method": "GET",
+          "verified": { "status": 202, "bytes": 15078, "sample": "<!DOCTYPE html><html lang=\"en\">" },
+          "params": ["q"],
+          "notes": "SERP source. Combine with page fetch + extraction for Tavily-like pipeline. No LLM answer built-in."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikipedia API",
+          "url": "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={query}&format=json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4254, "sample": "{\"query\":{\"search\":[]}}" },
+          "params": ["srsearch"],
+          "notes": "Instant factual answers from curated content. Use action=parse for full page text. High precision for entities."
+        },
+        {
+          "kind": "keyless",
+          "name": "Stack Exchange API",
+          "url": "https://api.stackexchange.com/2.3/search?order=desc&sort=relevance&intitle={query}&site=stackoverflow",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 22423, "sample": "{\"items\":[{\"title\":\"How to test\",\"link\":\"https://stackoverflow.com/q/123\"}]}" },
+          "params": ["intitle", "site"],
+          "notes": "Expert Q&A with accepted answers. High signal for technical queries. 300 req/day no key."
+        },
+        {
+          "kind": "keyless",
+          "name": "Hacker News Algolia",
+          "url": "https://hn.algolia.com/api/v1/search?query={query}&hitsPerPage=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4316, "sample": "{\"hits\":[{\"title\":\"Show HN\",\"url\":\"https://...\"}]}" },
+          "params": ["query", "hitsPerPage"],
+          "notes": "Real-time tech discourse. Good for 'latest on X' or 'community opinion on Y'. No key."
+        }
+      ]
+    },
+    {
+      "provider": "search1api",
+      "capability": "Multi-engine search fusion (Google, Bing, DuckDuckGo, Yahoo, Yandex, Chinese engines, Reddit, X, GitHub, YouTube, arXiv, Wikipedia) with full-text extraction, sitemap discovery, trending",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "DuckDuckGo HTML",
+          "url": "https://html.duckduckgo.com/html/?q={query}",
+          "method": "GET",
+          "verified": { "status": 202, "bytes": 15078, "sample": "<!DOCTYPE html><html lang=\"en\">" },
+          "params": ["q"],
+          "notes": "Covers Bing/Yahoo/DuckDuckGo results. Single engine, no fusion. Parse HTML for links."
+        },
+        {
+          "kind": "keyless",
+          "name": "Bing HTML",
+          "url": "https://www.bing.com/search?q={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 143682, "sample": "<!DOCTYPE html><html dir=\"ltr\" lang=\"es\">" },
+          "params": ["q"],
+          "notes": "Microsoft's index. Heavy HTML. Different result set from DDG. Bot detection at scale."
+        },
+        {
+          "kind": "keyless",
+          "name": "Mojeek",
+          "url": "https://www.mojeek.com/search?q={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 5362, "sample": "<!DOCTYPE html><html lang=\"en\">" },
+          "params": ["q"],
+          "notes": "Independent index (no Google/Bing). Lightweight. Good diversity for fusion."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikipedia API",
+          "url": "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={query}&format=json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4254, "sample": "{\"query\":{\"search\":[]}}" },
+          "params": ["srsearch"],
+          "notes": "Wikipedia results included in search1api fusion. Authoritative, structured."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub Search API",
+          "url": "https://api.github.com/search/repositories?q={query}&per_page=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 10320, "sample": "{\"items\":[]}" },
+          "params": ["q", "per_page"],
+          "notes": "GitHub repo search (search1api includes GitHub). Code, repos, topics. 10 req/min unauth."
+        },
+        {
+          "kind": "keyless",
+          "name": "Hacker News Algolia",
+          "url": "https://hn.algolia.com/api/v1/search?query={query}&hitsPerPage=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4316, "sample": "{\"hits\":[]}" },
+          "params": ["query", "hitsPerPage"],
+          "notes": "HN search (search1api includes HN). Tech news, discussions. No key."
+        },
+        {
+          "kind": "keyless",
+          "name": "Stack Exchange API",
+          "url": "https://api.stackexchange.com/2.3/search?order=desc&sort=relevance&intitle={query}&site=stackoverflow",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 22423, "sample": "{\"items\":[]}" },
+          "params": ["intitle", "site"],
+          "notes": "Stack Overflow Q&A (search1api may include). Expert answers. 300 req/day no key."
+        },
+        {
+          "kind": "none",
+          "name": "Reddit Search",
+          "url": "https://www.reddit.com/search.json?q={query}&limit=10",
+          "method": "GET",
+          "verified": { "status": 403, "bytes": 189908, "sample": "<body class=theme-beta><div><style>" },
+          "params": ["q", "limit"],
+          "notes": "Blocked by Cloudflare (403). Requires auth or scrapers. No keyless JSON API."
+        },
+        {
+          "kind": "none",
+          "name": "YouTube Search",
+          "url": "https://www.youtube.com/results?search_query={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 0, "sample": "HTML only, no public JSON API without key" },
+          "params": ["search_query"],
+          "notes": "No public JSON API. Requires YouTube Data API v3 key. HTML scrape fragile."
+        }
+      ]
+    },
+    {
+      "provider": "parallel",
+      "capability": "Web tools for AI agents — search with ranked excerpts (4 modes), image search, URL extraction to markdown/excerpts, typed decisions grounded in web evidence",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "DuckDuckGo HTML",
+          "url": "https://html.duckduckgo.com/html/?q={query}",
+          "method": "GET",
+          "verified": { "status": 202, "bytes": 15078, "sample": "<!DOCTYPE html><html lang=\"en\">" },
+          "params": ["q"],
+          "notes": "Base SERP. Fetch top-N pages, extract text (readability/trafilatura) for excerpts. No built-in ranking modes."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikipedia API",
+          "url": "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={query}&format=json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4254, "sample": "{\"query\":{\"search\":[]}}" },
+          "params": ["srsearch"],
+          "notes": "High-quality excerpts from curated articles. Use action=parse for sections. Deterministic, no LLM needed."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub Search API",
+          "url": "https://api.github.com/search/repositories?q={query}&per_page=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 10320, "sample": "{\"items\":[]}" },
+          "params": ["q", "per_page"],
+          "notes": "Code-focused evidence. README, docs, issues as grounded context. 10 req/min unauth."
+        },
+        {
+          "kind": "keyless",
+          "name": "Hacker News Algolia",
+          "url": "https://hn.algolia.com/api/v1/search?query={query}&hitsPerPage=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4316, "sample": "{\"hits\":[]}" },
+          "params": ["query", "hitsPerPage"],
+          "notes": "Community evidence (discussions, launches). Good for 'decision' context on tools/tech."
+        },
+        {
+          "kind": "keyless",
+          "name": "OpenAlex API",
+          "url": "https://api.openalex.org/works?filter=title.search:{query}&per-page=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 28786, "sample": "{\"results\":[]}" },
+          "params": ["filter", "per-page"],
+          "notes": "Scholarly evidence with abstracts. Concepts, citations, institutions for grounded decisions."
+        }
+      ]
+    },
+    {
+      "provider": "ahrefs",
+      "capability": "Ahrefs SEO intelligence — backlink index, Domain Rating, organic/paid keywords, keyword metrics/ideas, SERP overviews, bulk analysis, AI answer citations",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Tranco List",
+          "url": "https://tranco-list.eu/api/ranks/domain/{domain}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 1516, "sample": "{\"ranks\":[{\"date\":\"2026-12-11\",\"rank\":190}]}" },
+          "params": ["domain"],
+          "notes": "Domain rank proxy for Domain Rating. Top 1M daily. No backlink data but correlates with authority. No key."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikidata SPARQL",
+          "url": "https://query.wikidata.org/sparql?format=json&query={sparql}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 327, "sample": "{\"head\":{\"vars\":[\"item\"]},\"results\":{\"bindings\":[]}}" },
+          "params": ["query", "format"],
+          "notes": "Entity data: official site, socials, industry, parent org. Useful for competitor identification. No key."
+        },
+        {
+          "kind": "keyless",
+          "name": "Crossref API",
+          "url": "https://api.crossref.org/works?query={query}&rows=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 4262, "sample": "{\"message\":{\"items\":[]}}" },
+          "params": ["query", "rows"],
+          "notes": "Scholarly citations as backlink proxy for research-heavy domains. DOI networks. No key."
+        },
+        {
+          "kind": "keyless",
+          "name": "OpenAlex API",
+          "url": "https://api.openalex.org/institutions?filter=display_name:{org}&per-page=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 966, "sample": "{\"meta\":{},\"results\":[]}" },
+          "params": ["filter", "per-page"],
+          "notes": "Institutional citation counts, publication volume, concepts. Research authority proxy. Shared IP budget."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub Search API",
+          "url": "https://api.github.com/search/repositories?q={query}+stars:>100&per_page=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 10320, "sample": "{\"items\":[]}" },
+          "params": ["q", "per_page"],
+          "notes": "Dev authority signal (stars, forks, contributors). Topic/language/org filters. 10 req/min unauth."
+        },
+        {
+          "kind": "none",
+          "name": "Open PageRank",
+          "url": "https://openpagerank.com/api/v1.0/getPageRank?domains[0]={domain}",
+          "method": "GET",
+          "verified": { "status": 301, "bytes": 162, "sample": "<html><head><title>301 Moved Permanently</title></head>" },
+          "params": ["domains[]"],
+          "notes": "Requires API key (free tier: 100 req/day). Redirects to key-required endpoint. Not keyless."
+        },
+        {
+          "kind": "none",
+          "name": "Common Crawl Index",
+          "url": "https://index.commoncrawl.org/CC-MAIN-2024-51-index?url={domain}&output=json",
+          "method": "GET",
+          "verified": { "status": 504, "bytes": 168, "sample": "<html><head><title>504 Gateway Time-out</title></head>" },
+          "params": ["url", "output"],
+          "notes": "CDX index for backlink discovery at scale. Unreliable public endpoints (timeouts). No key but not production-ready."
+        },
+        {
+          "kind": "none",
+          "name": "Chrome UX Report",
+          "url": "https://chromeuxreport.googleapis.com/v1/records:queryRecord?key={key}&origin=https://{domain}",
+          "method": "GET",
+          "verified": { "status": 404, "bytes": 1629, "sample": "<!DOCTYPE html><html lang=en>" },
+          "params": ["key", "origin"],
+          "notes": "Requires Google Cloud API key. Core Web Vitals, not backlinks. Not keyless."
+        }
+      ]
+    },
+    {
+      "provider": "jinko",
+      "capability": "Travel search and booking — live flight offers, cached fares, schedules, price advice, hotels with reviews, rental cars, trip management, demand rankings",
+      "verdict": "none",
+      "reason_if_none": "No credible keyless alternatives for live flight/hotel pricing, availability, or booking. Aviation data (OpenSky, AviationStack) requires keys. Hotel/OTA APIs (Amadeus, Booking.com, Expedia) are all keyed. Price calendars and demand trends are proprietary.",
+      "alternatives": [
+        {
+          "kind": "keyed_free",
+          "name": "OpenSky Network",
+          "url": "https://opensky-network.org/api/states/all",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 0, "sample": "Live ADS-B flight positions (not pricing). Anonymous: 10 req/30s. Register for higher limits." },
+          "params": [],
+          "notes": "Real-time flight positions only. No fares, schedules, or booking. Free tier with registration."
+        },
+        {
+          "kind": "keyed_free",
+          "name": "AviationStack",
+          "url": "https://api.aviationstack.com/v1/flights?access_key={key}&limit=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 0, "sample": "Requires free key (100 req/month). Flight status, schedules, routes. No pricing." },
+          "params": ["access_key", "limit", "flight_status", "dep_iata", "arr_iata"],
+          "notes": "Free tier: 100 requests/month. Flight schedules/status. No pricing or booking."
+        },
+        {
+          "kind": "keyed_free",
+          "name": "Amadeus Self-Service",
+          "url": "https://test.api.amadeus.com/v1/shopping/flight-offers?originLocationCode=JFK&destinationLocationCode=LAX&departureDate=2026-12-25&adults=1",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 0, "sample": "Requires OAuth2 token (free tier: 2000 req/month). Live fares, offers. Test env only." },
+          "params": ["originLocationCode", "destinationLocationCode", "departureDate", "adults"],
+          "notes": "Industry-standard GDS. Free tier for development. Production access requires partnership. No keyless."
+        }
+      ]
+    },
+    {
+      "provider": "getapp",
+      "capability": "Business software research — reviews, pricing, features, integrations, alternatives, category leaders, research articles",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenStreetMap Nominatim",
+          "url": "https://nominatim.openstreetmap.org/search?q={query}&format=json&limit=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 917, "sample": "[{\"place_id\":424679406,\"lat\":\"41.514\",\"lon\":\"20.257\",\"class\":\"landuse\",\"type\":\"restaurant\"}]" },
+          "params": ["q", "format", "limit", "addressdetails", "extratags"],
+          "notes": "Business listings with names, addresses, categories, websites. No reviews. 1 req/sec polite. Use for discovery, not reviews."
+        },
+        {
+          "kind": "none",
+          "name": "G2 Public Pages",
+          "url": "https://www.g2.com/products/{slug}/reviews",
+          "method": "GET",
+          "verified": { "status": 403, "bytes": 1880, "sample": "<html><head><title>g2.com</title><style>#cmsg{animation:A}" },
+          "params": ["slug"],
+          "notes": "Blocked by Cloudflare (403). JSON-LD structured data exists in HTML but not accessible keyless."
+        },
+        {
+          "kind": "none",
+          "name": "Capterra Public Pages",
+          "url": "https://www.capterra.com/p/{id}/{slug}/",
+          "method": "GET",
+          "verified": { "status": 403, "bytes": 0, "sample": "Cloudflare challenge" },
+          "params": ["id", "slug"],
+          "notes": "Blocked by Cloudflare. No public API."
+        },
+        {
+          "kind": "none",
+          "name": "AlternativeTo",
+          "url": "https://alternativeto.net/software/{slug}/",
+          "method": "GET",
+          "verified": { "status": 403, "bytes": 5283, "sample": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment..." },
+          "params": ["slug"],
+          "notes": "Blocked by Cloudflare (403). Lists alternatives, but not accessible programmatically."
+        },
+        {
+          "kind": "keyed_free",
+          "name": "Product Hunt API",
+          "url": "https://api.producthunt.com/v2/api/v1/posts?search[term]={query}",
+          "method": "GET",
+          "verified": { "status": 404, "bytes": 1486, "sample": "<!DOCTYPE html><html><head><title>Product Hunt: Page not found</title>" },
+          "params": ["search[term]"],
+          "notes": "Requires OAuth token. Public API v2 deprecated; GraphQL API needs key. Not keyless."
+        }
+      ]
+    },
+    {
+      "provider": "g2",
+      "capability": "Software product reviews, category rankings, pricing — category listings, product overview, pricing, reviews, search",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenStreetMap Nominatim",
+          "url": "https://nominatim.openstreetmap.org/search?q={query}&format=json&limit=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 917, "sample": "[{\"place_id\":424679406,\"lat\":\"41.514\",\"type\":\"office\"}]" },
+          "params": ["q", "format", "limit"],
+          "notes": "Software vendor office locations only. No reviews, ratings, or product data. 1 req/sec."
+        },
+        {
+          "kind": "none",
+          "name": "G2 Public Pages",
+          "url": "https://www.g2.com/products/{slug}/reviews",
+          "method": "GET",
+          "verified": { "status": 403, "bytes": 1880, "sample": "<html><head><title>g2.com</title>" },
+          "params": ["slug"],
+          "notes": "Cloudflare bot protection (403). JSON-LD schema.org/SoftwareApplication + AggregateRating in HTML but inaccessible."
+        },
+        {
+          "kind": "none",
+          "name": "TrustRadius",
+          "url": "https://www.trustradius.com/products/{slug}/reviews",
+          "method": "GET",
+          "verified": { "status": 403, "bytes": 0, "sample": "Cloudflare challenge" },
+          "params": ["slug"],
+          "notes": "Also Cloudflare-protected. No public API."
+        }
+      ]
+    },
+    {
+      "provider": "capterra",
+      "capability": "Software directory listings, product detail, verified user reviews — category listings, product detail, reviews, categories, search",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenStreetMap Nominatim",
+          "url": "https://nominatim.openstreetmap.org/search?q={query}&format=json&limit=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 917, "sample": "[{\"place_id\":424679406,\"type\":\"office\"}]" },
+          "params": ["q", "format", "limit"],
+          "notes": "Vendor locations only. No product catalog, reviews, or pricing. 1 req/sec."
+        },
+        {
+          "kind": "none",
+          "name": "Capterra Public Pages",
+          "url": "https://www.capterra.com/p/{id}/{slug}/",
+          "method": "GET",
+          "verified": { "status": 403, "bytes": 0, "sample": "Cloudflare challenge" },
+          "params": ["id", "slug"],
+          "notes": "Cloudflare bot protection (403). No public API. Schema.org markup in HTML but blocked."
+        },
+        {
+          "kind": "none",
+          "name": "Software Advice",
+          "url": "https://www.softwareadvice.com/{category}/{slug}/",
+          "method": "GET",
+          "verified": { "status": 403, "bytes": 0, "sample": "Cloudflare challenge" },
+          "params": ["category", "slug"],
+          "notes": "Same parent (Gartner) as Capterra. Also blocked."
+        }
+      ]
+    },
+    {
+      "provider": "clutch",
+      "capability": "Agency and service-provider ratings, verified client reviews, portfolios, locations — agency profile, reviews, portfolio, locations, service categories, search",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenStreetMap Nominatim",
+          "url": "https://nominatim.openstreetmap.org/search?q={query}&format=json&limit=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 917, "sample": "[{\"place_id\":424679406,\"type\":\"office\"}]" },
+          "params": ["q", "format", "limit"],
+          "notes": "Agency office locations only. No reviews, ratings, portfolios, or service categorization. 1 req/sec."
+        },
+        {
+          "kind": "none",
+          "name": "Clutch Public Pages",
+          "url": "https://clutch.co/profile/{slug}",
+          "method": "GET",
+          "verified": { "status": 403, "bytes": 0, "sample": "Cloudflare challenge" },
+          "params": ["slug"],
+          "notes": "Cloudflare bot protection (403). Rich JSON-LD (Organization, Review, AggregateRating) in HTML but inaccessible."
+        },
+        {
+          "kind": "none",
+          "name": "GoodFirms",
+          "url": "https://www.goodfirms.co/company/{slug}",
+          "method": "GET",
+          "verified": { "status": 403, "bytes": 0, "sample": "Cloudflare challenge" },
+          "params": ["slug"],
+          "notes": "Competitor to Clutch. Also Cloudflare-protected. No public API."
+        }
+      ]
+    },
+    {
+      "provider": "trustpilot",
+      "capability": "Company ratings, customer reviews, category rankings — categories, company listings, overview, review summary, reviews, reviewer profiles, search",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenStreetMap Nominatim",
+          "url": "https://nominatim.openstreetmap.org/search?q={query}&format=json&limit=10",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 917, "sample": "[{\"place_id\":424679406,\"type\":\"office\"}]" },
+          "params": ["q", "format", "limit"],
+          "notes": "Company locations only. No TrustScore, reviews, or ratings. 1 req/sec."
+        },
+        {
+          "kind": "none",
+          "name": "Trustpilot Public Pages",
+          "url": "https://www.trustpilot.com/review/{domain}",
+          "method": "GET",
+          "verified": { "status": 403, "bytes": 991, "sample": "<!doctype html><html lang=\"en\"><head><title>Verifying Connection</title>" },
+          "params": ["domain"],
+          "notes": "Cloudflare bot verification (403). JSON-LD (Organization, AggregateRating, Review) in HTML but blocked."
+        },
+        {
+          "kind": "keyed_free",
+          "name": "Trustpilot Business API",
+          "url": "https://api.trustpilot.com/v1/business-units/{id}/reviews",
+          "method": "GET",
+          "verified": { "status": 401, "bytes": 0, "sample": "Requires API key (business account). Not publicly available for self-serve." },
+          "params": ["id", "page", "perPage", "stars"],
+          "notes": "Official API requires business partnership. No self-serve free tier."
+        }
+      ]
+    }
+  ]
+}

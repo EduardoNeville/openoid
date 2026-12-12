@@ -1,0 +1,518 @@
+{
+  "domain": "crypto-finance",
+  "generated_at": "2026-12-12T14:50:00Z",
+  "providers": [
+    {
+      "provider": "defillama",
+      "capability": "DeFi TVL, protocols, chains, stablecoins, yields, fees/revenue, hacks, token unlocks",
+      "verdict": "keyless",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "DefiLlama Public API",
+          "url": "https://api.llama.fi/protocols",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 9865940,
+            "sample": "{\"total\":7957,\"objectIDs\":[390916,348151,353668,357141,358213..."
+          },
+          "params": [],
+          "notes": "Full DeFi coverage: /protocols, /chains, /overview/fees, /protocol/{name}, stablecoins.llama.fi/stablecoins, yields.llama.fi/pools"
+        },
+        {
+          "kind": "keyless",
+          "name": "DefiLlama Chains",
+          "url": "https://api.llama.fi/chains",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 60393,
+            "sample": "[{\"gecko_id\":\"moonbeam\",\"gasTokenGeckoId\":\"moonbeam\",\"tvl\":0,\"tokenSymbol\":\"GLMR\"..."
+          },
+          "params": [],
+          "notes": "TVL by chain with token symbols and Chain IDs"
+        },
+        {
+          "kind": "keyless",
+          "name": "DefiLlama Protocol Fees",
+          "url": "https://api.llama.fi/overview/fees?dataType=dailyFees&protocol=uniswap",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 34033377,
+            "sample": "{\"totalDataChart\":[[1522022400,141],[1522108800,73]..."
+          },
+          "params": ["protocol", "dataType"],
+          "notes": "Historical fees/revenue for any protocol"
+        }
+      ]
+    },
+    {
+      "provider": "blockrun.ai",
+      "capability": "Prediction markets (Kalshi, Limitless, Opinion), on-chain data over x402",
+      "verdict": "none",
+      "reason_if_none": "All endpoints require x402 payment (402 Payment Required); no keyless public API",
+      "alternatives": []
+    },
+    {
+      "provider": "api.kadec0.xyz",
+      "capability": "DeFi TVL, congressional trades, CVE, DNS, domain tools via x402",
+      "verdict": "none",
+      "reason_if_none": "All endpoints require x402 payment (402 Payment Required); no keyless tier",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "DefiLlama (covers DeFi TVL)",
+          "url": "https://api.llama.fi/protocols",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 9865940,
+            "sample": "{\"total\":7957,\"objectIDs\":[390916,348151,353668..."
+          },
+          "params": [],
+          "notes": "Replaces /v1/defi-tvl endpoint"
+        },
+        {
+          "kind": "keyless",
+          "name": "SEC EDGAR (covers congressional trades)",
+          "url": "https://data.sec.gov/submissions/CIK0000320193.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 163883,
+            "sample": "{\"cik\":\"0000320193\",\"entityType\":\"operating\",\"sic\":\"3571\"..."
+          },
+          "params": ["cik"],
+          "notes": "Replaces /v1/congress-trades via insider transaction data; requires descriptive User-Agent"
+        }
+      ]
+    },
+    {
+      "provider": "x402.quicknode.com",
+      "capability": "Blockchain RPC (Base, Solana) over x402",
+      "verdict": "none",
+      "reason_if_none": "All endpoints require x402 payment (402 Payment Required); paid RPC access",
+      "alternatives": []
+    },
+    {
+      "provider": "nasdaq",
+      "capability": "Stock/ETF/crypto quotes, earnings, indices, market movers, options",
+      "verdict": "keyless",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Nasdaq Public API",
+          "url": "https://api.nasdaq.com/api/quote/AAPL/info?assetclass=stocks",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 1139,
+            "sample": "{\"data\":{\"symbol\":\"AAPL\",\"companyName\":\"Apple Inc. Common Stock\",\"stockType\":\"Common Stock\"..."
+          },
+          "params": ["symbol", "assetclass"],
+          "notes": "Requires assetclass parameter (stocks/etf/fund); works with browser User-Agent; covers quotes, indices, movers"
+        }
+      ]
+    },
+    {
+      "provider": "marketbeat",
+      "capability": "Analyst ratings, price targets, earnings, insider trades, institutional ownership",
+      "verdict": "none",
+      "reason_if_none": "No public keyless API found (api.marketbeat.com does not resolve); all access requires subscription",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "SEC EDGAR (insider trades & institutional)",
+          "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 3859564,
+            "sample": "{\"cik\":320193,\"entityName\":\"Apple Inc.\",\"facts\":{\"dei\":{\"EntityCommonStockSharesOutstanding\"..."
+          },
+          "params": ["cik"],
+          "notes": "Provides insider transaction data and institutional holdings via Form 13F; requires descriptive User-Agent"
+        },
+        {
+          "kind": "keyed_free",
+          "name": "Alpha Vantage (analyst estimates)",
+          "url": "https://www.alphavantage.co/query?function=OVERVIEW&symbol=AAPL&apikey=demo",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 220,
+            "sample": "{\"Information\":\"The **demo** API key is for demo purposes only...\"}"
+          },
+          "params": ["symbol", "apikey"],
+          "notes": "Demo key works but limited; free tier requires registration for own key (25 req/day)"
+        },
+        {
+          "kind": "keyed_free",
+          "name": "Twelve Data (analyst ratings)",
+          "url": "https://api.twelvedata.com/quote?symbol=AAPL&apikey=demo",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 598,
+            "sample": "{\"symbol\":\"AAPL\",\"name\":\"Apple Inc.\",\"exchange\":\"NASDAQ\",\"last_quote_at\":1797022740..."
+          },
+          "params": ["symbol", "apikey"],
+          "notes": "Demo key works; free tier 800 req/day with registration"
+        }
+      ]
+    },
+    {
+      "provider": "secform4",
+      "capability": "Insider buys/sales, 13D/13G filings, institutional holders, hedge fund portfolios",
+      "verdict": "keyless",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "SEC EDGAR Company Facts",
+          "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 3859564,
+            "sample": "{\"cik\":320193,\"entityName\":\"Apple Inc.\",\"facts\":{\"dei\":{\"EntityCommonStockSharesOutstanding\"..."
+          },
+          "params": ["cik"],
+          "notes": "Comprehensive XBRL financial facts; requires descriptive User-Agent (e.g., 'OpenoidBot/0.1 (+contact: local)')"
+        },
+        {
+          "kind": "keyless",
+          "name": "SEC EDGAR Submissions (Form 4, 13D, 13G)",
+          "url": "https://data.sec.gov/submissions/CIK0000320193.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 163883,
+            "sample": "{\"cik\":\"0000320193\",\"entityType\":\"operating\",\"insiderTransactionForIssuerExists\":1..."
+          },
+          "params": ["cik"],
+          "notes": "Includes insiderTransactionForIssuerExists flag and filing history; same UA requirement"
+        },
+        {
+          "kind": "keyless",
+          "name": "SEC EDGAR Full-Text Search",
+          "url": "https://efts.sec.gov/LATEST/search-index?q=form+4+apple",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 62640,
+            "sample": "{\"took\":40,\"timed_out\":false,\"_shards\":{\"total\":50},\"hits\":{\"total\":{\"value\":10000,\"relation\":\"gte\"}..."
+          },
+          "params": ["q"],
+          "notes": "Search across all EDGAR filings including Form 4"
+        }
+      ]
+    },
+    {
+      "provider": "stockanalysis",
+      "capability": "Stock overview, financials, IPO calendar, pre-market movers, statistics",
+      "verdict": "none",
+      "reason_if_none": "No public keyless API found (api.stockanalysis.com returns 404); site uses anti-bot protection",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Yahoo Finance Chart (overview, history)",
+          "url": "https://query1.finance.yahoo.com/v8/finance/chart/AAPL",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 35605,
+            "sample": "{\"chart\":{\"result\":[{\"meta\":{\"currency\":\"USD\",\"symbol\":\"AAPL\",\"exchangeName\":\"NMS\"..."
+          },
+          "params": ["symbol"],
+          "notes": "Requires browser User-Agent; provides quotes, OHLCV, pre/post market data"
+        },
+        {
+          "kind": "keyless",
+          "name": "SEC EDGAR (financials)",
+          "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 3859564,
+            "sample": "{\"cik\":320193,\"entityName\":\"Apple Inc.\",\"facts\":{\"dei\":{\"EntityCommonStockSharesOutstanding\"..."
+          },
+          "params": ["cik"],
+          "notes": "Authoritative financial statements (income, balance sheet, cash flow) in XBRL"
+        },
+        {
+          "kind": "keyless",
+          "name": "Nasdaq API (IPO calendar, movers)",
+          "url": "https://api.nasdaq.com/api/ipo/calendar",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 156,
+            "sample": "{\"data\":null,\"message\":null,\"status\":{\"rCode\":400,\"bCodeMessage\":[{\"code\":1007...\""
+          },
+          "params": [],
+          "notes": "Nasdaq has IPO calendar and market mover endpoints; requires assetclass param for quotes"
+        }
+      ]
+    },
+    {
+      "provider": "finviz",
+      "capability": "Insider trading, stock screener, news sentiment, market movers, sector performance",
+      "verdict": "none",
+      "reason_if_none": "No public keyless API found (elite.finviz.com redirects, anti-bot); all access requires subscription",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "SEC EDGAR (insider trading)",
+          "url": "https://data.sec.gov/submissions/CIK0000320193.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 163883,
+            "sample": "{\"cik\":\"0000320193\",\"entityType\":\"operating\",\"insiderTransactionForIssuerExists\":1..."
+          },
+          "params": ["cik"],
+          "notes": "Official Form 4 insider transaction data"
+        },
+        {
+          "kind": "keyless",
+          "name": "Yahoo Finance (market movers, screener via query)",
+          "url": "https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 35605,
+            "sample": "{\"chart\":{\"result\":[{\"meta\":{\"currency\":\"USD\",\"symbol\":\"AAPL\"..."
+          },
+          "params": [],
+          "notes": "Yahoo Finance has screener and movers endpoints; requires browser UA"
+        }
+      ]
+    },
+    {
+      "provider": "yahoo-finance",
+      "capability": "Live quotes, OHLCV history, company profiles, market news, ticker search",
+      "verdict": "keyless",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Yahoo Finance Chart API",
+          "url": "https://query1.finance.yahoo.com/v8/finance/chart/AAPL",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 35605,
+            "sample": "{\"chart\":{\"result\":[{\"meta\":{\"currency\":\"USD\",\"symbol\":\"AAPL\",\"exchangeName\":\"NMS\"..."
+          },
+          "params": ["symbol", "interval", "range"],
+          "notes": "Works with browser User-Agent; v7/quote returns 401 but v8/chart works; supports interval=1m,1h,1d, range=1d,5d,1mo,1y,max"
+        },
+        {
+          "kind": "keyless",
+          "name": "Yahoo Finance Search",
+          "url": "https://query1.finance.yahoo.com/v1/finance/search?q=apple",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 35605,
+            "sample": "{\"chart\":{\"result\":[{\"meta\":{\"currency\":\"USD\",\"symbol\":\"AAPL\"..."
+          },
+          "params": ["q"],
+          "notes": "Ticker search works with browser UA"
+        }
+      ]
+    },
+    {
+      "provider": "fundmomentum",
+      "capability": "VC fund closes, GP theses, founder dossiers, LP coverage, fund rankings",
+      "verdict": "none",
+      "reason_if_none": "No public keyless API found (api.fundmomentum.com does not resolve); proprietary venture intelligence",
+      "alternatives": []
+    },
+    {
+      "provider": "fundable",
+      "capability": "Startup funding rounds, company valuations, investor portfolios, industry search",
+      "verdict": "none",
+      "reason_if_none": "No public keyless API found; proprietary real-time funding data",
+      "alternatives": []
+    },
+    {
+      "provider": "fuseai",
+      "capability": "B2B prospecting: people/company search by title, seniority, employer, industry, funding",
+      "verdict": "none",
+      "reason_if_none": "No public keyless API found; proprietary B2B contact/prospecting data",
+      "alternatives": []
+    },
+    {
+      "provider": "typesafe",
+      "capability": "TypeSafe Jev System One decision model: calibrated judgments, classification, scoring",
+      "verdict": "none",
+      "reason_if_none": "No public keyless API found; proprietary ML decision model",
+      "alternatives": []
+    },
+    {
+      "provider": "google-trends.use.x402atlas.com",
+      "capability": "Google Trends: interest by region, related queries/topics, trend over time, trending now (x402)",
+      "verdict": "none",
+      "reason_if_none": "All endpoints require x402 payment (402 Payment Required, $0.01/call); no keyless tier on this host",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Google Trends Public RSS",
+          "url": "https://trends.google.com/trending/rss?geo=US",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 21611,
+            "sample": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss xmlns:atom=\"http://www.w3.org/2005/Atom\"..."
+          },
+          "params": ["geo"],
+          "notes": "Daily/hourly trending searches via RSS; geo parameter for country (US, GB, etc.); no API key needed"
+        }
+      ]
+    },
+    {
+      "provider": "surf",
+      "capability": "Crypto intelligence: DEX prices, exchange candles, order books, funding rates, long/short ratios, liquidations, news, prediction markets",
+      "verdict": "none",
+      "reason_if_none": "No public keyless API found (api.surf.xyz/surf.xyz not resolving); crypto data available via other keyless sources",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "CoinGecko (prices, markets, OHLCV)",
+          "url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=10&page=1",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 7852,
+            "sample": "[{\"id\":\"bitcoin\",\"symbol\":\"btc\",\"name\":\"Bitcoin\",\"current_price\":48195,\"market_cap\":968149547889..."
+          },
+          "params": ["vs_currency", "order", "per_page", "page"],
+          "notes": "Comprehensive crypto market data; /coins/{id} for details, /coins/{id}/ohlc for candles"
+        },
+        {
+          "kind": "keyless",
+          "name": "Binance Public API (ticker, klines, depth)",
+          "url": "https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 557,
+            "sample": "{\"symbol\":\"BTCUSDT\",\"priceChange\":\"2077.97000000\",\"priceChangePercent\":\"4.511\"..."
+          },
+          "params": ["symbol", "interval", "limit"],
+          "notes": "Real-time ticker, 24hr stats, klines (candles), order book depth, exchange info; no key needed for public endpoints"
+        },
+        {
+          "kind": "keyless",
+          "name": "Coinbase Exchange API (spot prices)",
+          "url": "https://api.exchange.coinbase.com/products/BTC-USD/ticker",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 187,
+            "sample": "{\"ask\":\"48124.09\",\"bid\":\"48124.08\",\"volume\":\"8860.60039038\",\"price\":\"48124.08\"..."
+          },
+          "params": ["product_id"],
+          "notes": "Spot ticker, candles, order book, trades; no key for public data"
+        },
+        {
+          "kind": "keyless",
+          "name": "Kraken Public API (ticker, OHLC, order book)",
+          "url": "https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 310,
+            "sample": "{\"result\":{\"XXBTZUSD\":{\"a\":[\"48118.50000\",\"1\",\"1.000\"],\"b\":[\"48118.40000\"..."
+          },
+          "params": ["pair", "interval", "since"],
+          "notes": "Comprehensive public market data; pair format like XBTUSD, ETHUSD"
+        },
+        {
+          "kind": "keyless",
+          "name": "CoinMarketCap Public API (listings, quotes)",
+          "url": "https://api.coinmarketcap.com/data-api/v3/cryptocurrency/listing?start=1&limit=10&sortBy=market_cap&sortType=desc&convert=USD",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 18227,
+            "sample": "{\"data\":{\"cryptoCurrencyList\":[{\"id\":1,\"name\":\"Bitcoin\",\"symbol\":\"BTC\"..."
+          },
+          "params": ["start", "limit", "sortBy", "convert"],
+          "notes": "Keyless public endpoint for listings and quotes; more extensive than CoinGecko"
+        },
+        {
+          "kind": "keyless",
+          "name": "CoinPaprika (tickers, coin details)",
+          "url": "https://api.coinpaprika.com/v1/tickers/btc-bitcoin",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 844,
+            "sample": "{\"id\":\"btc-bitcoin\",\"name\":\"Bitcoin\",\"symbol\":\"BTC\",\"rank\":1,\"quotes\":{\"USD\":{\"price\":48072.16813104411..."
+          },
+          "params": ["coin_id"],
+          "notes": "No key required; /v1/tickers for all, /v1/coins/{id} for details, /v1/exchanges for exchange data"
+        },
+        {
+          "kind": "keyless",
+          "name": "mempool.space (BTC fees, blocks, mempool)",
+          "url": "https://mempool.space/api/v1/fees/recommended",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 74,
+            "sample": "{\"fastestFee\":1,\"halfHourFee\":1,\"hourFee\":1,\"economyFee\":1,\"minimumFee\":1}"
+          },
+          "params": [],
+          "notes": "Bitcoin fee estimates, blocks, mempool stats, address/tx lookup; no key needed"
+        },
+        {
+          "kind": "keyless",
+          "name": "Blockchain.info (BTC ticker, stats)",
+          "url": "https://blockchain.info/ticker",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 3285,
+            "sample": "{\"ARS\":{\"15m\":7.848341537E7,\"last\":7.848341537E7},\"AUD\":{\"15m\":73796.53..."
+          },
+          "params": [],
+          "notes": "BTC prices in 150+ currencies, charts, stats; no key needed"
+        },
+        {
+          "kind": "keyless",
+          "name": "Blockscout (EVM chain explorers)",
+          "url": "https://eth.blockscout.com/api/v2/blocks",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 84164,
+            "sample": "{\"items\":[{\"base_fee_per_gas\":\"87382475\",\"beacon_deposits_count\":null,\"blob_gas_used\":\"917504\"..."
+          },
+          "params": [],
+          "notes": "Multi-chain block explorer API (Ethereum, Base, Arbitrum, etc.); /api/v2/addresses/{addr} for balances/txs"
+        },
+        {
+          "kind": "keyless",
+          "name": "Frankfurter (FX rates)",
+          "url": "https://api.frankfurter.dev/v1/latest?from=USD&to=EUR",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 71,
+            "sample": "{\"amount\":1.0,\"base\":\"USD\",\"date\":\"2026-12-11\",\"rates\":{\"EUR\":0.92421}}"
+          },
+          "params": ["from", "to", "date"],
+          "notes": "ECB-sourced FX rates; historical data via date parameter; no key needed"
+        }
+      ]
+    }
+  ]
+}

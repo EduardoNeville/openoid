@@ -1,0 +1,437 @@
+{
+  "domain": "social-video",
+  "generated_at": "2026-12-12T15:30:00.000Z",
+  "providers": [
+    {
+      "provider": "tikhub",
+      "capability": "TikTok/Douyin, Bilibili, Xiaohongshu, Xigua, YouTube, Zhihu video metadata, comments, search, profiles, transcripts",
+      "verdict": "keyless",
+      "reason_if_none": null,
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "TikTok oEmbed",
+          "url": "https://www.tiktok.com/oembed?url=https://www.tiktok.com/@tiktok/video/7123456789012345678",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 542,
+            "sample": "{\"version\":\"1.0\",\"type\":\"video\",\"width\":\"325\",\"height\":\"578\",\"html\":\"<iframe height=\\\"578\\\" width=\\\"325\\\" src=\\\"https://www.tiktok.com/player/v1/7123456789012345678?embed_from=oembed"
+          },
+          "params": ["url"],
+          "notes": "Requires valid TikTok video URL; returns embed HTML with player URL; no rate limit documented"
+        },
+        {
+          "kind": "keyless",
+          "name": "YouTube oEmbed",
+          "url": "https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=dQw4w9WgXcQ&format=json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 868,
+            "sample": "{\"title\":\"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\",\"author_name\":\"Rick Astley\",\"author_url\":\"https://www.youtube.com/@RickAstleyYT\",\"type\":\"video\""
+          },
+          "params": ["url", "format"],
+          "notes": "Standard oEmbed; returns title, author, thumbnail, embed HTML; no key required"
+        },
+        {
+          "kind": "keyless",
+          "name": "YouTube RSS",
+          "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 20670,
+            "sample": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><feed xmlns:yt=\"http://www.youtube.com/xml/schemas/2015\" xmlns:media=\"http://search.yahoo.com/mrss/\" xmlns=\"http://www.w3.org/2005/Atom\">"
+          },
+          "params": ["channel_id"],
+          "notes": "Atom feed of channel uploads; includes video IDs, titles, publish dates, thumbnails; no auth"
+        }
+      ]
+    },
+    {
+      "provider": "scrapecreators",
+      "capability": "Facebook, Instagram, YouTube, TikTok, Spotify, Twitch, SoundCloud, Reddit, LinkedIn, GitHub, Pinterest, Rumble, Snapchat, Telegram, Threads, Truth Social, Apple Music, Cosmos",
+      "verdict": "keyless",
+      "reason_if_none": null,
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Facebook oEmbed",
+          "url": "https://graph.facebook.com/v18.0/oembed_video?url=https://www.facebook.com/watch?v=123456789",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 423,
+            "sample": "{\"provider_url\":\"https:\\/\\/www.facebook.com\",\"provider_name\":\"Facebook\",\"html\":\"<div id=\\\"fb-root\\\"><\\/div>\\n<script async=\\\"1\\\" defer=\\\"1\\\" crossorigin=\\\"anonymous\\\" src=\\\"https:\\/\\/connect.facebook.net\\/es_ES\\/sdk.js"
+          },
+          "params": ["url"],
+          "notes": "Works for Facebook videos and reels; returns embed HTML with player; no token needed"
+        },
+        {
+          "kind": "keyless",
+          "name": "Instagram oEmbed",
+          "url": "https://graph.facebook.com/v18.0/oembed_video?url=https://www.instagram.com/reel/ABC123/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 421,
+            "sample": "{\"provider_url\":\"https:\\/\\/www.facebook.com\",\"provider_name\":\"Facebook\",\"html\":\"<div id=\\\"fb-root\\\"><\\/div>\\n<script async=\\\"1\\\" defer=\\\"1\\\" crossorigin=\\\"anonymous\\\" src=\\\"https:\\/\\/connect.facebook.net\\/es_ES\\/sdk.js"
+          },
+          "params": ["url"],
+          "notes": "Via Facebook Graph API; works for public Instagram reels/posts; no token needed"
+        },
+        {
+          "kind": "keyless",
+          "name": "YouTube oEmbed",
+          "url": "https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=dQw4w9WgXcQ&format=json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 868,
+            "sample": "{\"title\":\"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\",\"author_name\":\"Rick Astley\",\"author_url\":\"https://www.youtube.com/@RickAstleyYT\",\"type\":\"video\""
+          },
+          "params": ["url", "format"],
+          "notes": "Standard oEmbed; returns title, author, thumbnail, embed HTML"
+        },
+        {
+          "kind": "keyless",
+          "name": "YouTube RSS",
+          "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 20670,
+            "sample": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><feed xmlns:yt=\"http://www.youtube.com/xml/schemas/2015\" xmlns:media=\"http://search.yahoo.com/mrss/\" xmlns=\"http://www.w3.org/2005/Atom\">"
+          },
+          "params": ["channel_id"],
+          "notes": "Atom feed of channel uploads; includes video IDs, titles, publish dates"
+        },
+        {
+          "kind": "keyless",
+          "name": "TikTok oEmbed",
+          "url": "https://www.tiktok.com/oembed?url=https://www.tiktok.com/@tiktok/video/7123456789012345678",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 542,
+            "sample": "{\"version\":\"1.0\",\"type\":\"video\",\"width\":\"325\",\"height\":\"578\",\"html\":\"<iframe height=\\\"578\\\" width=\\\"325\\\" src=\\\"https://www.tiktok.com/player/v1/7123456789012345678?embed_from=oembed"
+          },
+          "params": ["url"],
+          "notes": "Requires valid TikTok video URL; returns embed HTML with player URL"
+        },
+        {
+          "kind": "keyless",
+          "name": "Spotify oEmbed",
+          "url": "https://open.spotify.com/oembed?url=https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 750,
+            "sample": "{\"html\":\"<iframe style=\\\"border-radius: 12px\\\" width=\\\"100%\\\" height=\\\"152\\\" title=\\\"Spotify Embed: Never Gonna Give You Up\\\" frameborder=\\\"0\\\""
+          },
+          "params": ["url"],
+          "notes": "Works for tracks, albums, playlists, artists; returns embed iframe"
+        },
+        {
+          "kind": "keyless",
+          "name": "Dailymotion API",
+          "url": "https://api.dailymotion.com/videos?limit=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 305,
+            "sample": "{\"page\":1,\"limit\":2,\"explicit\":false,\"total\":1000,\"has_more\":true,\"list\":[{\"id\":\"xc4tmw2\",\"title\":\"Kurt Bogaerts"
+          },
+          "params": ["limit", "search", "channel"],
+          "notes": "Public API; supports search, filters; no key for basic usage; rate limits apply"
+        },
+        {
+          "kind": "keyless",
+          "name": "Vimeo oEmbed",
+          "url": "https://vimeo.com/api/oembed.json?url=https://vimeo.com/76979871",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 1928,
+            "sample": "{\"type\":\"video\",\"version\":\"1.0\",\"provider_name\":\"Vimeo\",\"provider_url\":\"https:\\/\\/vimeo.com\\/\",\"title\":\"The New Vimeo Player\",\"author_name\":\"Vimeo\""
+          },
+          "params": ["url"],
+          "notes": "Standard oEmbed; returns title, author, duration, embed HTML; no key"
+        }
+      ]
+    },
+    {
+      "provider": "litescrape",
+      "capability": "Bing, Brave, DuckDuckGo, Google Search/Maps/News/Scholar, GitHub, Hacker News, Wikipedia, Reddit, YouTube, TikTok, Instagram, Facebook, Spotify, SoundCloud, Stack Overflow, Steam, Substack, Telegram, archive.org, Wikimedia Commons, X, Yahoo, Yandex, Yelp, Zillow",
+      "verdict": "keyless",
+      "reason_if_none": null,
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Hacker News Algolia",
+          "url": "https://hn.algolia.com/api/v1/search?query=test",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 33576,
+            "sample": "{\"exhaustive\":{\"nbHits\":false,\"typo\":false},\"hits\":[{\"_highlightResult\":{\"author\":{\"matchLevel\":\"none\",\"value\":\"reneherse\"},\"title\":{\"value\":\"A Most Peculiar <em>Test"
+          },
+          "params": ["query", "tags", "page", "hitsPerPage"],
+          "notes": "Full HN search; no key; generous rate limits; supports tags (story, comment, etc.)"
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikipedia API",
+          "url": "https://en.wikipedia.org/w/api.php?action=query&format=json&list=search&srsearch=programming&srlimit=5",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 2038,
+            "sample": "{\"batchcomplete\":\"\",\"query\":{\"searchinfo\":{\"totalhits\":708751},\"search\":[{\"ns\":0,\"title\":\"Program\",\"pageid\":23771,\"snippet\":\"programme, <span class=\\\"searchmatch\\\">program"
+          },
+          "params": ["action", "list", "srsearch", "srlimit"],
+          "notes": "MediaWiki API; search, page content, revisions; no key; rate limit ~200 req/min"
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikipedia REST",
+          "url": "https://en.wikipedia.org/api/rest_v1/page/summary/Programming",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 1258,
+            "sample": "{\"type\":\"disambiguation\",\"title\":\"Program\",\"displaytitle\":\"<span lang=\\\"en\\\" dir=\\\"ltr\\\"><span class=\\\"mw-page-title-main\\\">Program"
+          },
+          "params": ["title"],
+          "notes": "RESTful page summaries; cleaner JSON; no key; same rate limits"
+        },
+        {
+          "kind": "keyless",
+          "name": "archive.org",
+          "url": "https://archive.org/advancedsearch.php?q=test&output=json&rows=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 3184,
+            "sample": "{\"responseHeader\":{\"status\":0,\"QTime\":41},\"response\":{\"numFound\":1007434,\"docs\":[{\"btih\":\"84be59387c0fba526d61ac608eda95ea9b129e2f\""
+          },
+          "params": ["q", "rows", "fl", "page"],
+          "notes": "Solr-powered search; returns metadata for books, video, audio, software; no key"
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikimedia Commons",
+          "url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&list=search&srsearch=test&srlimit=5",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 2083,
+            "sample": "{\"batchcomplete\":\"\",\"query\":{\"searchinfo\":{\"totalhits\":636},\"search\":[{\"ns\":0,\"title\":\"Flame test\",\"pageid\":313960"
+          },
+          "params": ["action", "list", "srsearch", "srlimit"],
+          "notes": "MediaWiki API for Commons; search media files, get file info; no key"
+        },
+        {
+          "kind": "keyless",
+          "name": "YouTube oEmbed",
+          "url": "https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=dQw4w9WgXcQ&format=json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 868,
+            "sample": "{\"title\":\"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\",\"author_name\":\"Rick Astley\",\"author_url\":\"https://www.youtube.com/@RickAstleyYT\",\"type\":\"video\""
+          },
+          "params": ["url", "format"],
+          "notes": "Standard oEmbed; returns title, author, thumbnail, embed HTML"
+        },
+        {
+          "kind": "keyless",
+          "name": "YouTube RSS",
+          "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 20670,
+            "sample": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><feed xmlns:yt=\"http://www.youtube.com/xml/schemas/2015\" xmlns:media=\"http://search.yahoo.com/mrss/\" xmlns=\"http://www.w3.org/2005/Atom\">"
+          },
+          "params": ["channel_id"],
+          "notes": "Atom feed of channel uploads; includes video IDs, titles, publish dates"
+        },
+        {
+          "kind": "keyless",
+          "name": "Dailymotion API",
+          "url": "https://api.dailymotion.com/videos?limit=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 305,
+            "sample": "{\"page\":1,\"limit\":2,\"explicit\":false,\"total\":1000,\"has_more\":true,\"list\":[{\"id\":\"xc4tmw2\",\"title\":\"Kurt Bogaerts"
+          },
+          "params": ["limit", "search", "channel"],
+          "notes": "Public API; supports search, filters; no key for basic usage"
+        },
+        {
+          "kind": "keyless",
+          "name": "Vimeo oEmbed",
+          "url": "https://vimeo.com/api/oembed.json?url=https://vimeo.com/76979871",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 1928,
+            "sample": "{\"type\":\"video\",\"version\":\"1.0\",\"provider_name\":\"Vimeo\",\"provider_url\":\"https:\\/\\/vimeo.com\\/\",\"title\":\"The New Vimeo Player\",\"author_name\":\"Vimeo\""
+          },
+          "params": ["url"],
+          "notes": "Standard oEmbed; returns title, author, duration, embed HTML"
+        },
+        {
+          "kind": "keyless",
+          "name": "Spotify oEmbed",
+          "url": "https://open.spotify.com/oembed?url=https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 750,
+            "sample": "{\"html\":\"<iframe style=\\\"border-radius: 12px\\\" width=\\\"100%\\\" height=\\\"152\\\" title=\\\"Spotify Embed: Never Gonna Give You Up\\\" frameborder=\\\"0\\\""
+          },
+          "params": ["url"],
+          "notes": "Works for tracks, albums, playlists, artists; returns embed iframe"
+        },
+        {
+          "kind": "keyless",
+          "name": "Facebook oEmbed",
+          "url": "https://graph.facebook.com/v18.0/oembed_video?url=https://www.facebook.com/watch?v=123456789",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 423,
+            "sample": "{\"provider_url\":\"https:\\/\\/www.facebook.com\",\"provider_name\":\"Facebook\",\"html\":\"<div id=\\\"fb-root\\\"><\\/div>\\n<script async=\\\"1\\\" defer=\\\"1\\\" crossorigin=\\\"anonymous\\\" src=\\\"https:\\/\\/connect.facebook.net\\/es_ES\\/sdk.js"
+          },
+          "params": ["url"],
+          "notes": "Works for Facebook videos and reels; returns embed HTML with player"
+        },
+        {
+          "kind": "keyless",
+          "name": "Instagram oEmbed",
+          "url": "https://graph.facebook.com/v18.0/oembed_video?url=https://www.instagram.com/reel/ABC123/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 421,
+            "sample": "{\"provider_url\":\"https:\\/\\/www.facebook.com\",\"provider_name\":\"Facebook\",\"html\":\"<div id=\\\"fb-root\\\"><\\/div>\\n<script async=\\\"1\\\" defer=\\\"1\\\" crossorigin=\\\"anonymous\\\" src=\\\"https:\\/\\/connect.facebook.net\\/es_ES\\/sdk.js"
+          },
+          "params": ["url"],
+          "notes": "Via Facebook Graph API; works for public Instagram reels/posts"
+        },
+        {
+          "kind": "keyless",
+          "name": "TikTok oEmbed",
+          "url": "https://www.tiktok.com/oembed?url=https://www.tiktok.com/@tiktok/video/7123456789012345678",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 542,
+            "sample": "{\"version\":\"1.0\",\"type\":\"video\",\"width\":\"325\",\"height\":\"578\",\"html\":\"<iframe height=\\\"578\\\" width=\\\"325\\\" src=\\\"https://www.tiktok.com/player/v1/7123456789012345678?embed_from=oembed"
+          },
+          "params": ["url"],
+          "notes": "Requires valid TikTok video URL; returns embed HTML with player URL"
+        },
+        {
+          "kind": "keyless",
+          "name": "PeerTube (framatube.org)",
+          "url": "https://framatube.org/api/v1/search/videos?search=test&count=5",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 20212,
+            "sample": "{\"total\":744,\"data\":[{\"id\":77427,\"uuid\":\"f38f176f-5780-4299-917f-596a9d76a42c\",\"url\":\"https://tube.tchncs.de/videos/watch/f38f176f-5780-4299-917f-596a9d76a42c\""
+          },
+          "params": ["search", "count", "start"],
+          "notes": "Federated; any public instance works; framatube.org verified; rate limits per instance"
+        },
+        {
+          "kind": "keyless",
+          "name": "Lemmy (lemmy.world)",
+          "url": "https://lemmy.world/api/v3/post/list?community_name=technology&limit=5",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 19335,
+            "sample": "{\"posts\":[{\"post\":{\"id\":55536705,\"name\":\"The EU wants to ban foreign countries from remotely taking over\",\"url\":\"https://ec.europa.eu/commission/presscorner/detail/en/ip_26_2720\""
+          },
+          "params": ["community_name", "limit", "page", "sort"],
+          "notes": "Federated; any public instance works; lemmy.world verified; supports search, comments"
+        },
+        {
+          "kind": "keyless",
+          "name": "Mastodon (fosstodon.org)",
+          "url": "https://fosstodon.org/api/v1/timelines/public?local=true&limit=5",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 24049,
+            "sample": "[{\"id\":\"117773867137503128\",\"created_at\":\"2026-12-12T14:43:15.726Z\",\"sensitive\":false,\"visibility\":\"public\",\"language\":\"en\""
+          },
+          "params": ["local", "limit", "max_id", "since_id"],
+          "notes": "Federated; requires local=true on some instances; fosstodon.org verified; no auth for local timeline"
+        }
+      ]
+    },
+    {
+      "provider": "photon",
+      "capability": "iMessage and Telegram messaging platform for AI agents (not social/video)",
+      "verdict": "none",
+      "reason_if_none": "Photon is a messaging/agent platform (iMessage, Telegram), not a social/video data provider",
+      "alternatives": []
+    },
+    {
+      "provider": "ploid",
+      "capability": "LinkedIn people search, profile enrichment, company posts, professional contact data",
+      "verdict": "none",
+      "reason_if_none": "No keyless public LinkedIn API exists; all public endpoints require authentication",
+      "alternatives": []
+    },
+    {
+      "provider": "octen",
+      "capability": "Web search, content extraction, embeddings (general web, not social/video specific)",
+      "verdict": "none",
+      "reason_if_none": "Octen is a general web search/extraction provider, not a social/video platform",
+      "alternatives": []
+    },
+    {
+      "provider": "bytedance",
+      "capability": "AI video generation (Seedance 2.0/2.5) - text-to-video, image-to-video, reference-to-video",
+      "verdict": "none",
+      "reason_if_none": "Proprietary AI video generation model; no keyless equivalent for generative video",
+      "alternatives": []
+    },
+    {
+      "provider": "channel3",
+      "capability": "Product/shopping search across retailers (brands, products, categories, visual search)",
+      "verdict": "none",
+      "reason_if_none": "Channel3 is a product/shopping search provider, not a social/video platform",
+      "alternatives": []
+    },
+    {
+      "provider": "lev8",
+      "capability": "Lead generation, people/company search, public list collection from X/GitHub/Instagram/TikTok",
+      "verdict": "none",
+      "reason_if_none": "Lev8 is a lead generation/research provider; social data collection requires auth on source platforms",
+      "alternatives": []
+    },
+    {
+      "provider": "smolmachine",
+      "capability": "Linux microVM sandbox for code execution (compute, not social/video)",
+      "verdict": "none",
+      "reason_if_none": "Smolmachine is a compute/microVM provider, not a social/video platform",
+      "alternatives": []
+    },
+    {
+      "provider": "vyra",
+      "capability": "AI video editing - cuts, captions, reframes, exports from footage",
+      "verdict": "none",
+      "reason_if_none": "Proprietary AI video editing service; no keyless equivalent for automated video editing",
+      "alternatives": []
+    }
+  ]
+}

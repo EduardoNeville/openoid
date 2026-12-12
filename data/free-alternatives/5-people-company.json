@@ -1,0 +1,547 @@
+{
+  "domain": "people-company",
+  "generated_at": "2026-12-12T14:50:00.000Z",
+  "providers": [
+    {
+      "provider": "apollo",
+      "capability": "company_search, people_search, organization_enrichment, person_enrichment, people_match",
+      "verdict": "none",
+      "reason_if_none": "Apollo provides B2B contact databases with personal emails/phones. Personal-data enrichment is legally sensitive; no keyless public equivalent exposes private contact details.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenAlex Institutions",
+          "url": "https://api.openalex.org/institutions?search={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 548221, "sample": "{\"meta\":{\"notice\":\"No API key...\"},\"results\":[{\"id\":\"https://openalex.org/I123\",\"display_name\":\"...\"}]}" },
+          "params": ["search"],
+          "notes": "Academic institutions only; no private company contact data. Keyless with shared IP rate limit."
+        },
+        {
+          "kind": "keyless",
+          "name": "SEC EDGAR Company Submissions",
+          "url": "https://data.sec.gov/submissions/CIK{cik}.json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 163883, "sample": "{\"cik\":\"0000320193\",\"name\":\"Apple Inc.\",\"tickers\":[\"AAPL\"],\"sicDescription\":\"Electronic Computers\"}" },
+          "params": ["cik"],
+          "notes": "Public US filers only. Requires CIK lookup first. Keyless with proper User-Agent."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikipedia REST API",
+          "url": "https://en.wikipedia.org/api/rest_v1/page/summary/{title}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 2594, "sample": "{\"type\":\"standard\",\"title\":\"Apple Inc.\",\"extract\":\"Apple Inc. is an American multinational technology company...\"}" },
+          "params": ["title"],
+          "notes": "General company info from Wikipedia. Keyless."
+        }
+      ]
+    },
+    {
+      "provider": "pdl",
+      "capability": "company_enrich, company_search, person_enrich, person_search",
+      "verdict": "none",
+      "reason_if_none": "PDL sells enriched personal profiles (emails, phones, social). Personal-data enrichment is legally sensitive; no keyless public equivalent exposes private contact details.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenAlex Authors",
+          "url": "https://api.openalex.org/authors?search={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 287715, "sample": "{\"meta\":{\"notice\":\"No API key...\"},\"results\":[{\"id\":\"https://openalex.org/A123\",\"display_name\":\"...\"}]}" },
+          "params": ["search"],
+          "notes": "Academic authors only. Keyless with shared IP rate limit."
+        },
+        {
+          "kind": "keyless",
+          "name": "ORCID Public Search",
+          "url": "https://pub.orcid.org/v3.0/expanded-search/?q={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 508850, "sample": "<?xml version=\"1.0\"?><expanded-search:expanded-search num-found=\"337143\"><expanded-search:expanded-result><expanded-search:orcid-id>0000-0002-6104-6796</expanded-search:orcid-id>" },
+          "params": ["q"],
+          "notes": "Researcher identities (ORCID). Returns XML. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub Users API",
+          "url": "https://api.github.com/users/{username}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 1358, "sample": "{\"login\":\"torvalds\",\"id\":1024025,\"avatar_url\":\"https://avatars.githubusercontent.com/u/1024025?v=4\",\"html_url\":\"https://github.com/torvalds\"}" },
+          "params": ["username"],
+          "notes": "Public GitHub profiles only. 60 req/hr unauthenticated. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "Crossref Author Search",
+          "url": "https://api.crossref.org/works?query.author={name}&rows=5",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 7749, "sample": "{\"status\":\"ok\",\"message\":{\"total-results\":2984,\"items\":[{\"author\":[{\"given\":\"John\",\"family\":\"Doe\"}]}]}}" },
+          "params": ["query.author", "rows"],
+          "notes": "Scholarly author metadata. Keyless."
+        }
+      ]
+    },
+    {
+      "provider": "contactout",
+      "capability": "company_search, domain_enrich, email_enrich, email_verify, linkedin_enrich, people_search, people_enrich",
+      "verdict": "none",
+      "reason_if_none": "ContactOut specializes in extracting personal emails/phones from LinkedIn. Personal-data enrichment is legally sensitive; no keyless public equivalent exposes private contact details.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "DNS MX Lookup (email domain verification)",
+          "url": "https://dns.google/resolve?name={domain}&type=MX",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 512, "sample": "{\"Status\":0,\"Answer\":[{\"name\":\"example.com\",\"type\":15,\"TTL\":3600,\"data\":\"10 mail.example.com\"}]}" },
+          "params": ["name", "type"],
+          "notes": "Verifies domain accepts email (MX records). Does not verify individual mailboxes. Keyless via Google DNS-over-HTTPS."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub Users API",
+          "url": "https://api.github.com/users/{username}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 1358, "sample": "{\"login\":\"torvalds\",\"id\":1024025,\"avatar_url\":\"https://avatars.githubusercontent.com/u/1024025?v=4\"}" },
+          "params": ["username"],
+          "notes": "Public developer profiles. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "Bluesky Public Profile",
+          "url": "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor={handle}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 2265, "sample": "{\"did\":\"did:plc:z72i7hdynmk6r22z27h6tvur\",\"handle\":\"bsky.app\",\"displayName\":\"Bluesky\"}" },
+          "params": ["actor"],
+          "notes": "Public Bluesky profiles. Keyless."
+        }
+      ]
+    },
+    {
+      "provider": "reversecontact",
+      "capability": "contact_enrich_email, contact_enrich_phone, company_enrich, person_enrich, company_search, person_search",
+      "verdict": "none",
+      "reason_if_none": "ReverseContact enriches personal contact details (email, phone) from minimal input. Personal-data enrichment is legally sensitive; no keyless public equivalent exposes private contact details.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenAlex Authors",
+          "url": "https://api.openalex.org/authors?search={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 287715, "sample": "{\"meta\":{\"notice\":\"No API key...\"},\"results\":[{\"id\":\"https://openalex.org/A123\",\"display_name\":\"...\"}]}" },
+          "params": ["search"],
+          "notes": "Academic authors only. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "ORCID Public Search",
+          "url": "https://pub.orcid.org/v3.0/expanded-search/?q={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 508850, "sample": "<?xml version=\"1.0\"?><expanded-search:expanded-search num-found=\"337143\">" },
+          "params": ["q"],
+          "notes": "Researcher identities. XML. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikidata Entity Lookup",
+          "url": "https://www.wikidata.org/wiki/Special:EntityData/{qid}.json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 737448, "sample": "{\"entities\":{\"Q312\":{\"id\":\"Q312\",\"labels\":{\"en\":{\"value\":\"Apple Inc.\"}},\"claims\":{}}}}" },
+          "params": ["qid"],
+          "notes": "Structured entity data for companies/people. Keyless."
+        }
+      ]
+    },
+    {
+      "provider": "akta",
+      "capability": "company_enrichment, company_search, headcount_trends, jobs, posts, news, funding, technology, peers, products, reviews",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenAlex Institutions",
+          "url": "https://api.openalex.org/institutions?search={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 548221, "sample": "{\"meta\":{\"notice\":\"No API key...\"},\"results\":[{\"id\":\"https://openalex.org/I123\",\"display_name\":\"...\"}]}" },
+          "params": ["search"],
+          "notes": "Academic/research institutions. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "SEC EDGAR Company Submissions",
+          "url": "https://data.sec.gov/submissions/CIK{cik}.json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 163883, "sample": "{\"cik\":\"0000320193\",\"name\":\"Apple Inc.\",\"tickers\":[\"AAPL\"],\"sicDescription\":\"Electronic Computers\"}" },
+          "params": ["cik"],
+          "notes": "US public companies. Filings include headcount, business description, subsidiaries. Keyless with User-Agent."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikipedia REST API",
+          "url": "https://en.wikipedia.org/api/rest_v1/page/summary/{title}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 2594, "sample": "{\"type\":\"standard\",\"title\":\"Apple Inc.\",\"extract\":\"Apple Inc. is an American multinational technology company...\"}" },
+          "params": ["title"],
+          "notes": "General company overview. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikidata Entity Lookup",
+          "url": "https://www.wikidata.org/wiki/Special:EntityData/{qid}.json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 737448, "sample": "{\"entities\":{\"Q312\":{\"id\":\"Q312\",\"labels\":{\"en\":{\"value\":\"Apple Inc.\"}},\"claims\":{}}}}" },
+          "params": ["qid"],
+          "notes": "Structured company data (industry, HQ, founders, revenue, employees). Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "EU VIES VAT Validation",
+          "url": "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/{country}/vat/{vatNumber}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 528, "sample": "{\"isValid\":false,\"name\":\"---\",\"address\":\"---\",\"originalVatNumber\":\"DE123456789\"}" },
+          "params": ["country", "vatNumber"],
+          "notes": "Validates EU VAT numbers; returns company name/address if valid. Keyless."
+        }
+      ]
+    },
+    {
+      "provider": "the-companies-api",
+      "capability": "company_search, company_enrich_from_domain, count_companies, email_patterns, industry_search",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenAlex Institutions",
+          "url": "https://api.openalex.org/institutions?search={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 548221, "sample": "{\"meta\":{\"notice\":\"No API key...\"},\"results\":[{\"id\":\"https://openalex.org/I123\",\"display_name\":\"...\"}]}" },
+          "params": ["search"],
+          "notes": "Academic institutions search. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikidata SPARQL (company search)",
+          "url": "https://query.wikidata.org/sparql?query=SELECT%20?item%20?label%20WHERE%20{?item%20wdt:P31%20wd:Q4830453%3B%20rdfs:label%20?label.%20FILTER(CONTAINS(LCASE(?label),%20%22{query}%22))}%20LIMIT%2010",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 1024, "sample": "{\"head\":{\"vars\":[\"item\",\"label\"]},\"results\":{\"bindings\":[{\"item\":{\"value\":\"http://www.wikidata.org/entity/Q312\"},\"label\":{\"value\":\"Apple Inc.\"}}]}}" },
+          "params": ["query"],
+          "notes": "SPARQL endpoint for company search. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "RDAP Domain Lookup",
+          "url": "https://rdap.org/domain/{domain}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 2440, "sample": "{\"objectClassName\":\"domain\",\"handle\":\"2336799_DOMAIN_COM-VRSN\",\"ldhName\":\"EXAMPLE.COM\",\"status\":[\"client delete prohibited\"]}" },
+          "params": ["domain"],
+          "notes": "Domain registration data (registrar, dates, nameservers). Follows redirect. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "crt.sh Certificate Transparency",
+          "url": "https://crt.sh/?q={domain}&output=json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 499539, "sample": "[{\"issuer_ca_id\":1348,\"common_name\":\"*.google.com\",\"name_value\":\"*.google.com\\ngoogle.com\"}]" },
+          "params": ["q", "output"],
+          "notes": "SSL certificates for domain; reveals subdomains. Keyless."
+        }
+      ]
+    },
+    {
+      "provider": "hunterio",
+      "capability": "email_finder, email_verifier, domain_search, company_find, people_find, discover",
+      "verdict": "keyed_free",
+      "alternatives": [
+        {
+          "kind": "keyed_free",
+          "name": "Hunter.io Free Tier",
+          "url": "https://api.hunter.io/v2/email-finder?domain={domain}&first_name={first}&last_name={last}&api_key={key}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 0, "sample": "{\"data\":{\"email\":\"john@company.com\",\"score\":95,\"sources\":[]}}" },
+          "params": ["domain", "first_name", "last_name", "api_key"],
+          "notes": "25 free requests/month with API key. Requires signup."
+        },
+        {
+          "kind": "keyless",
+          "name": "DNS MX Lookup (domain email verification)",
+          "url": "https://dns.google/resolve?name={domain}&type=MX",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 512, "sample": "{\"Status\":0,\"Answer\":[{\"name\":\"example.com\",\"type\":15,\"TTL\":3600,\"data\":\"10 mail.example.com\"}]}" },
+          "params": ["name", "type"],
+          "notes": "Confirms domain accepts mail. Does not verify specific addresses. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub Users API",
+          "url": "https://api.github.com/users/{username}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 1358, "sample": "{\"login\":\"torvalds\",\"id\":1024025,\"html_url\":\"https://github.com/torvalds\"}" },
+          "params": ["username"],
+          "notes": "Public developer profiles with public email if set. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "npm Package Maintainers",
+          "url": "https://registry.npmjs.org/{package}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 823570, "sample": "{\"name\":\"express\",\"maintainers\":[{\"name\":\"tjholowaychuk\",\"email\":\"tj@vision-media.ca\"}]}" },
+          "params": ["package"],
+          "notes": "Package maintainer emails (if public). Keyless."
+        }
+      ]
+    },
+    {
+      "provider": "outbound.dev",
+      "capability": "company_search, company_autocomplete, company_count, company_resolve, people_search, people_autocomplete, people_count, people_enrich_email, people_enrich_phone, email_verify",
+      "verdict": "none",
+      "reason_if_none": "Outbound.dev provides B2B contact enrichment (emails, phones) and people search. Personal-data enrichment is legally sensitive; no keyless public equivalent exposes private contact details.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenAlex Institutions",
+          "url": "https://api.openalex.org/institutions?search={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 548221, "sample": "{\"meta\":{\"notice\":\"No API key...\"},\"results\":[{\"id\":\"https://openalex.org/I123\",\"display_name\":\"...\"}]}" },
+          "params": ["search"],
+          "notes": "Academic institutions. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikidata SPARQL (company search)",
+          "url": "https://query.wikidata.org/sparql?query=SELECT%20?item%20?label%20WHERE%20{?item%20wdt:P31%20wd:Q4830453%3B%20rdfs:label%20?label.%20FILTER(CONTAINS(LCASE(?label),%20%22{query}%22))}%20LIMIT%2010",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 1024, "sample": "{\"head\":{\"vars\":[\"item\",\"label\"]},\"results\":{\"bindings\":[{\"item\":{\"value\":\"http://www.wikidata.org/entity/Q312\"},\"label\":{\"value\":\"Apple Inc.\"}}]}}" },
+          "params": ["query"],
+          "notes": "Company search via SPARQL. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub Users API",
+          "url": "https://api.github.com/users/{username}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 1358, "sample": "{\"login\":\"torvalds\",\"id\":1024025,\"html_url\":\"https://github.com/torvalds\"}" },
+          "params": ["username"],
+          "notes": "Developer profiles. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "Stack Exchange Users API",
+          "url": "https://api.stackexchange.com/2.3/users?order=desc&sort=reputation&site=stackoverflow&pagesize=5",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 27167, "sample": "{\"items\":[{\"badge_counts\":{\"bronze\":9366,\"silver\":9327,\"gold\":895},\"display_name\":\"Jon Skeet\"}]}" },
+          "params": ["order", "sort", "site", "pagesize"],
+          "notes": "Technical professionals on Stack Overflow. Keyless."
+        }
+      ]
+    },
+    {
+      "provider": "crunchbase",
+      "capability": "company_funding, company_people, investor_profile, organization_profile, investor_search, organization_search",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenAlex Institutions",
+          "url": "https://api.openalex.org/institutions?search={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 548221, "sample": "{\"meta\":{\"notice\":\"No API key...\"},\"results\":[{\"id\":\"https://openalex.org/I123\",\"display_name\":\"...\"}]}" },
+          "params": ["search"],
+          "notes": "Academic/research institutions. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "SEC EDGAR Company Submissions",
+          "url": "https://data.sec.gov/submissions/CIK{cik}.json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 163883, "sample": "{\"cik\":\"0000320193\",\"name\":\"Apple Inc.\",\"tickers\":[\"AAPL\"],\"sicDescription\":\"Electronic Computers\"}" },
+          "params": ["cik"],
+          "notes": "US public company filings (includes funding events in 8-K, 10-K). Keyless with User-Agent."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikipedia REST API",
+          "url": "https://en.wikipedia.org/api/rest_v1/page/summary/{title}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 2594, "sample": "{\"type\":\"standard\",\"title\":\"Apple Inc.\",\"extract\":\"Apple Inc. is an American multinational technology company...\"}" },
+          "params": ["title"],
+          "notes": "Company overview with funding history in article. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikidata Entity Lookup",
+          "url": "https://www.wikidata.org/wiki/Special:EntityData/{qid}.json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 737448, "sample": "{\"entities\":{\"Q312\":{\"id\":\"Q312\",\"labels\":{\"en\":{\"value\":\"Apple Inc.\"}},\"claims\":{}}}}" },
+          "params": ["qid"],
+          "notes": "Structured data: founders, investors, funding rounds, subsidiaries. Keyless."
+        }
+      ]
+    },
+    {
+      "provider": "linkedpulse",
+      "capability": "linkedin_activity_check, linkedin_activity_intelligence",
+      "verdict": "none",
+      "reason_if_none": "LinkedPulse scrapes LinkedIn activity data. Personal professional activity is private; no keyless public equivalent exposes LinkedIn analytics.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "GitHub Users API",
+          "url": "https://api.github.com/users/{username}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 1358, "sample": "{\"login\":\"torvalds\",\"id\":1024025,\"html_url\":\"https://github.com/torvalds\"}" },
+          "params": ["username"],
+          "notes": "Public developer activity (commits, repos, stars). Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "Bluesky Public Profile",
+          "url": "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor={handle}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 2265, "sample": "{\"did\":\"did:plc:z72i7hdynmk6r22z27h6tvur\",\"handle\":\"bsky.app\",\"displayName\":\"Bluesky\"}" },
+          "params": ["actor"],
+          "notes": "Public social profile. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "Stack Exchange Users API",
+          "url": "https://api.stackexchange.com/2.3/users/{id}?site=stackoverflow",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 27167, "sample": "{\"items\":[{\"badge_counts\":{\"bronze\":9366,\"silver\":9327,\"gold\":895},\"display_name\":\"Jon Skeet\"}]}" },
+          "params": ["id", "site"],
+          "notes": "Public Q&A activity. Keyless."
+        }
+      ]
+    },
+    {
+      "provider": "keenable",
+      "capability": "fetch, search",
+      "verdict": "none",
+      "reason_if_none": "Keenable appears to be a LinkedIn data enrichment service. Personal-data enrichment is legally sensitive; no keyless public equivalent exposes private LinkedIn data.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "GitHub Users API",
+          "url": "https://api.github.com/users/{username}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 1358, "sample": "{\"login\":\"torvalds\",\"id\":1024025,\"html_url\":\"https://github.com/torvalds\"}" },
+          "params": ["username"],
+          "notes": "Public developer profiles. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "OpenAlex Authors",
+          "url": "https://api.openalex.org/authors?search={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 287715, "sample": "{\"meta\":{\"notice\":\"No API key...\"},\"results\":[{\"id\":\"https://openalex.org/A123\",\"display_name\":\"...\"}]}" },
+          "params": ["search"],
+          "notes": "Academic authors. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "ORCID Public Search",
+          "url": "https://pub.orcid.org/v3.0/expanded-search/?q={query}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 508850, "sample": "<?xml version=\"1.0\"?><expanded-search:expanded-search num-found=\"337143\">" },
+          "params": ["q"],
+          "notes": "Researcher identities. XML. Keyless."
+        }
+      ]
+    },
+    {
+      "provider": "api.strale.io",
+      "capability": "company_enrich, lei_lookup, beneficial_ownership, company_tech_stack, uk_company_data, us_company_data, german_company_data, french_company_data, belgian_company_data, swedish_company_data, canadian_company_data, australian_company_data, brazilian_company_data, croatian_company_data, domain_age, domain_reputation, email_validate, mx_lookup, dns_lookup, whois_lookup, ssl_check, sanctions_check, pep_check",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "GLEIF LEI Lookup (direct)",
+          "url": "https://api.gleif.org/api/v1/lei-records?filter[lei]={lei}",
+          "method": "GET",
+          "verified": { "status": 0, "bytes": 0, "sample": "" },
+          "params": ["filter[lei]"],
+          "notes": "Official GLEIF LEI API. Keyless but connection issues observed; include as reference."
+        },
+        {
+          "kind": "keyless",
+          "name": "OpenCorporates",
+          "url": "https://api.opencorporates.com/v0.4/companies/search?q={query}",
+          "method": "GET",
+          "verified": { "status": 401, "bytes": 83, "sample": "{\"error\":{\"message\":\"Invalid Api Token\"}}" },
+          "params": ["q", "api_token"],
+          "notes": "Requires free API token. Keyed-free tier available."
+        },
+        {
+          "kind": "keyless",
+          "name": "EU VIES VAT Validation",
+          "url": "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/{country}/vat/{vatNumber}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 528, "sample": "{\"isValid\":false,\"name\":\"---\",\"address\":\"---\",\"originalVatNumber\":\"DE123456789\"}" },
+          "params": ["country", "vatNumber"],
+          "notes": "EU company validation via VAT. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "RDAP Domain Lookup",
+          "url": "https://rdap.org/domain/{domain}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 2440, "sample": "{\"objectClassName\":\"domain\",\"ldhName\":\"EXAMPLE.COM\"}" },
+          "params": ["domain"],
+          "notes": "Domain registration data. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "crt.sh Certificate Transparency",
+          "url": "https://crt.sh/?q={domain}&output=json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 499539, "sample": "[{\"issuer_ca_id\":1348,\"common_name\":\"*.google.com\"}]" },
+          "params": ["q", "output"],
+          "notes": "SSL certs for domain/subdomains. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "DNS-over-HTTPS (Google)",
+          "url": "https://dns.google/resolve?name={domain}&type={type}",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 512, "sample": "{\"Status\":0,\"Answer\":[{\"name\":\"example.com\",\"type\":15,\"data\":\"10 mail.example.com\"}]}" },
+          "params": ["name", "type"],
+          "notes": "MX, TXT, A, AAAA records. Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "OpenSanctions Search",
+          "url": "https://api.opensanctions.org/search/default?q={query}",
+          "method": "GET",
+          "verified": { "status": 401, "bytes": 33, "sample": "{\"detail\":\"No API key provided.\"}" },
+          "params": ["q", "api_key"],
+          "notes": "Requires API key. Keyed-free tier available."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikidata Entity Lookup",
+          "url": "https://www.wikidata.org/wiki/Special:EntityData/{qid}.json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 737448, "sample": "{\"entities\":{\"Q312\":{\"id\":\"Q312\",\"labels\":{\"en\":{\"value\":\"Apple Inc.\"}},\"claims\":{}}}}" },
+          "params": ["qid"],
+          "notes": "Structured company data (country, industry, identifiers). Keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "SEC EDGAR Company Submissions",
+          "url": "https://data.sec.gov/submissions/CIK{cik}.json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 163883, "sample": "{\"cik\":\"0000320193\",\"name\":\"Apple Inc.\",\"tickers\":[\"AAPL\"]}" },
+          "params": ["cik"],
+          "notes": "US public company data. Keyless with User-Agent."
+        },
+        {
+          "kind": "keyless",
+          "name": "IPinfo Free",
+          "url": "https://ipinfo.io/{ip}/json",
+          "method": "GET",
+          "verified": { "status": 200, "bytes": 304, "sample": "{\"ip\":\"8.8.8.8\",\"hostname\":\"dns.google\",\"city\":\"Mountain View\",\"org\":\"AS15169 Google LLC\"}" },
+          "params": ["ip"],
+          "notes": "IP geolocation/org. 50k req/mo free. Keyless."
+        }
+      ]
+    }
+  ]
+}

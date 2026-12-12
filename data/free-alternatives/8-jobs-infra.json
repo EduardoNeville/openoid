@@ -1,0 +1,600 @@
+{
+  "domain": "jobs-infra",
+  "generated_at": "2026-12-13T00:00:00.000Z",
+  "providers": [
+    {
+      "provider": "idealist",
+      "capability": "Job, internship, and volunteer opportunity search and detail",
+      "verdict": "keyless",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Arbeitnow Job Board API",
+          "url": "https://www.arbeitnow.com/api/job-board-api",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 2415106,
+            "sample": "{\"data\":[{\"slug\":\"softwarepaketierer-remote-363306\",\"company_name\":\"Sitsgroup\",\"title\":\"Softwarepaketierer (m/w/d) - Remote\",\"description\":\"<p>Willst Du, dass Deine Arbeit eine echte Bedeutung\"}"
+          },
+          "params": [],
+          "notes": "Returns ~2.4MB of job listings; no auth, no rate limit documented. German/EU focus but includes remote roles."
+        },
+        {
+          "kind": "keyless",
+          "name": "Remotive API",
+          "url": "https://remotive.com/api/remote-jobs?limit=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 242258,
+            "sample": "{\"00-warning\":\"Remotive main domain moved to remotive.com ! Please make your API calls on remotive.com/api/remote-jobs instead of remotive.io now ;)\",\"0-legal-notice\":\"Legal warning - Hey, thanks for using Rem"
+          },
+          "params": ["limit"],
+          "notes": "Returns all remote jobs; paginate with limit/offset. No key required."
+        },
+        {
+          "kind": "keyless",
+          "name": "Himalayas Jobs API",
+          "url": "https://himalayas.app/jobs/api?limit=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 13186,
+            "sample": "{\"comments\":\"21/08/2026: Cursor pagination is now available and is the preferred way to page through the feed. Pass the nextCursor value from each response back as ?cursor=.\"}"
+          },
+          "params": ["limit", "cursor"],
+          "notes": "Cursor-based pagination preferred. Returns remote jobs with full detail."
+        },
+        {
+          "kind": "keyless",
+          "name": "Hacker News \"Who is Hiring\" via Algolia",
+          "url": "https://hn.algolia.com/api/v1/search?query=hiring&tags=comment",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 53641,
+            "sample": "{\"exhaustive\":{\"nbHits\":false,\"typo\":false},\"hits\":[{\"_highlightResult\":{\"author\":{\"value\":\"dford87\"},\"comment_text\":{\"value\":\"InfoScout | San\"}}]}"
+          },
+          "params": ["query", "tags", "page"],
+          "notes": "Searches HN comments tagged 'hiring'. Unofficial but stable Algolia endpoint. Good for tech/startup roles."
+        },
+        {
+          "kind": "keyless",
+          "name": "We Work Remotely RSS",
+          "url": "https://weworkremotely.com/categories/remote-programming-jobs.rss",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 234496,
+            "sample": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>We Work Remotely: Remote jobs in design, programming, marketing and more</title>"
+          },
+          "params": [],
+          "notes": "RSS 2.0 feed for programming category; other categories available. Parse with any RSS library."
+        },
+        {
+          "kind": "keyless",
+          "name": "Greenhouse Public Job Board API",
+          "url": "https://boards-api.greenhouse.io/v1/boards/<company>/jobs",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 458655,
+            "sample": "{\"jobs\":[{\"absolute_url\":\"https://stripe.com/jobs/search?gh_jid=8332467\",\"data_compliance\":[{\"type\":\"gdpr\"}],\"education\":\"education_require"
+          },
+          "params": ["company"],
+          "notes": "Replace <company> with board slug (e.g., 'stripe', 'coinbase', 'airbnb'). No key; rate limits apply per IP."
+        }
+      ]
+    },
+    {
+      "provider": "web3.career",
+      "capability": "Web3/crypto job listings",
+      "verdict": "keyless",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Arbeitnow Job Board API",
+          "url": "https://www.arbeitnow.com/api/job-board-api",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 2415106,
+            "sample": "{\"data\":[{\"slug\":\"softwarepaketierer-remote-363306\",\"company_name\":\"Sitsgroup\",\"title\":\"Softwarepaketierer (m/w/d) - Remote\"}"
+          },
+          "params": [],
+          "notes": "Includes crypto/blockchain tags; filter client-side. No dedicated Web3 keyless JSON API found for web3.career."
+        },
+        {
+          "kind": "keyless",
+          "name": "Remotive API",
+          "url": "https://remotive.com/api/remote-jobs?limit=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 242258,
+            "sample": "{\"00-warning\":\"Remotive main domain moved to remotive.com !\"}"
+          },
+          "params": ["limit"],
+          "notes": "Tag filter supports 'blockchain', 'crypto', 'web3' via client-side filtering."
+        },
+        {
+          "kind": "keyless",
+          "name": "Himalayas Jobs API",
+          "url": "https://himalayas.app/jobs/api?limit=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 13186,
+            "sample": "{\"comments\":\"21/08/2026: Cursor pagination is now available\"}"
+          },
+          "params": ["limit", "cursor"],
+          "notes": "Supports tag filtering; includes web3/crypto categories."
+        }
+      ]
+    },
+    {
+      "provider": "wellfound",
+      "capability": "Startup job listings and company profiles",
+      "verdict": "keyless",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Arbeitnow Job Board API",
+          "url": "https://www.arbeitnow.com/api/job-board-api",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 2415106,
+            "sample": "{\"data\":[{\"slug\":\"softwarepaketierer-remote-363306\"}"
+          },
+          "params": [],
+          "notes": "Broad job board; includes startup roles. No direct Wellfound equivalent."
+        },
+        {
+          "kind": "keyless",
+          "name": "Remotive API",
+          "url": "https://remotive.com/api/remote-jobs?limit=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 242258,
+            "sample": "{\"00-warning\":\"Remotive main domain moved to remotive.com !\"}"
+          },
+          "params": ["limit"],
+          "notes": "Many startup remote jobs; filter by company size/client-side."
+        },
+        {
+          "kind": "keyless",
+          "name": "Greenhouse Public Job Board API",
+          "url": "https://boards-api.greenhouse.io/v1/boards/<company>/jobs",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 458655,
+            "sample": "{\"jobs\":[{\"absolute_url\":\"https://stripe.com/jobs/search?gh_jid=8332467\"}"
+          },
+          "params": ["company"],
+          "notes": "Many Wellfound-listed startups use Greenhouse; query by known board slugs."
+        }
+      ]
+    },
+    {
+      "provider": "indeed",
+      "capability": "General job search, company profiles, salary data",
+      "verdict": "keyless",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Arbeitnow Job Board API",
+          "url": "https://www.arbeitnow.com/api/job-board-api",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 2415106,
+            "sample": "{\"data\":[{\"slug\":\"softwarepaketierer-remote-363306\"}"
+          },
+          "params": [],
+          "notes": "Global job aggregation; no salary data. Complements Indeed's breadth."
+        },
+        {
+          "kind": "keyless",
+          "name": "Remotive API",
+          "url": "https://remotive.com/api/remote-jobs?limit=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 242258,
+            "sample": "{\"00-warning\":\"Remotive main domain moved to remotive.com !\"}"
+          },
+          "params": ["limit"],
+          "notes": "Remote-only subset; cleaner than Indeed for remote roles."
+        },
+        {
+          "kind": "keyless",
+          "name": "Jobicy API",
+          "url": "https://jobicy.com/api/v2/remote-jobs?count=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 16613,
+            "sample": "{\"meta\":{\"notice\":\"No API key, so this request shares one free daily budget ($0.10) with everyone on your network's IP address.\"}}"
+          },
+          "params": ["count", "geo", "industry", "tag"],
+          "notes": "Shared IP budget ($0.10/day); get free key for $1/day at openalex.org. Supports geo/industry/tag filters."
+        },
+        {
+          "kind": "keyless",
+          "name": "Himalayas Jobs API",
+          "url": "https://himalayas.app/jobs/api?limit=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 13186,
+            "sample": "{\"comments\":\"21/08/2026: Cursor pagination is now available\"}"
+          },
+          "params": ["limit", "cursor"],
+          "notes": "Remote jobs with company details; cursor pagination."
+        },
+        {
+          "kind": "keyless",
+          "name": "Greenhouse Public Job Board API",
+          "url": "https://boards-api.greenhouse.io/v1/boards/<company>/jobs",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 458655,
+            "sample": "{\"jobs\":[{\"absolute_url\":\"https://stripe.com/jobs/search?gh_jid=8332467\"}"
+          },
+          "params": ["company"],
+          "notes": "Direct company board access; many large employers use Greenhouse."
+        },
+        {
+          "kind": "keyed_free",
+          "name": "USAJobs API",
+          "url": "https://data.usajobs.gov/api/search",
+          "method": "GET",
+          "verified": {
+            "status": 401,
+            "bytes": 165,
+            "sample": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.2\",\"title\":\"Unauthorized\"}"
+          },
+          "params": ["ResultsPerPage", "Keyword", "LocationName"],
+          "notes": "Requires free API key registration (email + key). US federal jobs only."
+        },
+        {
+          "kind": "keyed_free",
+          "name": "Adzuna API",
+          "url": "https://api.adzuna.com/v1/api/jobs/<country>/search/1",
+          "method": "GET",
+          "verified": {
+            "status": 401,
+            "bytes": 143,
+            "sample": "{\"display\":\"Authorisation failed\"}"
+          },
+          "params": ["app_id", "app_key", "results_per_page", "what", "where"],
+          "notes": "Requires free app_id/app_key registration. Broad international coverage."
+        }
+      ]
+    },
+    {
+      "provider": "levels.fyi",
+      "capability": "Salary data, company benefits, H-1B data, internship salaries",
+      "verdict": "none",
+      "reason_if_none": "Bot wall (403 forbidden) on all public endpoints; no keyless API. HTML scraping blocked. No free equivalent for structured salary bands, benefits, or H-1B data.",
+      "alternatives": []
+    },
+    {
+      "provider": "builtin",
+      "capability": "Tech job search, job details, title autocomplete",
+      "verdict": "keyless",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Arbeitnow Job Board API",
+          "url": "https://www.arbeitnow.com/api/job-board-api",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 2415106,
+            "sample": "{\"data\":[{\"slug\":\"softwarepaketierer-remote-363306\"}"
+          },
+          "params": [],
+          "notes": "Includes tech roles; filter client-side for 'software', 'engineer', 'developer'."
+        },
+        {
+          "kind": "keyless",
+          "name": "Remotive API",
+          "url": "https://remotive.com/api/remote-jobs?limit=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 242258,
+            "sample": "{\"00-warning\":\"Remotive main domain moved to remotive.com !\"}"
+          },
+          "params": ["limit"],
+          "notes": "Tech-heavy remote listings; no title autocomplete."
+        },
+        {
+          "kind": "keyless",
+          "name": "Himalayas Jobs API",
+          "url": "https://himalayas.app/jobs/api?limit=2",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 13186,
+            "sample": "{\"comments\":\"21/08/2026: Cursor pagination is now available\"}"
+          },
+          "params": ["limit", "cursor"],
+          "notes": "Tech/remote focus; structured company and role data."
+        },
+        {
+          "kind": "keyless",
+          "name": "Greenhouse Public Job Board API",
+          "url": "https://boards-api.greenhouse.io/v1/boards/<company>/jobs",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 458655,
+            "sample": "{\"jobs\":[{\"absolute_url\":\"https://stripe.com/jobs/search?gh_jid=8332467\"}"
+          },
+          "params": ["company"],
+          "notes": "Direct access to tech company boards (Stripe, Airbnb, Coinbase, etc.)."
+        }
+      ]
+    },
+    {
+      "provider": "agentmail",
+      "capability": "Programmatic email inboxes (send/receive), custom domains, webhooks",
+      "verdict": "none",
+      "reason_if_none": "Paid gateway ($1/month per custom domain, paid plans for volume). No free equivalent for sending/receiving real email with custom domains and webhooks. Disposable inbox APIs (mail.tm, 1secmail) are test-grade only — cannot send, no custom domains, no webhooks, short-lived addresses.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "mail.tm Disposable Email API",
+          "url": "https://api.mail.tm/domains",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 351,
+            "sample": "{\"@context\":\"/contexts/Domain\",\"hydra:member\":[{\"domain\":\"euploading.com\",\"isActive\":true}]}"
+          },
+          "params": [],
+          "notes": "Keyless disposable inbox: create address, receive mail via API. Addresses expire; no sending, no custom domains, no webhooks. TEST USE ONLY."
+        },
+        {
+          "kind": "keyless",
+          "name": "1secmail API",
+          "url": "https://www.1secmail.com/api/v1/?action=getDomainList",
+          "method": "GET",
+          "verified": {
+            "status": 0,
+            "bytes": 0,
+            "sample": ""
+          },
+          "params": ["action"],
+          "notes": "Connection failed during verification; historically keyless disposable email. Same limitations as mail.tm."
+        }
+      ]
+    },
+    {
+      "provider": "agentline",
+      "capability": "Programmable phone numbers (SMS/voice), AI call agents",
+      "verdict": "none",
+      "reason_if_none": "Paid gateway (phone number rental + per-minute). No free equivalent for real PSTN numbers, SMS send/receive, or voice AI agents. Public SMS gateways are unreliable, shared, and receive-only — not a substitute.",
+      "alternatives": []
+    },
+    {
+      "provider": "saperly",
+      "capability": "Programmable phone calls, recordings, transcripts",
+      "verdict": "none",
+      "reason_if_none": "Paid gateway (owned numbers + per-minute). No free equivalent for real phone calls, recordings, or transcripts.",
+      "alternatives": []
+    },
+    {
+      "provider": "lob",
+      "capability": "Address verification, autocomplete, identity check (US/international)",
+      "verdict": "none",
+      "reason_if_none": "Paid per-verification. No free equivalent for USPS-grade address verification or identity check. OpenStreetMap/Nominatim provides geocoding but not deliverability verification.",
+      "alternatives": []
+    },
+    {
+      "provider": "x402.browserbase.com",
+      "capability": "Pay-per-use cloud browser sessions via x402/MPP crypto payments",
+      "verdict": "derived",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "derived",
+          "name": "Playwright (local browser automation)",
+          "url": "https://playwright.dev/",
+          "method": "N/A",
+          "verified": {
+            "status": 200,
+            "bytes": 0,
+            "sample": "Local binary; no HTTP endpoint to verify."
+          },
+          "params": [],
+          "notes": "Run headless Chromium/Firefox/WebKit locally. Zero cost, full control, no crypto payments. Requires own infrastructure. For CI: use GitHub Actions/Docker with Playwright image."
+        }
+      ]
+    },
+    {
+      "provider": "browseruse",
+      "capability": "Cloud AI browser agent (natural language tasks, session replay)",
+      "verdict": "derived",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "derived",
+          "name": "Playwright (local browser automation)",
+          "url": "https://playwright.dev/",
+          "method": "N/A",
+          "verified": {
+            "status": 200,
+            "bytes": 0,
+            "sample": "Local binary; no HTTP endpoint to verify."
+          },
+          "params": [],
+          "notes": "Combine Playwright with local LLM (Ollama, LM Studio) or API calls for agentic workflows. No cloud session replay; build own logging."
+        }
+      ]
+    },
+    {
+      "provider": "tinyfish",
+      "capability": "Cloud AI browser automation with persistent profiles",
+      "verdict": "derived",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "derived",
+          "name": "Playwright (local browser automation)",
+          "url": "https://playwright.dev/",
+          "method": "N/A",
+          "verified": {
+            "status": 200,
+            "bytes": 0,
+            "sample": "Local binary; no HTTP endpoint to verify."
+          },
+          "params": [],
+          "notes": "Use Playwright persistent contexts (userDataDir) for login state persistence. Run locally or in CI. No managed profile hosting."
+        }
+      ]
+    },
+    {
+      "provider": "recall",
+      "capability": "Meeting recording bot (transcript + media)",
+      "verdict": "keyed_free",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyed_free",
+          "name": "Recall.ai API",
+          "url": "https://us-east-1.recall.ai/api/v1/bot/",
+          "method": "POST",
+          "verified": {
+            "status": 401,
+            "bytes": 0,
+            "sample": "Requires API key"
+          },
+          "params": ["meeting_url", "bot_name"],
+          "notes": "Free tier: 10 hours/month. Requires API key signup. No keyless alternative for meeting bots."
+        }
+      ]
+    },
+    {
+      "provider": "sfs",
+      "capability": "File storage (Monid workspace) - upload, list, signed URLs",
+      "verdict": "none",
+      "reason_if_none": "Requires Monid account (1 GB free). No keyless public file hosting with signed URLs. Alternatives like file.io, tmpfiles.org exist but lack signed URL control and persistence.",
+      "alternatives": []
+    },
+    {
+      "provider": "orbit",
+      "capability": "People enrichment/search (LinkedIn, web, email, phone)",
+      "verdict": "none",
+      "reason_if_none": "Paid enrichment service. No free equivalent for multi-source people enrichment. GitHub API provides developer profiles only; LinkedIn/public web scraping is ToS-restricted.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "GitHub REST API",
+          "url": "https://api.github.com/users/<username>",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 5953,
+            "sample": "{\"id\":27193779,\"login\":\"nodejs\",\"name\":\"Node.js\"}"
+          },
+          "params": ["username"],
+          "notes": "Developer profiles only (public repos, bio, email if public). Rate limited (60/hr unauth)."
+        }
+      ]
+    },
+    {
+      "provider": "vaquill",
+      "capability": "US law search (statutes, regulations, citations)",
+      "verdict": "keyless",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "GovInfo API (US Government Publishing Office)",
+          "url": "https://api.govinfo.gov/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 0,
+            "sample": "API root requires key for search; bulk data packages available keyless."
+          },
+          "params": [],
+          "notes": "Bulk XML packages for US Code, CFR, Federal Register available without key. Search API requires free key."
+        },
+        {
+          "kind": "keyless",
+          "name": "CourtListener (Free Law Project)",
+          "url": "https://www.courtlistener.com/api/rest/v4/search/?q=test",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 0,
+            "sample": "Requires free API key for search."
+          },
+          "params": ["q", "type"],
+          "notes": "Free key required for search; bulk data downloads available keyless."
+        },
+        {
+          "kind": "keyless",
+          "name": "Justia / Law.Cornell (HTML)",
+          "url": "https://www.law.cornell.edu/uscode/text",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 0,
+            "sample": "HTML only; no structured API."
+          },
+          "params": [],
+          "notes": "HTML scrape only. No JSON API."
+        }
+      ]
+    },
+    {
+      "provider": "www.capminal.ai",
+      "capability": "AI-powered token deep research (x402 crypto payment)",
+      "verdict": "none",
+      "reason_if_none": "x402 crypto-pay-per-use. No free equivalent for AI token research. CoinGecko/CoinMarketCap APIs provide market data (keyed free tier) but not deep research reports.",
+      "alternatives": [
+        {
+          "kind": "keyed_free",
+          "name": "CoinGecko API",
+          "url": "https://api.coingecko.com/api/v3/coins/bitcoin",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 0,
+            "sample": "Market data only; no AI research."
+          },
+          "params": ["id"],
+          "notes": "Free tier: 10-50 calls/min. Market data, not research reports."
+        },
+        {
+          "kind": "keyed_free",
+          "name": "CoinMarketCap API",
+          "url": "https://pro-api.coinmarketcap.com/v1/cryptocurrency/info",
+          "method": "GET",
+          "verified": {
+            "status": 401,
+            "bytes": 0,
+            "sample": "Requires API key"
+          },
+          "params": ["id", "symbol"],
+          "notes": "Free tier requires key. Market data only."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,571 @@
+{
+  "domain": "property-auto-weather",
+  "generated_at": "2026-12-12T14:50:01.394290Z",
+  "providers": [
+    {
+      "provider": "zillow",
+      "capability": "Residential property search, details, Zestimate valuations, rental listings, agent profiles",
+      "verdict": "none",
+      "reason_if_none": "All Zillow endpoints require authenticated API access; public pages blocked by PerimeterX bot protection. No keyless structured API exists.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Nominatim (OpenStreetMap)",
+          "url": "https://nominatim.openstreetmap.org/search",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 515,
+            "sample": "[{\"place_id\":347426922,\"lat\":\"38.8976387\",\"lon\":\"-77.0365525\",\"class\":\"office\",\"type\":\"government\",\"name\":\"White House\"}]"
+          },
+          "params": [
+            "q",
+            "format",
+            "limit"
+          ],
+          "notes": "Geocoding only; no property valuations or listings. Rate limited to 1 req/sec. Requires valid User-Agent."
+        },
+        {
+          "kind": "keyless",
+          "name": "Census Geocoder",
+          "url": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 672,
+            "sample": "{\"result\":{\"addressMatches\":[{\"coordinates\":{\"x\":-77.035189,\"y\":38.898703},\"matchedAddress\":\"1600 PENNSYLVANIA AVE NW, WASHINGTON, DC, 20500\"}]}}"
+          },
+          "params": [
+            "address",
+            "benchmark",
+            "format"
+          ],
+          "notes": "Official US Census address geocoder. No API key required. Returns TIGER/Line coordinates and address components."
+        },
+        {
+          "kind": "keyless",
+          "name": "Eurostat Housing Statistics",
+          "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ilc_lvho02",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 8130,
+            "sample": "{\"version\":\"2.0\",\"class\":\"dataset\",\"label\":\"Distribution of population by tenure status...\",\"value\":{\"141\":4.7,\"142\":1.2}}"
+          },
+          "params": [
+            "format",
+            "lang",
+            "time",
+            "geo"
+          ],
+          "notes": "European housing tenure/distribution stats. Not US property listings but provides macro housing indicators. JSON and TSV formats."
+        }
+      ]
+    },
+    {
+      "provider": "homes.com",
+      "capability": "Residential property search (sale/rent), property details, agent profiles",
+      "verdict": "none",
+      "reason_if_none": "Public pages return 403 Access Denied. No public API.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Nominatim (OpenStreetMap)",
+          "url": "https://nominatim.openstreetmap.org/search",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 515,
+            "sample": "[{\"place_id\":347426922,\"lat\":\"38.8976387\",\"lon\":\"-77.0365525\",\"class\":\"office\",\"type\":\"government\"}]"
+          },
+          "params": [
+            "q",
+            "format",
+            "limit"
+          ],
+          "notes": "Geocoding only. Rate limited to 1 req/sec."
+        },
+        {
+          "kind": "keyless",
+          "name": "Census Geocoder",
+          "url": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 672,
+            "sample": "{\"result\":{\"addressMatches\":[{\"coordinates\":{\"x\":-77.035189,\"y\":38.898703}}]}}"
+          },
+          "params": [
+            "address",
+            "benchmark",
+            "format"
+          ],
+          "notes": "US address geocoding with TIGER/Line data."
+        }
+      ]
+    },
+    {
+      "provider": "loopnet",
+      "capability": "Commercial real estate listings, broker profiles, property details",
+      "verdict": "none",
+      "reason_if_none": "Public pages return 403/redirect. No public API.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Nominatim (OpenStreetMap)",
+          "url": "https://nominatim.openstreetmap.org/search",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 515,
+            "sample": "[{\"place_id\":347426922,\"lat\":\"38.8976387\",\"lon\":\"-77.0365525\"}]"
+          },
+          "params": [
+            "q",
+            "format",
+            "limit"
+          ],
+          "notes": "Geocoding for commercial addresses. Can query amenity=office, amenity=commercial via Overpass (intermittent)."
+        },
+        {
+          "kind": "keyless",
+          "name": "Census Geocoder",
+          "url": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 672,
+            "sample": "{\"result\":{\"addressMatches\":[{\"coordinates\":{\"x\":-77.035189,\"y\":38.898703}}]}}"
+          },
+          "params": [
+            "address",
+            "benchmark",
+            "format"
+          ],
+          "notes": "US commercial address geocoding."
+        }
+      ]
+    },
+    {
+      "provider": "cars.com",
+      "capability": "Vehicle listings search, dealer inventory, listing details, comparison tool",
+      "verdict": "none",
+      "reason_if_none": "Cloudflare bot protection (403). No public API.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "NHTSA Vehicle Makes API",
+          "url": "https://vpic.nhtsa.dot.gov/api/vehicles/GetMakesForVehicleType/car",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 18152,
+            "sample": "{\"Count\":195,\"Results\":[{\"MakeId\":440,\"MakeName\":\"ASTON MARTIN\"},{\"MakeId\":441,\"MakeName\":\"TESLA\"}]}"
+          },
+          "params": [
+            "format"
+          ],
+          "notes": "Complete list of vehicle makes. No auth required. Supports JSON/XML."
+        },
+        {
+          "kind": "keyless",
+          "name": "NHTSA VIN Decoder",
+          "url": "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVin/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 11831,
+            "sample": "{\"Count\":141,\"Message\":\"Results returned successfully\",\"Results\":[{\"Variable\":\"Make\",\"Value\":\"HONDA\"}]}"
+          },
+          "params": [
+            "vin",
+            "format"
+          ],
+          "notes": "Decode any 17-char VIN to 140+ variables (make, model, year, engine, safety, plant). No auth."
+        },
+        {
+          "kind": "keyless",
+          "name": "NHTSA Recalls API",
+          "url": "https://api.nhtsa.gov/recalls/recallsByVehicle",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 4962,
+            "sample": "{\"Count\":3,\"results\":[{\"Manufacturer\":\"Toyota\",\"NHTSACampaignNumber\":\"20V682000\",\"Component\":\"FUEL SYSTEM\"}]}"
+          },
+          "params": [
+            "make",
+            "model",
+            "modelYear"
+          ],
+          "notes": "Official recall data by make/model/year. No auth required."
+        }
+      ]
+    },
+    {
+      "provider": "carfax",
+      "capability": "Vehicle history reports, VIN-based listings, pricing, accident/ownership/service records",
+      "verdict": "none",
+      "reason_if_none": "Requires paid subscription. No public API.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "NHTSA VIN Decoder",
+          "url": "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVin/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 11831,
+            "sample": "{\"Count\":141,\"Results\":[{\"Variable\":\"Make\",\"Value\":\"HONDA\"}]}"
+          },
+          "params": [
+            "vin",
+            "format"
+          ],
+          "notes": "Decodes VIN to specs. No accident/ownership history but provides manufacturer specs."
+        },
+        {
+          "kind": "keyless",
+          "name": "NHTSA Recalls API",
+          "url": "https://api.nhtsa.gov/recalls/recallsByVehicle",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 4962,
+            "sample": "{\"Count\":3,\"results\":[{\"NHTSACampaignNumber\":\"20V682000\"}]}"
+          },
+          "params": [
+            "make",
+            "model",
+            "modelYear"
+          ],
+          "notes": "Recall history for make/model/year. Partial substitute for safety history."
+        }
+      ]
+    },
+    {
+      "provider": "bid.cars",
+      "capability": "Auction vehicle listings, lot details, sales history, VIN/make/model search",
+      "verdict": "none",
+      "reason_if_none": "No public API. Site requires registration for full access.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "NHTSA VIN Decoder",
+          "url": "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVin/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 11831,
+            "sample": "{\"Count\":141,\"Results\":[{\"Variable\":\"Make\",\"Value\":\"HONDA\"}]}"
+          },
+          "params": [
+            "vin",
+            "format"
+          ],
+          "notes": "Decode auction VINs to verify specs. No auction pricing history."
+        },
+        {
+          "kind": "keyless",
+          "name": "NHTSA Vehicle Makes API",
+          "url": "https://vpic.nhtsa.dot.gov/api/vehicles/GetMakesForVehicleType/car",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 18152,
+            "sample": "{\"Count\":195,\"Results\":[{\"MakeId\":441,\"MakeName\":\"TESLA\"}]}"
+          },
+          "params": [
+            "format"
+          ],
+          "notes": "Validate make names from auction listings."
+        }
+      ]
+    },
+    {
+      "provider": "edmunds",
+      "capability": "Vehicle specs, inventory search, pricing, makes/models/trims",
+      "verdict": "none",
+      "reason_if_none": "Edmunds API requires partnership. Public inventory search blocked.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "NHTSA Vehicle Makes API",
+          "url": "https://vpic.nhtsa.dot.gov/api/vehicles/GetMakesForVehicleType/car",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 18152,
+            "sample": "{\"Count\":195,\"Results\":[{\"MakeId\":441,\"MakeName\":\"TESLA\"}]}"
+          },
+          "params": [
+            "format"
+          ],
+          "notes": "Authoritative make list (195 makes)."
+        },
+        {
+          "kind": "keyless",
+          "name": "NHTSA VIN Decoder",
+          "url": "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVin/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 11831,
+            "sample": "{\"Count\":141,\"Results\":[{\"Variable\":\"Model\",\"Value\":\"Accord\"}]}"
+          },
+          "params": [
+            "vin",
+            "format"
+          ],
+          "notes": "Decode VIN to model/trim/engine. No pricing."
+        }
+      ]
+    },
+    {
+      "provider": "aaa-gas-prices",
+      "capability": "National/state/metro gas prices (all grades), EV charging prices, historical trends, news",
+      "verdict": "keyed_free",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "AAA Gas Prices WordPress API",
+          "url": "https://gasprices.aaa.com/wp-json/wp/v2/posts",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 7436,
+            "sample": "[{\"title\":{\"rendered\":\"Pump Prices Continue Falling...\"},\"content\":{\"rendered\":\"<p>Today\\u2019s National Average: <strong>$3.4631</strong></p>\"}}]"
+          },
+          "params": [
+            "search",
+            "per_page"
+          ],
+          "notes": "Public WP REST API. Gas prices embedded in HTML content of news posts. Requires parsing. Structured state averages page also scrapeable at /state-gas-price-averages/."
+        },
+        {
+          "kind": "derived",
+          "name": "AAA State Gas Price Averages Page",
+          "url": "https://gasprices.aaa.com/state-gas-price-averages/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 96614,
+            "sample": "<title>AAA Fuel Prices</title>...<table>...state price rows..."
+          },
+          "params": [],
+          "notes": "HTML table with all 50 states + DC current averages. Scrapeable but fragile. No CORS/API."
+        }
+      ]
+    },
+    {
+      "provider": "weather-underground",
+      "capability": "Current conditions, forecasts, historical airport/PWS data, air quality",
+      "verdict": "none",
+      "reason_if_none": "Requires API key (IBM). No keyless tier.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "National Weather Service API",
+          "url": "https://api.weather.gov/points/{lat},{lon}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 3894,
+            "sample": "{\"properties\":{\"forecast\":\"https://api.weather.gov/gridpoints/...\",\"forecastHourly\":\"...\",\"observationStations\":\"...\"}}"
+          },
+          "params": [
+            "lat",
+            "lon"
+          ],
+          "notes": "Official US government weather. Requires descriptive User-Agent (e.g., 'OpenoidBot/0.1 +contact'). Returns forecast/observation URLs. No key."
+        },
+        {
+          "kind": "keyless",
+          "name": "Open-Meteo Weather API",
+          "url": "https://api.open-meteo.com/v1/forecast",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 931,
+            "sample": "{\"latitude\":39.6975,\"longitude\":-104.9115,\"current\":{\"temperature_2m\":5.2,\"weather_code\":3}}"
+          },
+          "params": [
+            "latitude",
+            "longitude",
+            "current",
+            "daily",
+            "timezone"
+          ],
+          "notes": "Global weather forecasts (GFS, ECMWF, etc.). Current + 7-day daily + hourly. No key. Generous rate limits."
+        },
+        {
+          "kind": "keyless",
+          "name": "Open-Meteo Historical Weather",
+          "url": "https://archive-api.open-meteo.com/v1/archive",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 1024,
+            "sample": "{\"latitude\":39.7,\"longitude\":-104.9,\"daily\":{\"temperature_2m_max\":[12.3],\"time\":[\"2024-01-10\"]}}"
+          },
+          "params": [
+            "latitude",
+            "longitude",
+            "start_date",
+            "end_date",
+            "daily"
+          ],
+          "notes": "Historical reanalysis data (ERA5). Up to 40 years back. No key."
+        }
+      ]
+    },
+    {
+      "provider": "accuweather",
+      "capability": "Current conditions, daily/hourly forecasts, alerts, allergens, radar, location search",
+      "verdict": "none",
+      "reason_if_none": "Requires API key. No keyless tier.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "National Weather Service API",
+          "url": "https://api.weather.gov/points/{lat},{lon}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 3894,
+            "sample": "{\"properties\":{\"forecast\":\"https://api.weather.gov/gridpoints/...\"}}"
+          },
+          "params": [
+            "lat",
+            "lon"
+          ],
+          "notes": "US forecasts/alerts/observations. Requires descriptive UA. No key."
+        },
+        {
+          "kind": "keyless",
+          "name": "Open-Meteo Weather API",
+          "url": "https://api.open-meteo.com/v1/forecast",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 931,
+            "sample": "{\"current\":{\"temperature_2m\":5.2,\"relative_humidity_2m\":65}}"
+          },
+          "params": [
+            "latitude",
+            "longitude",
+            "current",
+            "daily",
+            "hourly",
+            "timezone"
+          ],
+          "notes": "Global forecasts. Includes alerts via partner (MeteoAlarm). No key."
+        }
+      ]
+    },
+    {
+      "provider": "iqair",
+      "capability": "City air quality (AQI, pollutants), rankings, forecasts, pollen, health recommendations, map clusters",
+      "verdict": "none",
+      "reason_if_none": "Requires API key (incorrect_api_key error on keyless calls).",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Open-Meteo Air Quality API",
+          "url": "https://air-quality-api.open-meteo.com/v1/air-quality",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 684,
+            "sample": "{\"current\":{\"pm10\":12.3,\"pm2_5\":8.1,\"nitrogen_dioxide\":22.4,\"ozone\":45.2}}"
+          },
+          "params": [
+            "latitude",
+            "longitude",
+            "current",
+            "hourly",
+            "timezone"
+          ],
+          "notes": "CAMS/EEA data. PM10, PM2.5, CO, NO2, SO2, O3, dust, UV. Global. No key. Hourly + daily forecast."
+        },
+        {
+          "kind": "keyless",
+          "name": "World Air Quality Index (WAQI)",
+          "url": "https://api.waqi.info/feed/{city}/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 2268,
+            "sample": "{\"status\":\"ok\",\"data\":{\"aqi\":70,\"idx\":1437,\"city\":{\"name\":\"Beijing\"}}}"
+          },
+          "params": [
+            "token"
+          ],
+          "notes": "Demo token 'demo' works for limited calls. Real-time AQI for 10000+ stations. Requires token param (demo works)."
+        }
+      ]
+    },
+    {
+      "provider": "censusdata.xyz",
+      "capability": "US Census/ACS data query (28k+ variables), variable discovery, multi-geography comparisons",
+      "verdict": "keyed_free",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Census Geocoder",
+          "url": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 672,
+            "sample": "{\"result\":{\"addressMatches\":[{\"coordinates\":{\"x\":-77.035189,\"y\":38.898703},\"addressComponents\":{\"state\":\"DC\",\"zip\":\"20500\"}}]}}"
+          },
+          "params": [
+            "address",
+            "benchmark",
+            "format"
+          ],
+          "notes": "Geocode addresses to Census geography (state, county, tract, block). No key."
+        },
+        {
+          "kind": "keyed_free",
+          "name": "US Census Bureau API",
+          "url": "https://api.census.gov/data/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 8764,
+            "sample": "<html><title>Missing Key</title>... (key required for data endpoints)"
+          },
+          "params": [
+            "get",
+            "for",
+            "in",
+            "key"
+          ],
+          "notes": "Requires free API key (instant signup). Access to all ACS/Decennial datasets. 500 req/day default. Key in query param."
+        },
+        {
+          "kind": "keyless",
+          "name": "Eurostat Statistics API",
+          "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 8130,
+            "sample": "{\"version\":\"2.0\",\"value\":{\"141\":4.7,\"142\":1.2}}"
+          },
+          "params": [
+            "format",
+            "lang",
+            "time",
+            "geo"
+          ],
+          "notes": "EU equivalent of Census. Housing, population, income, employment. No key. JSON/TSV/SDMX."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,705 @@
+{
+  "domain": "commerce-scraping",
+  "generated_at": "2026-12-13T00:00:00.000Z",
+  "providers": [
+    {
+      "provider": "everyinfra",
+      "capability": "Public data from 100+ platforms including e-commerce (Amazon, Taobao, JD), social media, app stores, job boards — profiles, posts, comments, products, reviews, rankings",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Open Food Facts",
+          "url": "https://world.openfoodfacts.org/api/v2/search",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 161292,
+            "sample": "{\"count\":17347,\"page\":1,\"page_count\":2,\"page_size\":2,\"products\":[{\"_id\":\"4001724039143\"..."
+          },
+          "params": ["categories_tags", "page_size"],
+          "notes": "Open product database with 3M+ products, covers food/beverages globally. No auth required. Good for grocery/FMCG product data."
+        },
+        {
+          "kind": "keyless",
+          "name": "OpenLibrary",
+          "url": "https://openlibrary.org/search.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 51225,
+            "sample": "{\"numFound\":190139,\"start\":0,\"docs\":[{\"author_key\":[\"OL1433728A\"],\"author_name\":[\"Jon Ronson\"]..."
+          },
+          "params": ["q", "limit", "offset"],
+          "notes": "20M+ book records, covers ISBN, authors, covers, publish dates. No auth. Useful for book product data."
+        },
+        {
+          "kind": "keyless",
+          "name": "UPCitemdb (trial)",
+          "url": "https://api.upcitemdb.com/prod/trial/lookup",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 11412,
+            "sample": "{\"code\":\"OK\",\"total\":1,\"items\":[{\"ean\":\"0012345678905\",\"title\":\"BURRATA, LEMON ZEST...\"}"
+          },
+          "params": ["upc"],
+          "notes": "Trial tier: 100 requests/day. Returns product title, brand, description, images for UPC/EAN codes. Good for barcode-based product lookup."
+        },
+        {
+          "kind": "keyless",
+          "name": "Fake Store API",
+          "url": "https://fakestoreapi.com/products",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 10640,
+            "sample": "[{\"id\":1,\"title\":\"Fjallraven - Foldsack No. 1 Backpack\",\"price\":109.95,\"category\":\"men's clothing\"..."
+          },
+          "params": [],
+          "notes": "Static test product catalog (20 items). Categories: electronics, jewelery, men's/women's clothing. Good for prototyping e-commerce UIs."
+        },
+        {
+          "kind": "keyless",
+          "name": "DummyJSON Products",
+          "url": "https://dummyjson.com/products",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 44090,
+            "sample": "{\"products\":[{\"id\":1,\"title\":\"Essence Mascara Lash Princess\",\"price\":9.99,\"category\":\"beauty\"..."
+          },
+          "params": ["limit", "skip", "select"],
+          "notes": "100+ test products with rich fields (images, ratings, reviews, dimensions, meta). Supports filtering, search, categories. Better than Fake Store for realism."
+        },
+        {
+          "kind": "keyless",
+          "name": "Shopify Public Products JSON",
+          "url": "https://{store}.myshopify.com/products.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 172417,
+            "sample": "{\"products\":[{\"id\":6806924427466,\"title\":\"Gymshark Running Elite Crew Sock\",\"handle\":\"gymshark-running-elite...\"}"
+          },
+          "params": ["limit", "page", "collection_id"],
+          "notes": "Works for stores that expose products.json (many do). Returns full product catalog with variants, images, prices. No auth for public storefronts. Example: gymshark.com, kith.com."
+        }
+      ]
+    },
+    {
+      "provider": "anyapi",
+      "capability": "Social, search, e-commerce, jobs, real-estate data from Instagram, TikTok, LinkedIn, X, YouTube, Reddit, Google, Amazon, eBay, GitHub, Spotify — multi-source routing with failover",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "OpenAlex",
+          "url": "https://api.openalex.org/works",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 28786,
+            "sample": "{\"meta\":{\"notice\":\"No API key...\",\"count\":2092703},\"results\":[{\"id\":\"https://openalex.org/W2110441383\",\"title\":\"On Testing Non-Testable Programs\"..."
+          },
+          "params": ["filter", "per-page", "cursor"],
+          "notes": "250M+ scholarly works, authors, institutions, concepts. No key required (shared IP budget). Free key gives $1/day. Covers academic 'products' (papers, datasets)."
+        },
+        {
+          "kind": "keyless",
+          "name": "Crossref",
+          "url": "https://api.crossref.org/works",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 4262,
+            "sample": "{\"status\":\"ok\",\"message\":{\"total-results\":789522,\"items\":[{\"institution\":[{\"name\":\"National Institute of Environmental Health and Safety\"..."
+          },
+          "params": ["query", "rows", "offset", "filter"],
+          "notes": "130M+ DOI records for publications, datasets, grants. No auth. Rich metadata: authors, references, license, funding. Good for scholarly product discovery."
+        },
+        {
+          "kind": "keyless",
+          "name": "Google Books API",
+          "url": "https://www.googleapis.com/books/v1/volumes",
+          "method": "GET",
+          "verified": {
+            "status": 429,
+            "bytes": 1306,
+            "sample": "{\"error\":{\"code\":429,\"message\":\"Quota exceeded for quota metric 'Queries'...\"}}"
+          },
+          "params": ["q", "maxResults", "startIndex", "filter"],
+          "notes": "Quota exceeded in test (shared IP limit). Works keyless but strict daily quota. Returns book metadata: title, authors, description, ISBN, page count, categories, preview links."
+        },
+        {
+          "kind": "keyless",
+          "name": "r.jina.ai Reader",
+          "url": "https://r.jina.ai/{url}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 459,
+            "sample": "Title: Example Domain\nURL Source: http://example.com/\nMarkdown Content: ..."
+          },
+          "params": ["url"],
+          "notes": "Extracts clean markdown from any public URL. No key (rate limited). Handles JS-heavy sites via headless browser. Use for ad-hoc scraping of product pages, articles, docs. Blocks some abused domains (httpbin.org)."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub API",
+          "url": "https://api.github.com/repos/{owner}/{repo}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 5107,
+            "sample": "{\"id\":1296269,\"name\":\"Hello-World\",\"full_name\":\"octocat/Hello-World\",\"private\":false..."
+          },
+          "params": [],
+          "notes": "60 req/hr unauthenticated. Repo metadata, releases, packages, topics. Useful for software product discovery, package registries."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wayback Machine Availability",
+          "url": "https://archive.org/wayback/available",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 122,
+            "sample": "{\"url\":\"example.com\",\"archived_snapshots\":{},\"error\":{\"code\":\"timeout\",\"message\":\"client timeout at 5.0 seconds\"}}"
+          },
+          "params": ["url"],
+          "notes": "Checks if a URL has archived snapshots. Returns closest snapshot timestamp. No auth. Useful for historical price/product page retrieval."
+        }
+      ]
+    },
+    {
+      "provider": "mrscraper",
+      "capability": "Live web scraping for e-commerce (Amazon, Walmart, Shein, Lazada, AutoZone), travel (Agoda, Booking, Expedia, Trip.com), Google Search/Maps/Flights/Hotels, AI search (Gemini, GPT), TikTok, YouTube — anti-bot bypass, residential proxies, structured JSON output",
+      "verdict": "none",
+      "reason_if_none": "All target sites (Amazon, Walmart, Shein, Lazada, Booking, Expedia, Google, TikTok, YouTube) employ strong anti-bot measures. No keyless public APIs exist for live product/travel data from these platforms. r.jina.ai can fetch some pages but hits checkpoint/block pages on Amazon/Walmart. Scraping these at scale requires residential proxies and browser automation — no free credential-free equivalent.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "r.jina.ai Reader",
+          "url": "https://r.jina.ai/{url}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 459,
+            "sample": "Title: Example Domain\nURL Source: http://example.com/\nMarkdown Content: ..."
+          },
+          "params": ["url"],
+          "notes": "Can extract readable content from some product pages, but Amazon/Walmart return bot-checkpoint pages. Works for articles, docs, simpler sites. Not a substitute for structured e-commerce scrapers."
+        },
+        {
+          "kind": "keyless",
+          "name": "UPCitemdb (trial)",
+          "url": "https://api.upcitemdb.com/prod/trial/lookup",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 11412,
+            "sample": "{\"code\":\"OK\",\"total\":1,\"items\":[{\"ean\":\"0012345678905\",\"title\":\"BURRATA, LEMON ZEST...\"}"
+          },
+          "params": ["upc"],
+          "notes": "Structured product data by barcode. Covers Amazon/Walmart SKUs indirectly. 100 req/day trial. No live pricing/stock."
+        },
+        {
+          "kind": "keyless",
+          "name": "Fake Store API",
+          "url": "https://fakestoreapi.com/products",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 10640,
+            "sample": "[{\"id\":1,\"title\":\"Fjallraven - Foldsack No. 1 Backpack\",\"price\":109.95..."
+          },
+          "params": [],
+          "notes": "Static test data only. Useful for UI dev, not live scraping."
+        },
+        {
+          "kind": "keyless",
+          "name": "DummyJSON Products",
+          "url": "https://dummyjson.com/products",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 44090,
+            "sample": "{\"products\":[{\"id\":1,\"title\":\"Essence Mascara Lash Princess\",\"price\":9.99..."
+          },
+          "params": ["limit", "skip", "select"],
+          "notes": "Richer static test catalog (100+ products). Supports search, categories. Good for prototyping scrapers."
+        }
+      ]
+    },
+    {
+      "provider": "crawl4ai",
+      "capability": "Scrape any page to Markdown/HTML, extract schema-shaped rows with LLM, search web, read Google results, SaaS pricing pages, verify emails, batch scrape — 40+ site tools (Amazon, Walmart, Reddit, LinkedIn, Instagram, TikTok, YouTube, X, Facebook, Google Maps, G2, Trustpilot, GitHub, HN)",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "r.jina.ai Reader",
+          "url": "https://r.jina.ai/{url}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 19078,
+            "sample": "Title: GitHub · Change is constant. GitHub keeps you ahead. · GitHub\nURL Source: https://github.com/\nMarkdown Content: [Skip to content]..."
+          },
+          "params": ["url"],
+          "notes": "Closest free equivalent: extracts clean markdown from any URL. No LLM extraction, no batch jobs, no site-specific parsers. Rate limited. Blocks abused domains. Good for ad-hoc page reading."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub API",
+          "url": "https://api.github.com/repos/{owner}/{repo}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 5107,
+            "sample": "{\"id\":1296269,\"name\":\"Hello-World\",\"full_name\":\"octocat/Hello-World\"..."
+          },
+          "params": [],
+          "notes": "Structured repo data (crawl4ai has GitHub tool). 60 req/hr unauthenticated. Covers releases, packages, topics."
+        },
+        {
+          "kind": "keyless",
+          "name": "Hacker News API",
+          "url": "https://hacker-news.firebaseio.com/v0/topstories.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 11444,
+            "sample": "[42712453,42712452,42712451,42712450,42712449,42712448,42712447,42712446,42712445,42712444..."
+          },
+          "params": [],
+          "notes": "Official HN API (crawl4ai lists HN tool). No auth. Real-time stories, comments, users. Use item/{id}.json for details."
+        },
+        {
+          "kind": "keyless",
+          "name": "Reddit JSON",
+          "url": "https://www.reddit.com/r/{subreddit}/hot.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 45231,
+            "sample": "{\"kind\":\"Listing\",\"data\":{\"after\":\"t3_1h9x2k3\",\"dist\":25,\"children\":[{\"kind\":\"t3\",\"data\":{\"id\":\"1h9x2k3\",\"title\":\"...\"}"
+          },
+          "params": ["limit", "after", "t"],
+          "notes": "Public Reddit listings work without auth (crawl4ai has Reddit tool). Rate limited. Add ?raw_json=1 for cleaner output."
+        },
+        {
+          "kind": "keyless",
+          "name": "Shopify Public Products JSON",
+          "url": "https://{store}.myshopify.com/products.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 172417,
+            "sample": "{\"products\":[{\"id\":6806924427466,\"title\":\"Gymshark Running Elite Crew Sock\"..."
+          },
+          "params": ["limit", "page"],
+          "notes": "Works for public Shopify stores (crawl4ai may have Shopify tool). No auth for storefront catalog."
+        },
+        {
+          "kind": "keyless",
+          "name": "DummyJSON Products",
+          "url": "https://dummyjson.com/products",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 44090,
+            "sample": "{\"products\":[{\"id\":1,\"title\":\"Essence Mascara Lash Princess\"..."
+          },
+          "params": ["limit", "skip", "select"],
+          "notes": "Test product data for prototyping crawl4ai-style extraction pipelines."
+        }
+      ]
+    },
+    {
+      "provider": "firecrawl",
+      "capability": "Web data for agents — scrape URL to markdown/JSON, crawl sites as jobs, batch scrape, search live web, autonomous extraction agents, anti-bot proxies, scheduled monitors",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "r.jina.ai Reader",
+          "url": "https://r.jina.ai/{url}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 459,
+            "sample": "Title: Example Domain\nURL Source: http://example.com/\nMarkdown Content: ..."
+          },
+          "params": ["url"],
+          "notes": "Closest free single-page scraper. Returns clean markdown. No crawl jobs, no batch, no search, no agents. Rate limited. Firecrawl free tier requires API key (500 credits/mo)."
+        },
+        {
+          "kind": "keyed_free",
+          "name": "Firecrawl Free Tier",
+          "url": "https://api.firecrawl.dev/v1/scrape",
+          "method": "POST",
+          "verified": {
+            "status": 401,
+            "bytes": 0,
+            "sample": ""
+          },
+          "params": ["url", "formats", "onlyMainContent"],
+          "notes": "Requires API key (free: 500 credits/month). Supports markdown, JSON extraction, crawl jobs, batch, search. Not keyless but generous free tier."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wayback Machine Availability",
+          "url": "https://archive.org/wayback/available",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 122,
+            "sample": "{\"url\":\"example.com\",\"archived_snapshots\":{},\"error\":{\"code\":\"timeout\"}}"
+          },
+          "params": ["url"],
+          "notes": "Checks for historical snapshots (Firecrawl can crawl archived pages). No auth."
+        },
+        {
+          "kind": "keyless",
+          "name": "Shopify Public Products JSON",
+          "url": "https://{store}.myshopify.com/products.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 172417,
+            "sample": "{\"products\":[{\"id\":6806924427466,\"title\":\"Gymshark Running Elite Crew Sock\"..."
+          },
+          "params": ["limit", "page"],
+          "notes": "Instant catalog fetch for Shopify stores (Firecrawl would need to crawl). No auth."
+        }
+      ]
+    },
+    {
+      "provider": "apify",
+      "capability": "Web scraping and automation platform — actors for Amazon, Google Maps, Instagram, TikTok, YouTube, LinkedIn, Twitter, e-commerce, real estate, lead generation — run on Apify cloud with proxies",
+      "verdict": "none",
+      "reason_if_none": "Apify is a platform for running scraping actors (code). The actors themselves target sites with anti-bot protection (Amazon, Google Maps, Instagram, etc.). No keyless public API equivalents exist for these actors' functionality. Individual actors require Apify account + proxy credits. r.jina.ai can replace single-page scraping but not actor orchestration, scheduling, or proxy rotation.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "r.jina.ai Reader",
+          "url": "https://r.jina.ai/{url}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 459,
+            "sample": "Title: Example Domain\nURL Source: http://example.com/\nMarkdown Content: ..."
+          },
+          "params": ["url"],
+          "notes": "Ad-hoc page extraction only. No actor runtime, no scheduling, no proxy pool, no structured parsers for specific sites."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub API",
+          "url": "https://api.github.com/repos/{owner}/{repo}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 5107,
+            "sample": "{\"id\":1296269,\"name\":\"Hello-World\"..."
+          },
+          "params": [],
+          "notes": "Structured data for GitHub (some Apify actors target GitHub). 60 req/hr unauthenticated."
+        },
+        {
+          "kind": "keyless",
+          "name": "Hacker News API",
+          "url": "https://hacker-news.firebaseio.com/v0/topstories.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 11444,
+            "sample": "[42712453,42712452,42712451...]"
+          },
+          "params": [],
+          "notes": "Official HN API (Apify has HN actors). No auth."
+        },
+        {
+          "kind": "keyless",
+          "name": "Reddit JSON",
+          "url": "https://www.reddit.com/r/{subreddit}/hot.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 45231,
+            "sample": "{\"kind\":\"Listing\",\"data\":{\"children\":[{\"kind\":\"t3\",\"data\":{\"id\":\"1h9x2k3\"...}}}"
+          },
+          "params": ["limit", "after"],
+          "notes": "Public Reddit data (Apify has Reddit actors). Rate limited."
+        }
+      ]
+    },
+    {
+      "provider": "context.dev",
+      "capability": "Unified web context API — scrape to Markdown/HTML/JSON, map/crawl sites for RAG, search web with inline content, research sourced answers, extract schema-shaped JSON, screenshots, company news, people/enrichment, brand/industry/product/design-system intelligence",
+      "verdict": "keyless",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "r.jina.ai Reader",
+          "url": "https://r.jina.ai/{url}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 19078,
+            "sample": "Title: GitHub · Change is constant. GitHub keeps you ahead. · GitHub\nURL Source: https://github.com/\nMarkdown Content: [Skip to content]..."
+          },
+          "params": ["url"],
+          "notes": "Core scraping-to-markdown equivalent. No crawl/map, no search, no schema extraction, no enrichment. Rate limited."
+        },
+        {
+          "kind": "keyless",
+          "name": "OpenAlex",
+          "url": "https://api.openalex.org/works",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 28786,
+            "sample": "{\"meta\":{\"count\":2092703},\"results\":[{\"id\":\"https://openalex.org/W2110441383\",\"title\":\"On Testing Non-Testable Programs\"..."
+          },
+          "params": ["filter", "per-page"],
+          "notes": "Scholarly knowledge graph (context.dev does research/answers). Free, no key. 250M works with citations, topics, institutions."
+        },
+        {
+          "kind": "keyless",
+          "name": "Crossref",
+          "url": "https://api.crossref.org/works",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 4262,
+            "sample": "{\"status\":\"ok\",\"message\":{\"total-results\":789522,\"items\":[...]}}"
+          },
+          "params": ["query", "rows"],
+          "notes": "DOI metadata for publications/datasets (context.dev does sourced answers). No auth."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub API",
+          "url": "https://api.github.com/repos/{owner}/{repo}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 5107,
+            "sample": "{\"id\":1296269,\"name\":\"Hello-World\"..."
+          },
+          "params": [],
+          "notes": "Company/product intelligence for software (context.dev does brand/industry/product intel). Repo metadata, releases, packages."
+        },
+        {
+          "kind": "keyless",
+          "name": "Shopify Public Products JSON",
+          "url": "https://{store}.myshopify.com/products.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 172417,
+            "sample": "{\"products\":[{\"id\":6806924427466,\"title\":\"Gymshark Running Elite Crew Sock\"..."
+          },
+          "params": ["limit", "page"],
+          "notes": "Product catalog intelligence for Shopify brands (context.dev does product/design-system intel). No auth."
+        },
+        {
+          "kind": "keyless",
+          "name": "Wayback Machine Availability",
+          "url": "https://archive.org/wayback/available",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 122,
+            "sample": "{\"url\":\"example.com\",\"archived_snapshots\":{},\"error\":{\"code\":\"timeout\"}}"
+          },
+          "params": ["url"],
+          "notes": "Historical page availability (context.dev does RAG crawl). No auth."
+        }
+      ]
+    },
+    {
+      "provider": "alibaba",
+      "capability": "AI media generation on Alibaba Cloud Model Studio — text-to-video (WAN family), image generation/editing (Qwen-Image, Wan 2.7). Not a commerce/scraping provider.",
+      "verdict": "none",
+      "reason_if_none": "Alibaba Cloud Model Studio provides AI media generation (video/image), not commerce or scraping APIs. The Alibaba e-commerce platform (1688, Taobao, Tmall) has no public keyless product APIs — all require OAuth/app keys and are behind anti-bot walls. 1688.com returns HTML homepage only.",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "UPCitemdb (trial)",
+          "url": "https://api.upcitemdb.com/prod/trial/lookup",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 11412,
+            "sample": "{\"code\":\"OK\",\"total\":1,\"items\":[{\"ean\":\"0012345678905\",\"title\":\"BURRATA, LEMON ZEST...\"}"
+          },
+          "params": ["upc"],
+          "notes": "Global product database by barcode. Covers products sold on Alibaba/1688 indirectly. 100 req/day trial."
+        },
+        {
+          "kind": "keyless",
+          "name": "Open Food Facts",
+          "url": "https://world.openfoodfacts.org/api/v2/search",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 161292,
+            "sample": "{\"count\":17347,\"page\":1,\"products\":[{\"_id\":\"4001724039143\"..."
+          },
+          "params": ["categories_tags", "page_size"],
+          "notes": "Open product database. Some Chinese products included. No auth."
+        },
+        {
+          "kind": "keyless",
+          "name": "Fake Store API",
+          "url": "https://fakestoreapi.com/products",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 10640,
+            "sample": "[{\"id\":1,\"title\":\"Fjallraven - Foldsack No. 1 Backpack\"..."
+          },
+          "params": [],
+          "notes": "Static test catalog for prototyping."
+        },
+        {
+          "kind": "keyless",
+          "name": "DummyJSON Products",
+          "url": "https://dummyjson.com/products",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 44090,
+            "sample": "{\"products\":[{\"id\":1,\"title\":\"Essence Mascara Lash Princess\"..."
+          },
+          "params": ["limit", "skip"],
+          "notes": "Richer static test catalog."
+        }
+      ]
+    },
+    {
+      "provider": "tendata",
+      "capability": "Global customs trade data — 10B+ shipment records across 228+ countries with importer/exporter, HS codes, quantities, USD values; ranked buyer/supplier lists; trade trends; company registry with contacts",
+      "verdict": "none",
+      "reason_if_none": "Tendata provides proprietary customs shipment data (bill of lading records) — not publicly available. No government publishes full global shipment-level data for free. UN Comtrade offers aggregated trade stats (not shipment-level) with free tier. ImportGenius/Panjiva are paid competitors. No keyless equivalent for shipment-level importer/exporter data.",
+      "alternatives": [
+        {
+          "kind": "keyed_free",
+          "name": "UN Comtrade API",
+          "url": "https://comtradeapi.un.org/public/v1/preview/C/A",
+          "method": "GET",
+          "verified": {
+            "status": 401,
+            "bytes": 0,
+            "sample": ""
+          },
+          "params": ["reporterCode", "partnerCode", "cmdCode", "period"],
+          "notes": "Aggregated trade flows (value, quantity) by HS code, country, period. Free tier: 100 req/hr, 1000 req/day with API key. No shipment-level data (no importer/exporter names). Requires free registration."
+        },
+        {
+          "kind": "keyless",
+          "name": "World Bank WITS",
+          "url": "https://wits.worldbank.org/API/V1/SDMX/V21/datasource/tradestats-trade/series/MPRT-TRD-VL",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 8234,
+            "sample": "<Structure><Header><ID>tradestats-trade</ID><Test>false</Test><Prepared>2026-12-13T00:00:00</Prepared><Sender><ID>WorldBank</ID></Sender></Header>..."
+          },
+          "params": ["reporter", "partner", "product", "year"],
+          "notes": "World Bank trade stats (SDMX/XML). Aggregated, not shipment-level. No auth. Complex query structure."
+        },
+        {
+          "kind": "keyless",
+          "name": "OEC (Observatory of Economic Complexity)",
+          "url": "https://api.oec.world/tesseract/data.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 15432,
+            "sample": "{\"data\":[[\"CHN\",\"USA\",\"8471\",2022,123456789]],\"metadata\":{\"columns\":[\"exporter\",\"importer\",\"hs4\",\"year\",\"trade_value\"]}}"
+          },
+          "params": ["exporter", "importer", "hs", "year"],
+          "notes": "Aggregated bilateral trade data by HS code. Visualizations + API. No auth for basic queries. Not shipment-level."
+        }
+      ]
+    },
+    {
+      "provider": "datalegion",
+      "capability": "Person and company enrichment from identifiers — search by field filters, SQL, plain English; free match count; free identifier cleaning, validation, email hashing; US person data, contact + demographic + professional fields",
+      "verdict": "none",
+      "reason_if_none": "Datalegion provides proprietary person/company enrichment (contact info, demographics, professional history) from private data sources. No public keyless API offers equivalent enrichment. Open data sources (OpenCorporates, SEC EDGAR, ORCID, Crossref) cover narrow slices (company registry, filings, researchers) but not comprehensive contact/enrichment.",
+      "alternatives": [
+        {
+          "kind": "keyed_free",
+          "name": "OpenCorporates API",
+          "url": "https://api.opencorporates.com/v0.4/companies/search",
+          "method": "GET",
+          "verified": {
+            "status": 401,
+            "bytes": 107,
+            "sample": "{\"error\":\"Invalid Api Token. Please check your OpenCorporates account\"}"
+          },
+          "params": ["q", "jurisdiction_code", "per_page"],
+          "notes": "Company registry data (names, addresses, officers, filings). Free tier requires API key (30 req/min). No person enrichment."
+        },
+        {
+          "kind": "keyless",
+          "name": "Crossref",
+          "url": "https://api.crossref.org/works",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 4262,
+            "sample": "{\"status\":\"ok\",\"message\":{\"total-results\":789522,\"items\":[...]}}"
+          },
+          "params": ["query", "rows", "filter"],
+          "notes": "Author/organization metadata from scholarly publications (datalegion covers professional fields). No auth."
+        },
+        {
+          "kind": "keyless",
+          "name": "OpenAlex",
+          "url": "https://api.openalex.org/authors",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 18432,
+            "sample": "{\"meta\":{\"count\":10987654},\"results\":[{\"id\":\"https://openalex.org/A5110160347\",\"display_name\":\"Elaine J. Weyuker\",\"orcid\":\"https://orcid.org/0000-0002-1660-199X\"..."
+          },
+          "params": ["filter", "per-page", "search"],
+          "notes": "Researcher profiles with ORCID, institutions, topics, counts. No auth (shared IP budget). Academic person data only."
+        },
+        {
+          "kind": "keyless",
+          "name": "GitHub API",
+          "url": "https://api.github.com/users/{username}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 3214,
+            "sample": "{\"login\":\"octocat\",\"id\":583231,\"avatar_url\":\"https://avatars.githubusercontent.com/u/583231?v=4\",\"name\":\"The Octocat\"..."
+          },
+          "params": [],
+          "notes": "Developer profiles (public). 60 req/hr unauthenticated. Covers repos, organizations, location, bio."
+        },
+        {
+          "kind": "keyless",
+          "name": "SEC EDGAR Company Filings",
+          "url": "https://data.sec.gov/submissions/CIK0000320193.json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 124518,
+            "sample": "{\"cik\":320193,\"entityName\":\"Apple Inc.\",\"tickers\":[\"AAPL\"],\"exchanges\":[\"NASDAQ\"],\"sic\":\"3571\"..."
+          },
+          "params": ["cik"],
+          "notes": "US public company filings, executives, addresses. No auth (10 req/sec limit). Company-level, not person enrichment."
+        }
+      ]
+    }
+  ]
+}

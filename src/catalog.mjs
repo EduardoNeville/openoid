@@ -1,7 +1,7 @@
 // The catalog. Everything the marketplace sells is declared here, then seeded
 // into SQLite. Handlers are implemented in src/tools.mjs.
 
-import { FREE_PROVIDERS, FREE_ENDPOINTS } from './free.mjs';
+import { ALL_FREE_PROVIDERS as FREE_PROVIDERS, ALL_FREE_ENDPOINTS as FREE_ENDPOINTS } from './free-registry.mjs';
 
 const url = { type: 'string', format: 'uri', description: 'Absolute http(s) URL' };
 

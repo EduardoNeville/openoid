@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { FREE_PROVIDERS, FREE_ENDPOINTS, FREE_HANDLERS } from '../src/free.mjs';
+import { ALL_FREE_PROVIDERS as FREE_PROVIDERS, ALL_FREE_ENDPOINTS as FREE_ENDPOINTS, ALL_FREE_HANDLERS as FREE_HANDLERS } from '../src/free-registry.mjs';
 import { PROVIDERS, ENDPOINTS } from '../src/catalog.mjs';
 
 const providerIds = new Set(FREE_PROVIDERS.map(p => p.id));

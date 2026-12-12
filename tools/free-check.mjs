@@ -1,4 +1,4 @@
-import { FREE_ENDPOINTS, FREE_HANDLERS } from '../src/free.mjs';
+import { ALL_FREE_ENDPOINTS as FREE_ENDPOINTS, ALL_FREE_HANDLERS as FREE_HANDLERS } from '../src/free-registry.mjs';
 
 async function runCheck() {
   const results = [];
@@ -83,6 +83,9 @@ function buildTestInput(schema) {
       case 'string':
         if (spec.enum && spec.enum.length) {
           input[key] = spec.enum[0];
+        } else if (spec.example !== undefined) {
+          // A real sample beats an invented one: oEmbed endpoints 404 on example.com.
+          input[key] = spec.example;
         } else if (spec.format === 'uri') {
           input[key] = 'https://example.com';
         } else if (key === 'q' || key === 'query' || key === 'word' || key === 'name') {

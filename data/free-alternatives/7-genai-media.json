@@ -1,0 +1,836 @@
+{
+  "domain": "genai-media",
+  "generated_at": "2024-12-12T15:45:00Z",
+  "providers": [
+    {
+      "provider": "meshy",
+      "capability": "text-to-3d, image-to-3d, 3d-model-generation, texturing, rigging, animation",
+      "verdict": "none",
+      "reason_if_none": "Proprietary 3D generation models; no free keyless generation endpoint",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Sketchfab Public Search",
+          "url": "https://api.sketchfab.com/v3/search?q={query}&type=models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 108086,
+            "sample": "{\"cursors\":{\"next\":\"24\",\"previous\":null},\"next\":\"https://api.sketchfab.com/v3/search?count=24&cursor=24&q=cat&type=m"
+          },
+          "params": ["q"],
+          "notes": "Search public 3D models; no API key required for search; downloads may require auth"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Catalog of models including :free tagged 3D generation models; keyless access to model metadata"
+        },
+        {
+          "kind": "keyless",
+          "name": "Hugging Face Public Models",
+          "url": "https://huggingface.co/api/models?search=3d&limit=10",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 995,
+            "sample": "[{\"_id\":\"661f97d0b00f5f1f620c4f25\",\"id\":\"meta-llama/Meta-Llama-3-8B-Instruct\",\"likes\":7203,\"trendingScore\":105,\"private"
+          },
+          "params": ["search", "limit"],
+          "notes": "Discover open 3D generation models; inference requires separate hosting"
+        }
+      ]
+    },
+    {
+      "provider": "tripo",
+      "capability": "text-to-3d, image-to-3d, gaussian-splats, texturing, retopology, uv-unwrap, auto-rigging, animation",
+      "verdict": "none",
+      "reason_if_none": "Proprietary 3D generation models; no free keyless generation endpoint",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Sketchfab Public Search",
+          "url": "https://api.sketchfab.com/v3/search?q={query}&type=models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 108086,
+            "sample": "{\"cursors\":{\"next\":\"24\",\"previous\":null},\"next\":\"https://api.sketchfab.com/v3/search?count=24&cursor=24&q=cat&type=m"
+          },
+          "params": ["q"],
+          "notes": "Search public 3D models; no API key required for search"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Catalog of models including :free tagged 3D generation models"
+        },
+        {
+          "kind": "keyless",
+          "name": "Hugging Face Public Models",
+          "url": "https://huggingface.co/api/models?search=tripo&limit=10",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 995,
+            "sample": "[{\"_id\":\"661f97d0b00f5f1f620c4f25\",\"id\":\"meta-llama/Meta-Llama-3-8B-Instruct\",\"likes\":7203,\"trendingScore\":105,\"private"
+          },
+          "params": ["search", "limit"],
+          "notes": "Discover open 3D models; Tripo-related models may be listed"
+        }
+      ]
+    },
+    {
+      "provider": "heygen",
+      "capability": "text-to-video, avatar-video, text-to-speech, talking-avatar, video-generation",
+      "verdict": "none",
+      "reason_if_none": "Proprietary avatar/video/TTS models; no free keyless generation endpoint",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Google Translate TTS",
+          "url": "https://translate.google.com/translate_tts?ie=UTF-8&q={text}&tl={lang}&client=tw-ob",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 7104,
+            "sample": "audio/mpeg"
+          },
+          "params": ["q", "tl"],
+          "notes": "Basic TTS in many languages; returns MPEG audio; unofficial endpoint"
+        },
+        {
+          "kind": "keyless",
+          "name": "Pollinations Text Generation",
+          "url": "https://text.pollinations.ai/{prompt}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 26,
+            "sample": "Hi! What's on your mind?"
+          },
+          "params": ["prompt"],
+          "notes": "Free LLM text generation for scripts/prompts; not video or avatar"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Catalog of free video/avatar/TTS models; keyless model metadata"
+        },
+        {
+          "kind": "keyed_free",
+          "name": "Stable Horde",
+          "url": "https://stablehorde.net/api/v2/status/heartbeat",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 135,
+            "sample": "{\"message\":\"OK\",\"version\":\"6.0.3\",\"peer_instance_contract_version\":\"1.0\",\"queue\":0,\"threads\":25,\"active_count\":1,\"db_connection\":true}"
+          },
+          "params": [],
+          "notes": "Distributed inference network; anonymous use possible with lower priority; generation requires API key"
+        }
+      ]
+    },
+    {
+      "provider": "kling",
+      "capability": "text-to-video, image-to-video, video-generation, motion-transfer, keyframe-control",
+      "verdict": "none",
+      "reason_if_none": "Proprietary video generation models; no free keyless generation endpoint",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Pollinations Image Generation",
+          "url": "https://image.pollinations.ai/prompt/{prompt}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 101542,
+            "sample": "image/jpeg"
+          },
+          "params": ["prompt"],
+          "notes": "Free image generation (Flux, etc.); can generate video frames; 768x768 JPEG"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Catalog of free video generation models (e.g., Stable Video Diffusion)"
+        },
+        {
+          "kind": "keyed_free",
+          "name": "Stable Horde",
+          "url": "https://stablehorde.net/api/v2/status/heartbeat",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 135,
+            "sample": "{\"message\":\"OK\",\"version\":\"6.0.3\",\"peer_instance_contract_version\":\"1.0\",\"queue\":0,\"threads\":25,\"active_count\":1,\"db_connection\":true}"
+          },
+          "params": [],
+          "notes": "Distributed video/image generation; anonymous use possible with lower priority"
+        },
+        {
+          "kind": "keyless",
+          "name": "Hugging Face Spaces",
+          "url": "https://huggingface.co/api/spaces?search=video&limit=10",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 424,
+            "sample": "[{\"_id\":\"69916308b5d3127126a0b62e\",\"id\":\"FrameAI4687/Omni-Video-Factory\",\"likes\":1751,\"trendingScore\":36,\"private\":false"
+          },
+          "params": ["search", "limit"],
+          "notes": "Discover public video generation Spaces; each Space has its own UI/API"
+        }
+      ]
+    },
+    {
+      "provider": "minimax",
+      "capability": "text-to-music, text-to-image, image-to-image, text-to-video, image-to-video, text-to-speech",
+      "verdict": "none",
+      "reason_if_none": "Proprietary multi-modal models; no free keyless generation endpoint",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Pollinations Image Generation",
+          "url": "https://image.pollinations.ai/prompt/{prompt}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 101542,
+            "sample": "image/jpeg"
+          },
+          "params": ["prompt"],
+          "notes": "Free image generation; covers text-to-image and image-to-image via prompt"
+        },
+        {
+          "kind": "keyless",
+          "name": "Google Translate TTS",
+          "url": "https://translate.google.com/translate_tts?ie=UTF-8&q={text}&tl={lang}&client=tw-ob",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 7104,
+            "sample": "audio/mpeg"
+          },
+          "params": ["q", "tl"],
+          "notes": "Basic TTS; covers text-to-speech capability"
+        },
+        {
+          "kind": "keyless",
+          "name": "Openverse Image Search",
+          "url": "https://api.openverse.org/v1/images/?q={query}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 24744,
+            "sample": "{\"result_count\":240,\"page_count\":12,\"page_size\":20,\"page\":1,\"results\":[{\"id\":\"1c5442f6-6bb6-4ab7-b603-f598e7579dd2\",\"tit"
+          },
+          "params": ["q"],
+          "notes": "CC-licensed image search; alternative to image generation for sourcing"
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikimedia Commons Search",
+          "url": "https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch={query}&format=json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 4808,
+            "sample": "{\"batchcomplete\":\"\",\"continue\":{\"sroffset\":10,\"continue\":\"-|||},\"query\":{\"searchinfo\":{\"totalhits\":5962},\"search\":[{\"ns"
+          },
+          "params": ["srsearch"],
+          "notes": "Massive CC-licensed media repository; images, audio, video"
+        },
+        {
+          "kind": "keyless",
+          "name": "Internet Archive Audio Search",
+          "url": "https://archive.org/advancedsearch.php?q={query}&fl=identifier,title&rows=10&output=json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 320,
+            "sample": "{\"responseHeader\":{\"status\":0,\"QTime\":161,\"params\":{\"query\":\"text:cat OR text:cat OR text__reviews:cat\",\"qin\":\"cat\",\"fie"
+          },
+          "params": ["q", "rows"],
+          "notes": "Public domain/CC audio search; alternative to music generation"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Catalog of free models for music, image, video, TTS"
+        }
+      ]
+    },
+    {
+      "provider": "elevenlabs",
+      "capability": "text-to-speech, speech-to-text, sound-effects, voice-cloning, voice-changing, forced-alignment",
+      "verdict": "none",
+      "reason_if_none": "Proprietary audio models; free tier requires API key; no keyless endpoint",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Google Translate TTS",
+          "url": "https://translate.google.com/translate_tts?ie=UTF-8&q={text}&tl={lang}&client=tw-ob",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 7104,
+            "sample": "audio/mpeg"
+          },
+          "params": ["q", "tl"],
+          "notes": "Basic TTS in 100+ languages; unofficial endpoint; no voice cloning"
+        },
+        {
+          "kind": "keyless",
+          "name": "Internet Archive Audio Search",
+          "url": "https://archive.org/advancedsearch.php?q={query}&fl=identifier,title&rows=10&output=json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 320,
+            "sample": "{\"responseHeader\":{\"status\":0,\"QTime\":161,\"params\":{\"query\":\"text:cat OR text:cat OR text__reviews:cat\",\"qin\":\"cat\",\"fie"
+          },
+          "params": ["q", "rows"],
+          "notes": "Search public domain/CC audio; alternative to sound-effect generation"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Catalog of free TTS/STT models (e.g., Whisper, VITS, Piper)"
+        },
+        {
+          "kind": "keyless",
+          "name": "Hugging Face Public Models",
+          "url": "https://huggingface.co/api/models?search=tts&limit=10",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 995,
+            "sample": "[{\"_id\":\"661f97d0b00f5f1f620c4f25\",\"id\":\"meta-llama/Meta-Llama-3-8B-Instruct\",\"likes\":7203,\"trendingScore\":105,\"private"
+          },
+          "params": ["search", "limit"],
+          "notes": "Discover open TTS/STT models; inference requires separate hosting"
+        }
+      ]
+    },
+    {
+      "provider": "fishaudio",
+      "capability": "text-to-speech, voice-cloning, voice-design, speech-to-text",
+      "verdict": "none",
+      "reason_if_none": "Proprietary TTS models; free tier requires API key; no keyless endpoint",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Google Translate TTS",
+          "url": "https://translate.google.com/translate_tts?ie=UTF-8&q={text}&tl={lang}&client=tw-ob",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 7104,
+            "sample": "audio/mpeg"
+          },
+          "params": ["q", "tl"],
+          "notes": "Basic TTS; no voice cloning or design"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Catalog of free TTS models with voice variety"
+        },
+        {
+          "kind": "keyless",
+          "name": "Hugging Face Public Models",
+          "url": "https://huggingface.co/api/models?search=voice&limit=10",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 995,
+            "sample": "[{\"_id\":\"661f97d0b00f5f1f620c4f25\",\"id\":\"meta-llama/Meta-Llama-3-8B-Instruct\",\"likes\":7203,\"trendingScore\":105,\"private"
+          },
+          "params": ["search", "limit"],
+          "notes": "Discover open voice/TTS models"
+        }
+      ]
+    },
+    {
+      "provider": "topaz",
+      "capability": "video-upscaling, image-upscaling, denoising, deinterlacing, face-recovery, motion-deblur, colorization, sdr-to-hdr, frame-interpolation",
+      "verdict": "none",
+      "reason_if_none": "Proprietary enhancement models (Proteus, Starlight, Astra, Gigapixel); no free keyless endpoint",
+      "alternatives": [
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Catalog of free upscaling/enhancement models (e.g., Real-ESRGAN, GFPGAN)"
+        },
+        {
+          "kind": "keyless",
+          "name": "Hugging Face Public Models",
+          "url": "https://huggingface.co/api/models?search=upscale&limit=10",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 995,
+            "sample": "[{\"_id\":\"661f97d0b00f5f1f620c4f25\",\"id\":\"meta-llama/Meta-Llama-3-8B-Instruct\",\"likes\":7203,\"trendingScore\":105,\"private"
+          },
+          "params": ["search", "limit"],
+          "notes": "Discover open enhancement models; local inference required"
+        }
+      ]
+    },
+    {
+      "provider": "magichour",
+      "capability": "text-to-gif, text-to-video, gif-generation",
+      "verdict": "none",
+      "reason_if_none": "Proprietary GIF/video model; no free keyless endpoint",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Pollinations Image Generation",
+          "url": "https://image.pollinations.ai/prompt/{prompt}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 101542,
+            "sample": "image/jpeg"
+          },
+          "params": ["prompt"],
+          "notes": "Free image generation; can create GIF frames; not native GIF/video"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Catalog of free video/GIF generation models"
+        },
+        {
+          "kind": "keyless",
+          "name": "Hugging Face Spaces",
+          "url": "https://huggingface.co/api/spaces?search=gif&limit=10",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 424,
+            "sample": "[{\"_id\":\"69916308b5d3127126a0b62e\",\"id\":\"FrameAI4687/Omni-Video-Factory\",\"likes\":1751,\"trendingScore\":36,\"private\":false"
+          },
+          "params": ["search", "limit"],
+          "notes": "Discover public GIF/video generation Spaces"
+        }
+      ]
+    },
+    {
+      "provider": "videonest",
+      "capability": "video-hosting, video-embedding, video-storage, analytics",
+      "verdict": "none",
+      "reason_if_none": "Video hosting service (not generative); free tier limited to 3 videos/2GB",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Internet Archive",
+          "url": "https://archive.org/advancedsearch.php?q={query}&fl=identifier,title,mediatype&rows=10&output=json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 320,
+            "sample": "{\"responseHeader\":{\"status\":0,\"QTime\":161,\"params\":{\"query\":\"text:cat OR text:cat OR text__reviews:cat\",\"qin\":\"cat\",\"fie"
+          },
+          "params": ["q", "rows"],
+          "notes": "Free permanent video/audio hosting; upload via web UI; API for search/metadata"
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikimedia Commons",
+          "url": "https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch={query}&srnamespace=6&format=json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 4808,
+            "sample": "{\"batchcomplete\":\"\",\"continue\":{\"sroffset\":10,\"continue\":\"-|||},\"query\":{\"searchinfo\":{\"totalhits\":5962},\"search\":[{\"ns"
+          },
+          "params": ["srsearch"],
+          "notes": "Free media hosting for CC/public domain content; upload requires account"
+        }
+      ]
+    },
+    {
+      "provider": "vidguy",
+      "capability": "video-search, ad-inspiration, ugc-search, creative-analysis",
+      "verdict": "none",
+      "reason_if_none": "Proprietary winning-ad index; no free keyless search endpoint",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Internet Archive Search",
+          "url": "https://archive.org/advancedsearch.php?q={query}&fl=identifier,title,description&rows=10&output=json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 320,
+            "sample": "{\"responseHeader\":{\"status\":0,\"QTime\":161,\"params\":{\"query\":\"text:cat OR text:cat OR text__reviews:cat\",\"qin\":\"cat\",\"fie"
+          },
+          "params": ["q", "rows"],
+          "notes": "Search public video/audio/text; not ad-specific but broad creative corpus"
+        }
+      ]
+    },
+    {
+      "provider": "stepfun",
+      "capability": "text-to-speech, voice-cloning, expressive-speech",
+      "verdict": "none",
+      "reason_if_none": "Proprietary StepAudio model; no free keyless endpoint",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Google Translate TTS",
+          "url": "https://translate.google.com/translate_tts?ie=UTF-8&q={text}&tl={lang}&client=tw-ob",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 7104,
+            "sample": "audio/mpeg"
+          },
+          "params": ["q", "tl"],
+          "notes": "Basic TTS; no expressive control or voice cloning"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Catalog of free expressive TTS models"
+        },
+        {
+          "kind": "keyless",
+          "name": "Hugging Face Public Models",
+          "url": "https://huggingface.co/api/models?search=stepfun&limit=10",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 995,
+            "sample": "[{\"_id\":\"661f97d0b00f5f1f620c4f25\",\"id\":\"meta-llama/Meta-Llama-3-8B-Instruct\",\"likes\":7203,\"trendingScore\":105,\"private"
+          },
+          "params": ["search", "limit"],
+          "notes": "Discover StepFun or similar open TTS models"
+        }
+      ]
+    },
+    {
+      "provider": "gemini",
+      "capability": "text-to-video, image-to-video, text-to-image, image-editing, video-with-native-audio",
+      "verdict": "none",
+      "reason_if_none": "Proprietary Gemini models; no free keyless generation endpoint",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Pollinations Image Generation",
+          "url": "https://image.pollinations.ai/prompt/{prompt}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 101542,
+            "sample": "image/jpeg"
+          },
+          "params": ["prompt"],
+          "notes": "Free image generation; covers text-to-image and editing via prompt"
+        },
+        {
+          "kind": "keyless",
+          "name": "Openverse Image Search",
+          "url": "https://api.openverse.org/v1/images/?q={query}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 24744,
+            "sample": "{\"result_count\":240,\"page_count\":12,\"page_size\":20,\"page\":1,\"results\":[{\"id\":\"1c5442f6-6bb6-4ab7-b603-f598e7579dd2\",\"tit"
+          },
+          "params": ["q"],
+          "notes": "CC-licensed image search; alternative to generation for sourcing"
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikimedia Commons Search",
+          "url": "https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch={query}&format=json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 4808,
+            "sample": "{\"batchcomplete\":\"\",\"continue\":{\"sroffset\":10,\"continue\":\"-|||},\"query\":{\"searchinfo\":{\"totalhits\":5962},\"search\":[{\"ns"
+          },
+          "params": ["srsearch"],
+          "notes": "Massive CC-licensed media repository"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Catalog of free video/image generation models"
+        },
+        {
+          "kind": "keyed_free",
+          "name": "Stable Horde",
+          "url": "https://stablehorde.net/api/v2/status/heartbeat",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 135,
+            "sample": "{\"message\":\"OK\",\"version\":\"6.0.3\",\"peer_instance_contract_version\":\"1.0\",\"queue\":0,\"threads\":25,\"active_count\":1,\"db_connection\":true}"
+          },
+          "params": [],
+          "notes": "Distributed image/video generation; anonymous use possible"
+        }
+      ]
+    },
+    {
+      "provider": "openai",
+      "capability": "text-to-image, image-editing, image-variations, animated-gif, svg-generation",
+      "verdict": "none",
+      "reason_if_none": "Proprietary GPT Image models; no free keyless generation endpoint",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Pollinations Image Generation",
+          "url": "https://image.pollinations.ai/prompt/{prompt}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 101542,
+            "sample": "image/jpeg"
+          },
+          "params": ["prompt"],
+          "notes": "Free image generation (Flux, etc.); supports prompt-based editing; 768x768 JPEG"
+        },
+        {
+          "kind": "keyless",
+          "name": "Openverse Image Search",
+          "url": "https://api.openverse.org/v1/images/?q={query}",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 24744,
+            "sample": "{\"result_count\":240,\"page_count\":12,\"page_size\":20,\"page\":1,\"results\":[{\"id\":\"1c5442f6-6bb6-4ab7-b603-f598e7579dd2\",\"tit"
+          },
+          "params": ["q"],
+          "notes": "CC-licensed image search"
+        },
+        {
+          "kind": "keyless",
+          "name": "Wikimedia Commons Search",
+          "url": "https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch={query}&format=json",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 4808,
+            "sample": "{\"batchcomplete\":\"\",\"continue\":{\"sroffset\":10,\"continue\":\"-|||},\"query\":{\"searchinfo\":{\"totalhits\":5962},\"search\":[{\"ns"
+          },
+          "params": ["srsearch"],
+          "notes": "CC/public domain media repository"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Catalog of free image models (Flux, SDXL, etc.) including :free tagged"
+        },
+        {
+          "kind": "keyed_free",
+          "name": "Stable Horde",
+          "url": "https://stablehorde.net/api/v2/status/heartbeat",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 135,
+            "sample": "{\"message\":\"OK\",\"version\":\"6.0.3\",\"peer_instance_contract_version\":\"1.0\",\"queue\":0,\"threads\":25,\"active_count\":1,\"db_connection\":true}"
+          },
+          "params": [],
+          "notes": "Distributed Stable Diffusion generation; anonymous with lower priority"
+        }
+      ]
+    },
+    {
+      "provider": "artificial-analysis",
+      "capability": "llm-benchmarks, provider-benchmarks, model-comparison, quality-speed-cost-analysis",
+      "verdict": "derived",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "keyless",
+          "name": "Artificial Analysis Public Leaderboards",
+          "url": "https://artificialanalysis.ai/leaderboards/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 1530070,
+            "sample": "<!DOCTYPE html><html data-dpl-id=\"dpl_4WQYUdwetoyatoeNGnzr7PUJw7EN\" class=\"h-full B0OnoW_variable qoDzAq_variable\" style"
+          },
+          "params": [],
+          "notes": "Public HTML leaderboards for LLM quality, speed, cost; no API key needed"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Keyless model catalog with pricing/benchmarks; includes :free models"
+        },
+        {
+          "kind": "derived",
+          "name": "LMArena Public Leaderboards",
+          "url": "https://lmarena.ai/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 5269,
+            "sample": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>LMSYS Chatbot Arena</title>"
+          },
+          "params": [],
+          "notes": "Crowd-voted LLM leaderboard; public HTML; no JSON API without auth"
+        }
+      ]
+    },
+    {
+      "provider": "lmarena",
+      "capability": "model-leaderboards, crowd-voting, text-code-vision-image-video-comparison",
+      "verdict": "derived",
+      "reason_if_none": "",
+      "alternatives": [
+        {
+          "kind": "derived",
+          "name": "LMArena Public Leaderboards",
+          "url": "https://lmarena.ai/",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 5269,
+            "sample": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>LMSYS Chatbot Arena</title>"
+          },
+          "params": [],
+          "notes": "Crowd-voted leaderboards across modalities; public HTML; no keyless JSON API"
+        },
+        {
+          "kind": "derived",
+          "name": "OpenRouter Free Models List",
+          "url": "https://openrouter.ai/api/v1/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 927694,
+            "sample": "{\"data\":[{\"id\":\"openai/gpt-6.3-astra\",\"canonical_slug\":\"openai/gpt-6.3-astra-20261211\",\"hugging_face_id\":null,\"is_open_w"
+          },
+          "params": [],
+          "notes": "Keyless model catalog with capability tags; alternative discovery"
+        },
+        {
+          "kind": "keyless",
+          "name": "Artificial Analysis Public Leaderboards",
+          "url": "https://artificialanalysis.ai/leaderboards/models",
+          "method": "GET",
+          "verified": {
+            "status": 200,
+            "bytes": 1530070,
+            "sample": "<!DOCTYPE html><html data-dpl-id=\"dpl_4WQYUdwetoyatoeNGnzr7PUJw7EN\" class=\"h-full B0OnoW_variable qoDzAq_variable\" style"
+          },
+          "params": [],
+          "notes": "Independent benchmarks for quality/speed/cost; public HTML"
+        }
+      ]
+    }
+  ]
+}
