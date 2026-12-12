@@ -7,7 +7,10 @@ import { fetchDoc, ToolError } from './tools.mjs';
 
 const base = { additionalProperties: false };
 
-const clean = (s) => String(s).replace(/[^\w\s,.-]/g, ' ').replace(/\s+/g, ' ').trim();
+// Keep the prompt as written: stripping non-ASCII turned "日本語 café naïve" into
+// "caf na ve" and made an emoji prompt silently empty. Only trim, collapse
+// whitespace and bound the length; the URL encoder handles the rest.
+const clean = (s) => String(s).replace(/\s+/g, ' ').trim().slice(0, 500);
 
 export const AI_PROVIDERS = [
   { id: 'pollinations', name: 'Pollinations', description: 'Open, keyless text-to-image generation served by Pollinations. No account and no key; prompts are public.', url: 'https://pollinations.ai', docs_url: 'https://github.com/pollinations/pollinations' },
@@ -46,6 +49,7 @@ export const AI_ENDPOINTS = [
 
 export const AI_HANDLERS = {
   async 'pollinations--image'({ prompt, width = 512, height = 512, model }) {
+    if (!String(prompt).trim()) throw new ToolError('invalid_input', 'prompt must contain at least one visible character');
     const w = Math.min(1024, Math.max(128, Number(width)));
     const h = Math.min(1024, Math.max(128, Number(height)));
     const m = model ? `&model=${encodeURIComponent(String(model).slice(0, 40))}` : '';
