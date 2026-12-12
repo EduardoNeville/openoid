@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-11",
+  "updated_at": "2026-12-12",
   "servers": [
     {
       "id": "mobyrick",
@@ -21,140 +21,8 @@
         { "name": "walk_graph", "purpose": "Follow graph edges out, in or both from one node, at weakest-edge confidence." }
       ],
       "auth": "none",
-      "visibility": "public",
       "docs_url": "https://github.com/EduardoNeville/mobyrick/blob/master/docs/mcp.md",
       "source_repo": "https://github.com/EduardoNeville/mobyrick"
-    },
-    {
-      "id": "voicebox",
-      "name": "Voicebox",
-      "description": "Local speech studio over HTTP MCP: speak in cloned or preset voices, transcribe audio with local Whisper, and browse recent captures. Lives on the loopback interface.",
-      "transport": "http",
-      "connect": {
-        "url": "http://127.0.0.1:17493/mcp",
-        "headers": { "X-Voicebox-Client-Id": "openoid" }
-      },
-      "tools": [
-        { "name": "voicebox_speak", "purpose": "Speak text in a voice profile; returns a generation id to poll." },
-        { "name": "voicebox_transcribe", "purpose": "Transcribe an audio clip with local Whisper." },
-        { "name": "voicebox_list_captures", "purpose": "List recent captures with their transcripts." },
-        { "name": "voicebox_list_profiles", "purpose": "List cloned and preset voice profiles." }
-      ],
-      "auth": "none (loopback only)",
-      "visibility": "local",
-      "docs_url": null,
-      "source_repo": null
-    },
-    {
-      "id": "openoid",
-      "name": "Openoid",
-      "description": "The marketplace's own stdio MCP server. Discover priced endpoints, inspect their schemas, run them with metering and refunds, and read the wallet and run log.",
-      "transport": "stdio",
-      "connect": {
-        "command": "node",
-        "args": ["src/mcp.mjs"],
-        "env": { "OPENOID_API_KEY": "<your key>" },
-        "note": "Run from the Openoid checkout."
-      },
-      "tools": [
-        { "name": "discover", "purpose": "Search the marketplace for endpoints by need." },
-        { "name": "inspect", "purpose": "Read one endpoint's input schema, price and provider." },
-        { "name": "run", "purpose": "Execute an endpoint; metered per call and refunded on failure." },
-        { "name": "wallet", "purpose": "Balance, held and spent for the configured account." },
-        { "name": "runs", "purpose": "Recent metered runs for the configured account." }
-      ],
-      "auth": "API key (OPENOID_API_KEY)",
-      "visibility": "local",
-      "docs_url": "https://github.com/EduardoNeville/openoid/blob/main/README.md",
-      "source_repo": "https://github.com/EduardoNeville/openoid"
-    },
-    {
-      "id": "pi-web-access",
-      "name": "pi-web-access",
-      "description": "OpenBot's private web research server: search, fetch pages and repositories, check a claim against cited passages, and page through stored results.",
-      "transport": "stdio",
-      "connect": {
-        "managed_by": "OpenBot",
-        "note": "Enable it for an agent in OpenBot, Marketplace, Apps."
-      },
-      "tools": [
-        { "name": "web_search", "purpose": "Search the web for sources or answers." },
-        { "name": "source_check", "purpose": "Gather cited passages about a claim for review." },
-        { "name": "fetch_content", "purpose": "Fetch web pages, PDFs and GitHub repositories." },
-        { "name": "get_search_content", "purpose": "Page through stored results by response id." }
-      ],
-      "auth": "none",
-      "visibility": "local",
-      "docs_url": null,
-      "source_repo": null
-    },
-    {
-      "id": "local-gpu",
-      "name": "local-gpu",
-      "description": "OpenBot's local GPU server: image generation and editing, video, speech, transcription, vision, upscaling, background removal, music, and semantic file search. Nothing leaves the host.",
-      "transport": "stdio",
-      "connect": {
-        "managed_by": "OpenBot",
-        "note": "Enable it for an agent in OpenBot, Marketplace, Apps."
-      },
-      "tools": [
-        { "name": "generate_image", "purpose": "Generate an image with Qwen-Image on the local GPU." },
-        { "name": "edit_image", "purpose": "Edit or restyle an image from reference latents." },
-        { "name": "fast_image", "purpose": "Make a quick SDXL-Turbo draft." },
-        { "name": "upscale_image", "purpose": "Upscale an image 4x with Real-ESRGAN." },
-        { "name": "remove_background", "purpose": "Remove an image background and save a transparent PNG." },
-        { "name": "generate_video", "purpose": "Animate a still image into a short MP4." },
-        { "name": "generate_music", "purpose": "Generate a short music bed with MusicGen." },
-        { "name": "speak", "purpose": "Speak text locally and save a WAV file." },
-        { "name": "transcribe", "purpose": "Transcribe audio or video with Whisper large-v3." },
-        { "name": "see_image", "purpose": "Read a local image with the local vision model." },
-        { "name": "ask_local", "purpose": "Ask the local text model without a cloud request." },
-        { "name": "index_files", "purpose": "Index a directory for semantic search." },
-        { "name": "search_files", "purpose": "Search indexed files by meaning." },
-        { "name": "index_status", "purpose": "Show indexed directories and chunk counts." },
-        { "name": "gpu_status", "purpose": "Show GPU memory, services, queue and lock." },
-        { "name": "job_status", "purpose": "Check a media job's state or output paths." },
-        { "name": "job_wait", "purpose": "Wait for a media job, then return its state." },
-        { "name": "stop_gpu_services", "purpose": "Stop local GPU services and free VRAM." }
-      ],
-      "auth": "none",
-      "visibility": "local",
-      "docs_url": null,
-      "source_repo": null
-    },
-    {
-      "id": "computer_use",
-      "name": "computer_use",
-      "description": "OpenBot's desktop control server: inspect windows and the accessibility tree, launch and drive apps, bind to a running browser, and verify the result on screen.",
-      "transport": "stdio",
-      "connect": {
-        "managed_by": "OpenBot",
-        "note": "Built in to OpenBot; enable it for an agent in Marketplace, Apps."
-      },
-      "tools": [
-        { "name": "get_window_state", "purpose": "Read a window's accessibility tree with actionable element ids." },
-        { "name": "launch_app", "purpose": "Launch a Linux app in the background." },
-        { "name": "drag", "purpose": "Press, drag and release between two window points." },
-        { "name": "zoom", "purpose": "Capture a cropped, enlarged image of a window region." },
-        { "name": "clipboard_write", "purpose": "Replace the clipboard with text, an image or a file." },
-        { "name": "verify_state", "purpose": "Check bounded predicates against one window." },
-        { "name": "get_browser_state", "purpose": "Bind to a browser window and read its tabs and page state." },
-        { "name": "browser_prepare", "purpose": "Attach browser tools to an existing browser window." },
-        { "name": "browser_navigate", "purpose": "Navigate one bound tab to a URL." },
-        { "name": "browser_click", "purpose": "Click a page element or viewport point." },
-        { "name": "browser_type", "purpose": "Type text into a bound tab." },
-        { "name": "browser_select", "purpose": "Choose an option in a native HTML select." },
-        { "name": "browser_pointer", "purpose": "Hover, right-click, double-click, scroll or drag." },
-        { "name": "browser_dialog", "purpose": "Inspect or resolve a page-owned JavaScript dialog." },
-        { "name": "browser_download", "purpose": "Trigger a download into an approved directory." },
-        { "name": "browser_motion_policy", "purpose": "Apply or clear reduced-motion emulation on a tab." },
-        { "name": "page", "purpose": "Read a page's text or query its DOM (legacy browsers)." },
-        { "name": "check_for_update", "purpose": "Check the driver channel for a newer release." }
-      ],
-      "auth": "none",
-      "visibility": "local",
-      "docs_url": null,
-      "source_repo": null
     }
   ]
 }

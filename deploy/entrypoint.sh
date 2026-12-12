@@ -10,6 +10,13 @@ set -eu
 DB="${OPENOID_DB:-data/openoid.db}"
 CATALOG="data/catalog.json"
 
+# The MCP directory is code, not state: refresh the volume copy on every boot.
+# rm first so a root-owned file from an earlier docker cp cannot block the copy.
+SEED_DIR="$(dirname "$DB")"
+mkdir -p "$SEED_DIR"
+rm -f "$SEED_DIR/mcp-servers.json"
+cp seed/mcp-servers.json "$SEED_DIR/mcp-servers.json"
+
 harvested=0
 if [ -f "$DB" ]; then
   harvested="$(node --input-type=module -e '

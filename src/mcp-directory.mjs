@@ -1,26 +1,25 @@
 // The MCP directory is a hand-curated seed file, not a harvested dataset: it
-// lists MCP servers that exist on this host and the one public remote they can
-// reach. Serving it needs no database migration; the file is validated at read
-// time so a typo fails loudly instead of rendering an empty card.
+// lists only public, remotely reachable MCP servers. Loopback and host-only
+// tools are deliberately excluded. Serving it needs no database migration; the
+// file is validated at read time so a typo fails loudly instead of rendering an
+// empty card.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const FILE = fileURLToPath(new URL('../data/mcp-servers.json', import.meta.url));
 const TRANSPORTS = new Set(['stdio', 'http']);
-const VISIBILITIES = new Set(['public', 'local']);
 
 function validate(entry, index) {
   const where = `mcp-servers.json[${index}]`;
-  for (const key of ['id', 'name', 'description', 'transport', 'auth', 'visibility']) {
+  for (const key of ['id', 'name', 'description', 'transport', 'auth']) {
     if (typeof entry?.[key] !== 'string' || !entry[key].trim()) throw new Error(`${where}: ${key} must be a non-empty string`);
   }
   if (!TRANSPORTS.has(entry.transport)) throw new Error(`${where}: unknown transport ${entry.transport}`);
-  if (!VISIBILITIES.has(entry.visibility)) throw new Error(`${where}: unknown visibility ${entry.visibility}`);
   if (!entry.connect || typeof entry.connect !== 'object' || Array.isArray(entry.connect)) {
     throw new Error(`${where}: connect must be an object`);
   }
-  if (!entry.connect.command && !entry.connect.url && !entry.connect.managed_by) {
-    throw new Error(`${where}: connect needs a command, a url or managed_by`);
+  if (!entry.connect.command && !entry.connect.url) {
+    throw new Error(`${where}: connect needs a command or a url`);
   }
   if (!Array.isArray(entry.tools) || !entry.tools.length) throw new Error(`${where}: tools must be a non-empty array`);
   for (const [i, tool] of entry.tools.entries()) {
@@ -48,10 +47,9 @@ export function loadMcpServers(path = FILE) {
   });
 }
 
-export function listMcpServers({ visibility = null, q = '' } = {}, path = FILE) {
+export function listMcpServers({ q = '' } = {}, path = FILE) {
   const needle = String(q || '').trim().toLowerCase();
   return loadMcpServers(path).filter((entry) => {
-    if (visibility && entry.visibility !== visibility) return false;
     if (!needle) return true;
     const haystack = [
       entry.id,

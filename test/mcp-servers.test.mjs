@@ -1,11 +1,11 @@
 // The MCP directory and the curated MobyRick provider. Offline except for one
 // local server process: no upstream calls, fetch is stubbed for URL-shape tests.
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { open } from '../src/db.mjs';
+import { open, createAccount } from '../src/db.mjs';
 import * as core from '../src/core.mjs';
 import { ingestLocal, ingestCatalog } from '../src/ingest.mjs';
 import { PROVIDER_CONFIG } from '../src/providers.config.mjs';
@@ -19,38 +19,41 @@ const clean = (path) => { for (const suffix of ['', '-wal', '-shm']) rmSync(path
 
 // ---------------------------------------------------------------- 1. directory
 const servers = loadMcpServers();
-assert.equal(servers.length, 6, 'seed lists six MCP servers');
+assert.equal(servers.length, 1, 'seed lists exactly one MCP server');
+assert.deepEqual(servers.map((s) => s.id), ['mobyrick'], 'MobyRick is the only listed server');
 assert.equal(new Set(servers.map((s) => s.id)).size, servers.length, 'ids are unique');
 
 for (const s of servers) {
   assert.ok(s.name && s.description, `${s.id} has a name and description`);
   assert.ok(['stdio', 'http'].includes(s.transport), `${s.id} has a known transport`);
-  assert.ok(['public', 'local'].includes(s.visibility), `${s.id} has a known visibility`);
-  assert.ok(s.connect && (s.connect.command || s.connect.url || s.connect.managed_by), `${s.id} says how to connect`);
+  assert.ok(s.connect && (s.connect.command || s.connect.url), `${s.id} says how to connect`);
   assert.ok(s.tools.length > 0, `${s.id} lists tools`);
   for (const tool of s.tools) assert.ok(tool.name && tool.purpose, `${s.id} tool has a name and purpose`);
   assert.ok(s.docs_url === null || /^https:\/\//.test(s.docs_url), `${s.id} docs_url is https or null`);
   assert.ok(s.source_repo === null || /^https:\/\//.test(s.source_repo), `${s.id} source_repo is https or null`);
 }
 
-const publicServers = listMcpServers({ visibility: 'public' });
-assert.deepEqual(publicServers.map((s) => s.id), ['mobyrick'], 'only MobyRick is public');
-assert.equal(listMcpServers({ visibility: 'local' }).length, 5, 'the other five are local');
+assert.deepEqual(listMcpServers({ q: 'coverage' }).map((s) => s.id), ['mobyrick'], 'q searches tools and descriptions');
+assert.deepEqual(listMcpServers({ q: 'zzzz-no-such-server' }), [], 'q can return nothing');
+assert.deepEqual(listMcpServers({ q: 'voicebox' }), [], 'local tools are gone from the directory');
 
 const moby = getMcpServer('mobyrick');
 assert.equal(moby.transport, 'stdio');
-assert.equal(moby.visibility, 'public');
 assert.deepEqual(
   moby.tools.map((t) => t.name),
   ['resolve_person', 'get_perimeter', 'get_entity_graph', 'get_changes', 'get_moves', 'get_coverage', 'walk_graph'],
   'MobyRick lists its seven MCP tools'
 );
 assert.equal(getMcpServer('nope'), null, 'unknown id has no entry');
-assert.deepEqual(listMcpServers({ q: 'captures' }).map((s) => s.id), ['voicebox'], 'q searches tools and descriptions');
-assert.deepEqual(listMcpServers({ q: 'zzzz-no-such-server' }), [], 'q can return nothing');
 
 const directoryJson = readFileSync(new URL('../data/mcp-servers.json', import.meta.url), 'utf8');
 assert.doesNotMatch(directoryJson, /postgresql:\/\/|MOBYRICK_DSN|ok_[a-f0-9]{20,}/i, 'directory carries no credentials');
+assert.doesNotMatch(directoryJson, /127\.0\.0\.1|localhost|"local-gpu"|voicebox/, 'directory lists no loopback or host-only tools');
+const directoryData = JSON.parse(directoryJson);
+for (const entry of directoryData.servers) {
+  assert.equal('visibility' in entry, false, `${entry.id} carries no visibility property`);
+  assert.equal('managed_by' in (entry.connect || {}), false, `${entry.id} connect carries no managed_by`);
+}
 
 // ---------------------------------------------------------------- 2. provider spec
 const conf = PROVIDER_CONFIG.mobyrick;
@@ -189,13 +192,10 @@ try {
   assert.ok(up, `server started: ${logs.slice(-500)}`);
 
   const list = await (await fetch(`http://127.0.0.1:${port}/public/v1/mcp-servers`)).json();
-  assert.equal(list.count, 6, 'route returns six directory entries');
-  assert.equal(list.items[0].id, 'mobyrick', 'public entry leads the directory');
+  assert.equal(list.count, 1, 'route returns the single directory entry');
+  assert.equal(list.items[0].id, 'mobyrick');
 
-  const filtered = await (await fetch(`http://127.0.0.1:${port}/public/v1/mcp-servers?visibility=local`)).json();
-  assert.equal(filtered.count, 5, 'visibility filter returns the local five');
-
-  const searched = await (await fetch(`http://127.0.0.1:${port}/public/v1/mcp-servers?q=voicebox`)).json();
+  const searched = await (await fetch(`http://127.0.0.1:${port}/public/v1/mcp-servers?q=coverage`)).json();
   assert.equal(searched.count, 1, 'q filter works over HTTP');
 
   const one = await (await fetch(`http://127.0.0.1:${port}/public/v1/mcp-servers/mobyrick`)).json();
@@ -209,9 +209,6 @@ try {
   assert.equal(dottedProvider.status, 200, 'a provider id with a dot still serves the app shell');
   assert.match(dottedProvider.headers.get('content-type') || '', /text\/html/);
   assert.match(await dottedProvider.text(), /<main id="app"/);
-
-  const badFilter = await fetch(`http://127.0.0.1:${port}/public/v1/mcp-servers?visibility=secret`);
-  assert.equal(badFilter.status, 400, 'unknown visibility is a 400');
 
   const endpoints = await (await fetch(`http://127.0.0.1:${port}/public/v1/endpoints/mobyrick--search`)).json();
   assert.equal(endpoints.provider_id, 'mobyrick', 'the provider endpoint is served by the same server');
@@ -230,4 +227,46 @@ try {
   clean(SERVER_DB);
 }
 
-console.log(`mcp ok — ${servers.length} servers (${publicServers.length} public), 7 MobyRick endpoints, URL shapes and HTTP routes verified`);
+// ---------------------------------------------------------------- 5. demo key recovery
+// A DB that already holds demo@local plus a stale key file must still boot:
+// the server rotates the key instead of failing on the unique email.
+const DEMO_DB = `/tmp/openoid-demo-${process.pid}.db`;
+const DEMO_KEY = '/tmp/demo-key.txt';
+clean(DEMO_DB);
+rmSync(DEMO_KEY, { force: true });
+const demoDb = open(DEMO_DB);
+core.seed(demoDb);
+createAccount(demoDb, { email: 'demo@local', balanceMicros: 1_000_000 });
+demoDb.close();
+writeFileSync(DEMO_KEY, 'ok_stale_key\n', { mode: 0o600 });
+
+const demoPort = 18800 + ((process.pid + 500) % 500);
+let demoChild;
+try {
+  demoChild = spawn(process.execPath, ['src/server.mjs'], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(demoPort), HOST: '127.0.0.1', OPENOID_DB: DEMO_DB },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const deadline = Date.now() + 15_000;
+  let up = false;
+  while (Date.now() < deadline) {
+    try {
+      if ((await fetch(`http://127.0.0.1:${demoPort}/health`)).ok) { up = true; break; }
+    } catch { /* starting */ }
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  assert.ok(up, 'server boots despite a stale demo key file');
+  const { api_key: rotated } = await (await fetch(`http://127.0.0.1:${demoPort}/api/demo/key`)).json();
+  const wallet = await fetch(`http://127.0.0.1:${demoPort}/v1/wallet`, { headers: { authorization: `Bearer ${rotated}` } });
+  assert.equal(wallet.status, 200, 'the rotated demo key authenticates');
+} finally {
+  if (demoChild) {
+    demoChild.kill('SIGTERM');
+    await Promise.race([once(demoChild, 'exit'), new Promise((r) => setTimeout(r, 3000))]);
+  }
+  clean(DEMO_DB);
+  rmSync(DEMO_KEY, { force: true });
+}
+
+console.log(`mcp ok — ${servers.length} public server (MobyRick), 7 MobyRick endpoints, URL shapes and HTTP routes verified`);
