@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Openoid — field</title>
+<link rel="stylesheet" href="/field.css" />
+</head>
+<body>
+<header class="bar">
+  <a class="mark" href="/" data-nav="field"><span class="glyph"></span>openoid</a>
+  <div class="crumb" id="crumb"></div>
+  <div class="find">
+    <input id="q" type="search" placeholder="search 4,456 tools — name, provider, category, or a sentence" autocomplete="off" aria-label="Search the catalog" />
+    <span class="hint"><kbd>/</kbd></span>
+  </div>
+  <div class="meta" id="meta"></div>
+</header>
+
+<main id="view" aria-live="polite"></main>
+
+<div class="palette" id="palette" popover>
+  <input id="pq" type="search" placeholder="search…" autocomplete="off" aria-label="Search results" />
+  <ul id="presults" role="listbox"></ul>
+</div>
+
+<footer class="foot">
+  <span id="foot-left">field · 117 providers</span>
+  <span class="legend">
+    <i class="k-run"></i>runnable now
+    <i class="k-key"></i>needs a key
+    <i class="k-off"></i>no connector
+  </span>
+</footer>
+<script type="module" src="/field.js"></script>
+</body>
+</html>

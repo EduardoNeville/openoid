@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8">
+<body><div id="stage"></div><pre id="out"></pre>
+<script>
+const N = 4456, ROWS = 40;
+const data = Array.from({length: N}, (_, i) => ({
+  id: `provider${i % 117}--endpoint_${i}`,
+  provider: `provider${i % 117}`,
+  price: (Math.random() * 0.05).toFixed(4),
+  category: ['scrapers','crypto','ecommerce','data','instagram'][i % 5],
+}));
+const out = [];
+const say = (k, v) => out.push(`RESULT ${k}=${v}`);
+const stage = document.getElementById('stage');
+const now = () => performance.now();
+const clear = () => { stage.textContent = ''; };
+
+// main-thread cost of one scroll step, measured as forced layout after a scroll
+function frameCost(scroller, steps = 30) {
+  const times = [];
+  for (let s = 0; s < steps; s++) {
+    const t0 = now();
+    scroller.scrollTop += 200;
+    void scroller.scrollHeight;          // force style + layout
+    void stage.getBoundingClientRect();  // force paint geometry
+    times.push(now() - t0);
+  }
+  times.sort((a, b) => a - b);
+  const p = (q) => times[Math.min(times.length - 1, Math.floor(times.length * q))].toFixed(2);
+  return { p50: p(0.5), p95: p(0.95) };
+}
+
+// ---------- 1. plain DOM: all rows
+clear();
+const s1 = document.createElement('div');
+s1.style.cssText = 'height:600px;overflow:auto';
+const t0 = now();
+let html = '';
+for (const r of data) html += `<div class="row"><span>${r.id}</span><span>${r.provider}</span><span>$${r.price}</span><span>${r.category}</span></div>`;
+s1.innerHTML = html;
+const buildPlain = now() - t0;
+stage.appendChild(s1);
+void s1.scrollHeight;
+say('plain_nodes', s1.children.length);
+say('plain_build_ms', buildPlain.toFixed(1));
+const f1 = frameCost(s1);
+say('plain_frame_p50_ms', f1.p50);
+say('plain_frame_p95_ms', f1.p95);
+
+// ---------- 2. virtualised: 40 rows in DOM, recycled on scroll
+clear();
+const s2 = document.createElement('div');
+s2.style.cssText = 'height:600px;overflow:auto;position:relative';
+const spacer = document.createElement('div');
+spacer.style.height = (N * 28) + 'px';
+const win = document.createElement('div');
+win.style.cssText = 'position:absolute;top:0;left:0;right:0';
+s2.append(spacer, win);
+stage.appendChild(s2);
+const t1 = now();
+function renderWindow() {
+  const start = Math.floor(s2.scrollTop / 28);
+  let h = '';
+  for (let i = start; i < Math.min(N, start + ROWS); i++) {
+    const r = data[i];
+    h += `<div class="row" style="height:28px"><span>${r.id}</span><span>${r.provider}</span><span>$${r.price}</span><span>${r.category}</span></div>`;
+  }
+  win.style.transform = `translateY(${start * 28}px)`;
+  win.innerHTML = h;
+}
+renderWindow();
+const buildVirt = now() - t1;
+say('virt_nodes', win.children.length);
+say('virt_build_ms', buildVirt.toFixed(1));
+const f2 = frameCost(s2);
+say('virt_frame_p50_ms', f2.p50);
+say('virt_frame_p95_ms', f2.p95);
+
+// ---------- 3. canvas: one draw
+clear();
+const cv = document.createElement('canvas');
+cv.width = 900; cv.height = 600;
+stage.appendChild(cv);
+const ctx = cv.getContext('2d');
+const t2 = now();
+ctx.font = '12px monospace';
+ctx.fillStyle = '#000';
+for (let i = 0; i < N; i++) ctx.fillText(`${data[i].id} ${data[i].provider} $${data[i].price}`, 8, (i % 600) + 12);
+const canvasDraw = now() - t2;
+say('canvas_draw_ms', canvasDraw.toFixed(1));
+
+// ---------- 4. feature detection
+const sup = (p, v) => (CSS.supports ? CSS.supports(p, v) : false);
+say('feat_has', String(sup('selector(:has(*))')));
+say('feat_subgrid', String(sup('grid-template-columns', 'subgrid')));
+say('feat_container', String(sup('container-type', 'inline-size')));
+say('feat_view_transitions', String(typeof document.startViewTransition === 'function'));
+say('feat_scroll_timeline', String(sup('animation-timeline', 'scroll()')));
+say('feat_popover', String(typeof HTMLElement.prototype.showPopover === 'function'));
+say('feat_dialog', String(typeof HTMLDialogElement === 'function'));
+say('feat_focus_visible', String(sup('selector(:focus-visible)')));
+
+// ---------- 5. client-side search cost over 4456 rows
+const t3 = now();
+const q = 'insta';
+let hits = 0;
+for (const r of data) if (r.id.includes(q) || r.provider.includes(q) || r.category.includes(q)) hits++;
+say('client_search_ms', (now() - t3).toFixed(2));
+say('client_search_hits', hits);
+
+document.getElementById('out').textContent = out.join('\n');
+</script>
