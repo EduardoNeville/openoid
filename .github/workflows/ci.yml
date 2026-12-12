@@ -33,3 +33,6 @@ jobs:
 
       - name: Connector executor
         run: node test/executor.test.mjs
+
+      - name: MCP directory (public servers only)
+        run: node test/mcp-servers.test.mjs

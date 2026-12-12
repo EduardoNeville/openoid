@@ -13,7 +13,9 @@ COPY src ./src
 COPY public ./public
 COPY data/catalog.json ./data/catalog.json
 COPY data/catalog.local.json ./data/catalog.local.json
-COPY data/mcp-servers.json ./data/mcp-servers.json
+# /app/data is a named volume, so an image copy there would be shadowed after
+# first boot; the entrypoint refreshes the volume copy from this seed instead.
+COPY data/mcp-servers.json ./seed/mcp-servers.json
 COPY deploy/entrypoint.sh /usr/local/bin/openoid-entrypoint
 
 # The named volume mounted at /app/data inherits this ownership when it is first created.

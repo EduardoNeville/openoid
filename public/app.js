@@ -706,9 +706,8 @@ function mcpConnectText(entry) {
       for (const [name, value] of Object.entries(c.env)) lines.push(`env ${name}=${value}`);
     }
   }
-  if (!lines.length && c.managed_by) lines.push(`managed by ${c.managed_by}`);
   if (c.note) lines.push(`# ${c.note}`);
-  return lines.join('\n') || 'managed by OpenBot';
+  return lines.join('\n');
 }
 
 function mcpTools(entry) {
@@ -720,15 +719,10 @@ function mcpTools(entry) {
 
 async function viewMcp() {
   const { items } = await api('/public/v1/mcp-servers');
-  const publicCount = items.filter((s) => s.visibility === 'public').length;
-  const localCount = items.length - publicCount;
   setStatus(`${num(items.length)} MCP servers`);
 
   const cards = items.map((s, i) => {
     const n = String(i + 1).padStart(2, '0');
-    const vis = s.visibility === 'public'
-      ? '<span class="badge good">public</span>'
-      : '<span class="badge warn">local</span>';
     const transport = `<span class="badge conn">${esc(s.transport)}</span>`;
     const links = [
       external(s.docs_url, 'docs'),
@@ -741,7 +735,7 @@ async function viewMcp() {
           <h2 class="mcp-name">${esc(s.name)}</h2>
           <div class="mono small muted">${esc(s.id)}</div>
         </div>
-        <div class="badge-row">${vis} ${transport}</div>
+        <div class="badge-row">${transport}</div>
       </div>
       <p class="muted small mcp-desc">${esc(s.description)}</p>
       <div class="split">
@@ -764,11 +758,9 @@ async function viewMcp() {
   return `<header class="page-head">
     <div class="eyebrow">Directory / MCP</div>
     <h1 class="page-title">MCP servers</h1>
-    <p class="lede">Servers that give an agent tools. Public entries can be reached from here; local entries run only on this host and are listed for discovery. Priced HTTP endpoints live in the <a href="/">marketplace</a>.</p>
+    <p class="lede">Servers that give an agent tools. Priced HTTP endpoints live in the <a href="/">marketplace</a>.</p>
     <div class="stats compact">
       <div class="stat"><div class="n">${num(items.length)}</div><div class="l">servers</div></div>
-      <div class="stat"><div class="n">${num(publicCount)}</div><div class="l">public</div></div>
-      <div class="stat"><div class="n">${num(localCount)}</div><div class="l">local</div></div>
     </div>
   </header>
   ${cards || '<div class="panel empty"><p>No MCP servers listed.</p></div>'}`;

@@ -66,8 +66,8 @@ dependency-free: no build step, external fonts or assets.
 | `src/executor.mjs` | the generic HTTP connector: request building, auth, SSRF guard, caps |
 | `src/providers.config.mjs` | per-provider `base_url` / auth scheme / path rewrite |
 | `data/catalog.local.json` | curated endpoints outside the harvest (MobyRick) |
-| `data/mcp-servers.json` | MCP directory seed: public and local servers |
-| `src/mcp-directory.mjs` | validates and filters the MCP directory |
+| `data/mcp-servers.json` | MCP directory seed: public MCP servers only |
+| `src/mcp-directory.mjs` | validates and searches the public MCP directory |
 | `src/schema.mjs` | flattens ODP parameter groups into one enforceable input schema |
 | `src/ingest.mjs` | loads `data/catalog.json` into SQLite (tombstones stale rows) |
 | `tools/harvest-odp.mjs` | harvests the catalog from monid's ODP API |
@@ -151,15 +151,12 @@ Without `OPENOID_API_KEY` it falls back to the demo key in `data/demo-key.txt`.
 
 ## MCP directory
 
-`/mcp` lists MCP servers you can attach to an agent, separate from the priced
-endpoint catalog. The seed is `data/mcp-servers.json`; `GET /public/v1/mcp-servers`
-serves it and `GET /public/v1/mcp-servers/{id}` serves one entry. Filters:
-`visibility=public|local` and `q=`.
-
-- **public:** MobyRick.
-- **local (listed, not remotely executable):** Voicebox at `127.0.0.1:17493/mcp`,
-  Openoid's own stdio server, and OpenBot's `pi-web-access`, `local-gpu` and
-  `computer_use`.
+`/mcp` lists public MCP servers you can attach to an agent, separate from the
+priced endpoint catalog. The seed is `data/mcp-servers.json`;
+`GET /public/v1/mcp-servers` serves it and `GET /public/v1/mcp-servers/{id}`
+serves one entry. Only public MCP servers are listed: there is no visibility
+filter (`q=` is the only one), and local/loopback tools are deliberately
+excluded. MobyRick is the only entry.
 
 MobyRick is also a first-class marketplace provider: seven credential-free HTTP
 endpoints in `data/catalog.local.json` (the six MCP proxy routes plus

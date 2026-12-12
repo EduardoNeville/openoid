@@ -1,8 +1,18 @@
 import http from 'node:http';
 import { readFile, writeFile, stat, chmod } from 'node:fs/promises';
+<<<<<<< HEAD
+import { createHash } from 'node:crypto';
+import { resolve, extname, dirname, join } from 'node:path';
+import { open, createAccount, topUp, newKey } from './db.mjs';
+||||||| 0bc962a
+import { createHash } from 'node:crypto';
+import { resolve, extname } from 'node:path';
+import { open, createAccount, topUp } from './db.mjs';
+=======
 import { createHash, randomUUID } from 'node:crypto';
 import { resolve, extname } from 'node:path';
 import { open, createAccount, topUp } from './db.mjs';
+>>>>>>> ui/v3
 import * as core from './core.mjs';
 import { ENDPOINTS, PROVIDERS, CATEGORIES } from './catalog.mjs';
 import { ingestLocal } from './ingest.mjs';
@@ -13,7 +23,7 @@ const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
 const DB_PATH = process.env.OPENOID_DB || 'data/openoid.db';
 const PUBLIC_DIR = resolve('public');
-const DEMO_FILE = 'data/demo-key.txt';
+const DEMO_FILE = join(dirname(DB_PATH), 'demo-key.txt');
 const DEMO_CAP_MICROS = 10_000_000;
 const ALLOW_SIGNUP = process.env.OPENOID_ALLOW_SIGNUP !== '0';
 const SIGNUP_TRIAL_MICROS = 500_000;
@@ -34,7 +44,18 @@ async function ensureDemoAccount() {
     demoKey = key;
     return key;
   }
-  const created = createAccount(db, { email: 'demo@local', balanceMicros: 1_000_000, prefix: 'ok' });
+  // A checkout or backup can carry the key without the account (and vice versa):
+  // rotate the deliberately public demo key instead of failing boot on the unique email.
+  const existing = db.prepare('select id from accounts where email = ?').get('demo@local');
+  let created;
+  if (existing) {
+    const rotated = newKey('ok');
+    db.prepare('update accounts set key_hash = ?, key_prefix = ? where id = ?')
+      .run(hash(rotated), rotated.slice(0, 10), existing.id);
+    created = { key: rotated };
+  } else {
+    created = createAccount(db, { email: 'demo@local', balanceMicros: 1_000_000, prefix: 'ok' });
+  }
   demoKey = created.key;
   await writeFile(DEMO_FILE, created.key + '\n', { mode: 0o600 });
   await chmod(DEMO_FILE, 0o600).catch(() => {});
@@ -276,11 +297,7 @@ async function handleApi(req, res, url) {
     return send(res, 200, { count: items.length, items });
   }
   if (p === '/public/v1/mcp-servers' && method === 'GET') {
-    const visibility = url.searchParams.get('visibility');
-    if (visibility && !['public', 'local'].includes(visibility)) {
-      return fail(res, 400, 'invalid_visibility', 'visibility must be public or local');
-    }
-    const items = listMcpServers({ visibility, q: url.searchParams.get('q') || '' });
+    const items = listMcpServers({ q: url.searchParams.get('q') || '' });
     return send(res, 200, { count: items.length, items });
   }
   if (p.startsWith('/public/v1/mcp-servers/') && method === 'GET') {
