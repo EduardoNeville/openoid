@@ -38,7 +38,9 @@ is an audit trail; nothing is charged for it.
 
 ## Use it
 
-MCP over stdio, four tools:
+MCP over stdio, four tools. The server is a thin client of the hosted API at
+`https://openoid.eduardoneville.com`, so a key minted there is all the setup it
+needs:
 
 ```json
 {
@@ -46,13 +48,15 @@ MCP over stdio, four tools:
     "openoid": {
       "command": "node",
       "args": ["/path/to/openoid/src/mcp.mjs"],
-      "env": { "OPENOID_API_KEY": "ok_..." }
+      "env": { "OPENOID_API_KEY": "ok_...", "OPENOID_ORIGIN": "https://openoid.eduardoneville.com" }
     }
   }
 }
 ```
 
-A key is free and anonymous: `POST /v1/keys` with `{}` or `{"email":"you@example.com"}`.
+`OPENOID_API_KEY` is required; `OPENOID_ORIGIN` is optional and defaults to the
+hosted origin above. A key is free and anonymous: `POST /v1/keys` with `{}` or
+`{"email":"you@example.com"}`.
 
 REST:
 
@@ -216,7 +220,7 @@ credential: `TIKHUB_API_TOKEN`, `ANYAPI_KEY`, `DATAFORSEO_*`, `APIFY_TOKEN`, …
 | `src/db.mjs` | SQLite schema, transactions, key and password hashing, sessions |
 | `src/docs.mjs` | `/llms.txt`, `/llms-full.txt`, `/SKILL.md`, `/openapi.json` |
 | `src/server.mjs` | HTTP and the UI |
-| `src/mcp.mjs` | stdio MCP server (`discover`, `inspect`, `run`, `runs`) |
+| `src/mcp.mjs` | stdio MCP server (`discover`, `inspect`, `run`, `runs`), a client of the hosted REST API |
 | `public/` | the web UI, static HTML/CSS/JS, no build step |
 | `docs/publish.md` | the publisher contract |
 | `test/` | assert-based offline suites |

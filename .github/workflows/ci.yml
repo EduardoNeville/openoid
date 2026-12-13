@@ -46,6 +46,9 @@ jobs:
       - name: Machine-readable docs (canonical origin, no IPs)
         run: node test/docs.test.mjs
 
+      - name: MCP server is a client of the hosted API
+        run: node test/mcp-client.test.mjs
+
       - name: BYOK crypto and routes
         env:
           # Test seed only: any 64 hex characters derive the sealing key.
