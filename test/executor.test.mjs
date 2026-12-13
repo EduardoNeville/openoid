@@ -163,4 +163,4 @@ for (const [id, conf] of Object.entries(PROVIDER_CONFIG)) {
   if (conf.auth.in !== 'none') assert.ok(conf.auth.env, `${id} auth names an env var`);
 }
 
-console.log(`executor ok — ${Object.keys(PROVIDER_CONFIG).length} providers configured, fetch stubbed`);
+console.log(`executor ok - ${Object.keys(PROVIDER_CONFIG).length} providers configured, fetch stubbed`);

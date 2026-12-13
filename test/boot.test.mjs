@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, copyFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -94,4 +94,65 @@ try {
   rmSync(DIR, { recursive: true, force: true });
 }
 
-console.log('boot ok — server.mjs loads, binds, and serves / /llms.txt /openapi.json /public/v1/stats');
+// The shell carries {{TITLE}}/{{DESCRIPTION}}/{{CANONICAL}}. Serve a stand-in
+// public/index.html that has them and check one file answers per-route SEO.
+const SEO_DIR = mkdtempSync(join(tmpdir(), 'openoid-seo-'));
+const SEO_DB = join(SEO_DIR, 'openoid.db');
+mkdirSync(join(SEO_DIR, 'public'));
+mkdirSync(join(SEO_DIR, 'data'));
+copyFileSync(join(ROOT, 'data/catalog.local.json'), join(SEO_DIR, 'data/catalog.local.json'));
+writeFileSync(join(SEO_DIR, 'public/index.html'), [
+  '<!doctype html><html><head>',
+  '<title>{{TITLE}}</title>',
+  '<meta name="description" content="{{DESCRIPTION}}" />',
+  '<link rel="canonical" href="{{CANONICAL}}" />',
+  '</head><body><main id="app">shell</main></body></html>',
+].join('\n'));
+
+let seoChild;
+try {
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  seoChild = spawn(process.execPath, [join(ROOT, 'src/server.mjs')], {
+    cwd: SEO_DIR,
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', OPENOID_DB: SEO_DB },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let seoLogs = '';
+  seoChild.stdout.on('data', (c) => { seoLogs += c; });
+  seoChild.stderr.on('data', (c) => { seoLogs += c; });
+  const deadline = Date.now() + 20_000;
+  let up = false;
+  while (!up && Date.now() < deadline) {
+    try {
+      if ((await fetch(`${base}/health`)).ok) up = true;
+    } catch { /* still starting */ }
+    if (!up) await sleep(150);
+  }
+  assert.ok(up, `the server started with a placeholder shell:\n${seoLogs.slice(-800)}`);
+
+  const docs = await fetch(`${base}/docs`);
+  const docsHtml = await docs.text();
+  assert.equal(docs.status, 200, 'GET /docs is 200');
+  assert.match(docsHtml, /<title>Openoid docs/, '/docs gets its own title');
+  assert.match(docsHtml, /rel="canonical" href="https:\/\/openoid\.eduardoneville\.com\/docs"/, '/docs gets its own canonical');
+  assert.match(docsHtml, /<meta name="description" content="Mint a free anonymous key/, '/docs gets its own description');
+  assert.doesNotMatch(docsHtml, /\{\{/, 'no placeholder survives the render');
+
+  const gone = await fetch(`${base}/mcp`);
+  assert.equal(gone.status, 410, 'GET /mcp is 410');
+  assert.match(await gone.text(), /<title>Gone<\/title>/, 'a removed page says Gone');
+
+  const missing = await fetch(`${base}/no-such-page`);
+  assert.equal(missing.status, 404, 'an unknown page is 404');
+  assert.match(await missing.text(), /<title>Not found<\/title>/, 'an unknown page says Not found');
+  console.log('✓ placeholder shell renders a per-route title, description, canonical and status');
+} finally {
+  if (seoChild) {
+    seoChild.kill('SIGTERM');
+    await Promise.race([once(seoChild, 'exit'), sleep(3000)]);
+  }
+  rmSync(SEO_DIR, { recursive: true, force: true });
+}
+
+console.log('boot ok - server.mjs loads, binds, and serves / /llms.txt /openapi.json /public/v1/stats, and renders the shell per route');
