@@ -133,21 +133,23 @@ same at 240 ms. Appendix in `research/08-framer-raycast.md` if the sheet ever fe
 ## 6. The load sequence (one clock, zero CLS)
 
 Heights are already reserved by static layout; only `opacity`/`transform` move. Measured baseline:
-first card at y=620, first paint 752 ms.
+first card at y=620, first paint 752 ms, app swap at ~500 ms on localhost.
 
-| t (ms) | element | motion | done by |
-| 0 | `p.eyebrow` | opacity 0→1, 150 ms | 150 |
-| 40 | `h1#landing-title` | 4 words land, 30 ms stagger, `translateY(20%)`+opacity, 1 s `--ease-house` | 340 |
-| 110 | `header.top::after` rule | `scaleX(0→1)`, 240 ms `--ease-settle` | 350 |
-| 190 | `p.landing-statement` | opacity + 6 px rise, 220 ms | 410 |
-| 300 | `.landing-cta` | opacity + 4 px rise, 180 ms | 480 |
-| 420 | `.desk` search | opacity only — **input tappable at 420** | 540 |
-| 560 | first `.card` | enter-rise 200 ms, `--t-base` | **760** |
-| 600 | proof line | `flicker-temp` power-on, 900 ms, once | 1500 |
+Shipped at 240 ms per element on a five-rung ladder (the 760 ms word-split in the first draft was
+cut in implementation: the SPA replaces the server-rendered hero on its first render, so a long
+sequence either gets truncated or replays — measured, not assumed).
 
-Last content paint ≤ 760 ms, well inside Linear's 3.6 s and Vercel's 2.4 s. Everything after the fold:
-no entrance at all (law 2).
+| delay | element | motion | done by |
+| 0 | `p.eyebrow` | opacity + 6 px rise, 240 ms `--ease-enter` | 240 |
+| 40 | `h1#landing-title` | same, one element not per word | 280 |
+| 90 | `p.landing-statement` | same | 330 |
+| 130 | `.landing-cta` | same — both buttons tappable at 130 | 370 |
+| 160 | `.desk` search | same — **input tappable at 160** | 400 |
+| 0–180 | `.grid > .card`, 12 ms × `--i` capped at 15 | 240 ms rise, `backwards` fill | 420 |
+| 500 | shell → app swap | 220 ms view-transition crossfade | 720 |
 
+The sequence runs on the *shell*; the app's first render sets `data-entered` so the replacement nodes
+never replay it, and the swap itself is the P0 crossfade rather than a hard cut.
 Alternative orders, if the feel is wrong: **ledger-first** (data at t=0, copy fades behind it — right
 for returning users, wrong for a stranger); **print-then-ink** (rules draw first, text 120 ms later —
 most literal, slowest to legible); **no stagger** (one 160 ms fade — confident, cheap, loses the
@@ -172,8 +174,8 @@ construction that a radius change would fight. Revisit only if the scroll-fade r
 ### Band B — the statement (57 → 564 px)
 
 | effect | hook | recipe | cost |
-| Hero sequence | table above | 8 `<span>`s in the h1, `--i` inline, one keyframe | 400 B |
-| Rule draw | `header.top::after` is shared; the *statement* rule is `.landing-cta`'s neighbour | `scaleX` origin-left, 240 ms | 40 B |
+| Hero sequence | `.landing` children (shell + app render) | five-rung ladder, 240 ms each, gated `html:not([data-entered])` so a re-render cannot replay it | 500 B |
+| Rule draw | `header.top::after` | P2: `scaleX` origin-left, 240 ms | 40 B |
 | Proof-line power-on | `.mini-stats` on `/`, or the eyebrow | Palantir's `flicker-temp` keyframe verbatim, 900 ms, delay 600 | 500 B |
 | Gradient-clipped second line | `h1 em` | `background-clip:text` ink→62 % | 60 B |
 | Counted total *(once, phase 3)* | `.stat .n` | digit roll on last 1–2 wheels, 350 ms `--ease-snap`, only when the value actually changes | 25 lines JS |
@@ -219,9 +221,10 @@ which is our warning: ship it live or do not ship it.
 endpoint page in place — the same object, transformed, which is the printed-page metaphor made
 literal (a card is set into a page).
 
-Timing: 220 ms total, `--ease-house`; skip entirely under reduce; never on first paint; never on
-`popstate` scroll restoration. Linear's frame-settle `clip-path` idea is rejected: `clip-path` is a
-paint op and this host has SwiftShader.
+Timing: 220 ms total, `--ease-house`; skipped entirely under reduce; never on `popstate` scroll
+restoration. It *does* run on the first paint — implementation changed the draft's rule because the
+shell→app swap is otherwise a hard cut at ~500 ms (measured) that both hides the shell's FAQ block and
+snaps the hero. No `clip-path` (Linear's frame-settle idea is rejected: paint op, SwiftShader).
 
 ## 9. What never moves
 

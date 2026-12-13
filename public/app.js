@@ -188,7 +188,7 @@ function kindBadge(e) {
 function card(e, provMap, index) {
   const p = provMap?.get(e.provider_id);
   const tags = (Array.isArray(e.tags) ? e.tags : []).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
-  return `<article class="card">
+  return `<article class="card" style="--i:${Math.min((index || 1) - 1, 15)}">
     <div class="card-no" aria-hidden="true">${String(index).padStart(3, '0')}</div>
     <div class="card-body">
       <div class="provider">${kindBadge(e)} <a href="/p/${enc(e.provider_id)}">${esc(p?.name || e.provider_id)}</a><a class="cat-link" href="/c/${enc(e.category)}"><span class="sep">/</span>${esc(e.category)}</a></div>
@@ -989,13 +989,19 @@ async function render() {
     // Continuity is one 220 ms crossfade, and only on a real route change: never on
     // the first paint, never for pagination, search or a tab re-render of this path.
     const swap = () => {
+      // The server-rendered shell already ran the hero sequence; this first paint
+      // replaces those nodes, so mark the document entered once and never remove it.
+      if (lastPath === null) document.documentElement.setAttribute('data-entered', '');
       app.innerHTML = html;
       paintAccountLink();
       // A #section jump also fires popstate; leave the browser's scroll position alone.
       if (!location.hash) window.scrollTo(0, 0);
       lastPath = path;
     };
-    const animate = lastPath !== null && path !== lastPath
+    // Continuity is one 220 ms crossfade on a real route change. It also covers the
+    // first paint, where the app replaces the shell's hero mid-sequence: without it
+    // the incoming hero snaps from partial opacity to full.
+    const animate = (lastPath === null || path !== lastPath)
       && typeof document.startViewTransition === 'function'
       && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!animate) swap();

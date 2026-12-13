@@ -28,6 +28,14 @@
   --mono: "SFMono-Regular", "Liberation Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
 }
 
+/* One clock for the page: durations and easings (design/14 §5). */
+:root {
+  --t-micro: 90ms; --t-quick: 160ms; --t-base: 240ms; --t-slow: 420ms;
+  --ease-enter: cubic-bezier(.16,.84,.44,1); --ease-exit: cubic-bezier(.4,0,1,1);
+  --ease-settle: cubic-bezier(.34,1.16,.64,1); --ease-snap: cubic-bezier(.2,.8,.2,1);
+  --ease-house: cubic-bezier(.22,1,.36,1); --motion: 1;
+}
+
 :root[data-theme="night"] {
   color-scheme: dark;
   --paper: #0f1620;
@@ -146,6 +154,7 @@ header nav a.active { color: var(--accent); border-bottom-color: var(--accent); 
   background: transparent; border: 1px solid var(--line-strong); color: var(--muted);
   border-radius: 0; padding: 5px 8px; font-family: var(--mono);
   font-size: 9px; letter-spacing: .1em; text-transform: uppercase; font-weight: 400;
+  transition: transform var(--t-micro) var(--ease-snap);
 }
 .theme-toggle:hover { color: var(--ink); border-color: var(--ink); background: transparent; }
 .gh-link {
@@ -258,6 +267,7 @@ p.lede { color: var(--muted); font-size: 17px; line-height: 1.55; max-width: 58c
   border-color: var(--accent);
   padding: 0 22px; font-family: var(--mono); font-size: 10px;
   letter-spacing: .12em; text-transform: uppercase;
+  transition: transform var(--t-micro) var(--ease-snap);
 }
 .search button:hover { background: var(--ink); border-color: var(--ink); }
 
@@ -629,6 +639,24 @@ footer::before { content: ""; position: absolute; top: 4px; left: 0; right: 0; h
     mix-blend-mode: normal;
   }
 }
+/* Typesetting: arrival only, one clock, five rungs; gated so the SPA's
+   re-render cannot replay it. `backwards` fills only before the delay, so a
+   finished element owns its own style and no animation lingers in effect. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-entered]) .landing .eyebrow,
+  html:not([data-entered]) .landing h1,
+  html:not([data-entered]) .landing-statement,
+  html:not([data-entered]) .landing-cta,
+  html:not([data-entered]) .landing .desk { animation: hero-in 240ms var(--ease-enter) backwards; }
+  html:not([data-entered]) .landing h1 { animation-delay: 40ms; }
+  html:not([data-entered]) .landing-statement { animation-delay: 90ms; }
+  html:not([data-entered]) .landing-cta { animation-delay: 130ms; }
+  html:not([data-entered]) .landing .desk { animation-delay: 160ms; }
+  .grid > .card { animation: card-in var(--t-base) var(--ease-enter) backwards; animation-delay: calc(var(--i, 0) * 12ms); }
+}
+/* No `to` block: the last frame is the element's own style. */
+@keyframes hero-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes card-in { from { opacity: 0; transform: translateY(6px); } }
 @media print {
   header.top, footer, .desk, .subjects, .pager, .theme-toggle { display: none; }
   body { background: #fff; }
@@ -650,7 +678,9 @@ footer::before { content: ""; position: absolute; top: 4px; left: 0; right: 0; h
   border: 1px solid var(--ink); background: transparent; color: var(--ink);
   font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
   text-transform: uppercase; white-space: nowrap;
+  transition: transform var(--t-micro) var(--ease-snap);
 }
+.landing-btn:active, .search button:active, .theme-toggle:active { transform: scale(.97); }
 .landing-btn:hover { background: var(--wash); text-decoration: none; }
 .landing-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--paper); }
 .landing-btn.primary:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
