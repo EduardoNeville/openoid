@@ -1,4 +1,4 @@
-// Openoid web UI — plain ES module, no build step.
+// Openoid web UI, plain ES module, no build step.
 // Every list is filtered and paginated on the server: the DOM holds at most
 // PAGE_SIZE cards no matter how large the catalog grows. Nested quotes and
 // API strings always go through esc(); the catalog is untrusted input.
@@ -43,7 +43,7 @@ const num = (n) => {
   return Number.isFinite(v) ? v.toLocaleString('en-US') : '0';
 };
 const money = (micros) => {
-  if (micros === null || micros === undefined || micros === '' || !Number.isFinite(Number(micros))) return '—';
+  if (micros === null || micros === undefined || micros === '' || !Number.isFinite(Number(micros))) return '-';
   const v = Number(micros);
   return v === 0 ? 'free' : `$${(v / 1e6).toFixed(4)}`;
 };
@@ -58,7 +58,7 @@ const priceLabel = (e) => {
 };
 const ago = (iso) => {
   const t = new Date(iso).getTime();
-  if (!Number.isFinite(t)) return '—';
+  if (!Number.isFinite(t)) return '-';
   const s = Math.max(1, Math.round((Date.now() - t) / 1000));
   if (s < 60) return `${s}s ago`;
   if (s < 3600) return `${Math.round(s / 60)}m ago`;
@@ -377,7 +377,7 @@ function landing(stats) {
       <div class="landing-copy">
         <p class="eyebrow">Openoid · open-source MCP marketplace</p>
         <h1 id="landing-title">An open-source marketplace for <em>MCP servers, hosted for you.</em></h1>
-        <p class="landing-statement">Publish your MCP server and we host it. Everyone else gets one key for every tool in the catalog — free to use.</p>
+        <p class="landing-statement">Publish your MCP server and we host it. Everyone else gets one key for every tool in the catalog. Free to use.</p>
         <p class="landing-distinct">Some tools need the provider's own account: bring your own key, pay the provider directly, never us.</p>
         <div class="landing-cta">
           <a class="landing-btn primary" href="#marketplace">Browse the catalog</a>
@@ -423,7 +423,7 @@ function landing(stats) {
     <div class="landing-run">
       <div>
         <h2>Two calls, no SDK</h2>
-        <p>Look up an endpoint, then run it with your key. Free to use — BYOK only where a provider needs its own account.</p>
+        <p>Look up an endpoint, then run it with your key. Free to use, BYOK only where a provider needs its own account.</p>
       </div>
       <pre class="curl"><code>${esc(RUN_CURL)}</code></pre>
     </div>
@@ -702,7 +702,7 @@ async function viewEndpoint(id) {
           <form id="runform" data-endpoint="${esc(e.id)}" data-provider="${esc(providerName)}" data-price="${esc(e.price_micros)}" data-schema="${esc(encodeURIComponent(JSON.stringify(schema)))}">
             ${entries.length
               ? `<div class="fields">${fields}</div>`
-              : '<div class="notice">No input required — this endpoint runs with an empty object.</div>'}
+              : '<div class="notice">No input required: this endpoint runs with an empty object.</div>'}
             <div class="row run-actions">
               <button type="submit" id="runbtn">Run · ${priceLabel(e)}</button>
               <span class="small muted">${KEY ? 'using your key' : 'using the shared demo key'}</span>
@@ -741,9 +741,9 @@ async function viewRuns() {
         <td data-label="endpoint"><a href="/e/${enc(r.endpoint_id)}">${esc(r.endpoint_id)}</a></td>
         <td data-label="status" class="${r.status === 'ok' ? 'ok' : r.status === 'error' ? 'err' : 'run'}">${esc(r.status)}</td>
         <td data-label="cost">${r.status === 'ok' ? 'free' : 'not charged'}</td>
-        <td data-label="ms">${r.elapsed_ms ?? '—'}</td>
+        <td data-label="ms">${r.elapsed_ms ?? '-'}</td>
         <td data-label="when">${ago(r.created_at)}</td>
-      </tr>`).join('') || '<tr class="empty-row"><td colspan="6" class="muted">no runs yet — run an endpoint from the marketplace</td></tr>'}</tbody>
+      </tr>`).join('') || '<tr class="empty-row"><td colspan="6" class="muted">no runs yet. Run an endpoint from the marketplace</td></tr>'}</tbody>
     </table></div>`;
 }
 
@@ -877,7 +877,7 @@ async function viewDocs() {
   return `<header class="page-head">
       <div class="eyebrow">Manual / REST + MCP</div>
       <h1 class="page-title">Docs</h1>
-      <p class="lede">Three calls, one key. Discover, inspect, run — over REST, or as MCP tools in any harness. Free to use, and the web UI uses the same public API.</p>
+      <p class="lede">Three calls, one key: discover, inspect, run, over REST or as MCP tools in any harness. Free to use, and the web UI uses the same public API.</p>
     </header>
     <div class="panel" style="margin-top:18px">
       <h2 class="panel-title">1. Get a key</h2>
@@ -924,7 +924,7 @@ curl -s '${esc(o)}/public/v1/categories'</pre>
       <h2 class="panel-title">How a run works</h2>
       <ul class="small muted" style="margin:0;padding-left:18px;line-height:1.9">
         <li>Openoid is free: no markup, no subscription. Where the catalog prints a price it is what the provider charges you.</li>
-        <li>Some tools need the provider's own account — bring your own key and pay that provider directly.</li>
+        <li>Some tools need the provider's own account: bring your own key and pay that provider directly.</li>
         <li>Inputs are validated against each endpoint's JSON Schema before execution, and a failed run is never charged.</li>
         <li><code>Idempotency-Key</code> makes a retry return the original run instead of running twice.</li>
         <li>URL-fetching endpoints refuse private, loopback, link-local and metadata addresses.</li>
@@ -956,7 +956,7 @@ async function viewFree() {
       <h2 class="panel-title">The three states a tool can be in</h2>
       <ul class="page-list">
         <li><strong>Runs here with our credentials.</strong> ${hosted} need no account of yours at all: call them with your Openoid key and nothing else.</li>
-        <li><strong>Needs the provider's own key — bring yours.</strong> Some upstreams only answer account holders. Add your own key for that provider and you pay them directly; Openoid takes no cut of it.</li>
+        <li><strong>Needs the provider's own key: bring yours.</strong> Some upstreams only answer account holders. Add your own key for that provider and you pay them directly; Openoid takes no cut of it.</li>
         <li><strong>Your key never leaves the instance.</strong> Provider keys are sealed at rest with AES-256-GCM, opened in memory only for the call, and never returned by any endpoint.</li>
       </ul>
     </div>
@@ -986,19 +986,19 @@ async function viewPublish() {
   return `<header class="page-head">
       <div class="eyebrow">Contribute / publish</div>
       <h1 class="page-title">Publish your MCP server</h1>
-      <p class="lede">Publishers bring the MCP servers; we review them, host them, and their tools become one key away. Publishing is free — there is no listing fee and no revenue share to negotiate.</p>
+      <p class="lede">Publishers bring the MCP servers; we review them, host them, and their tools become one key away. Publishing is free: there is no listing fee and no revenue share to negotiate.</p>
     </header>
     <ol class="steps">
-      <li class="step"><span class="step-no">01</span><span class="step-name">Open a PR</span><span class="step-line">Add your MCP server entry — or open an issue with the same details if you would rather not write the file.</span></li>
+      <li class="step"><span class="step-no">01</span><span class="step-name">Open a PR</span><span class="step-line">Add your MCP server entry, or open an issue with the same details if you would rather not write the file.</span></li>
       <li class="step"><span class="step-no">02</span><span class="step-name">We review</span><span class="step-line">We check the transport, the tool list and how a harness authenticates, and ask for whatever is missing.</span></li>
-      <li class="step"><span class="step-no">03</span><span class="step-name">We host it</span><span class="step-line">Once merged, the server is listed in the MCP directory and runs here — one key away for every caller.</span></li>
+      <li class="step"><span class="step-no">03</span><span class="step-name">We host it</span><span class="step-line">Once merged, the server is listed in the MCP directory and runs here, one key away for every caller.</span></li>
     </ol>
     <div class="panel">
       <h2 class="panel-title">What we need from you</h2>
       <dl class="kv kv-prose">
         <dt>repository</dt><dd>where your server's source lives, plus a docs URL if it has one</dd>
         <dt>transport</dt><dd><code>stdio</code> or <code>http</code>, with the command, URL or headers a harness needs to connect</dd>
-        <dt>tools</dt><dd>each tool's name and one line on what it does — that list is what callers search</dd>
+        <dt>tools</dt><dd>each tool's name and one line on what it does: that list is what callers search</dd>
         <dt>provider key</dt><dd>whether it only works with a provider's own account, so we can list it as BYOK rather than host-only</dd>
         <dt>license</dt><dd>the license your server ships under, and whether it may be hosted here</dd>
       </dl>
@@ -1031,7 +1031,7 @@ async function viewAgents() {
   return `<header class="page-head">
       <div class="eyebrow">For agents / machine readers</div>
       <h1 class="page-title">Openoid for agents</h1>
-      <p class="lede">Openoid is an open-source, hosted marketplace for MCP servers: ${esc(size)}. Call it when you need live web data — scraping, page metadata, social, finance, enrichment, generative-AI data — instead of writing and maintaining that fetcher yourself.</p>
+      <p class="lede">Openoid is an open-source, hosted marketplace for MCP servers: ${esc(size)}. Call it when you need live web data (scraping, page metadata, social, finance, enrichment, generative-AI data) instead of writing and maintaining that fetcher yourself.</p>
     </header>
     <div class="panel">
       <h2 class="panel-title">Use Openoid when</h2>
@@ -1044,7 +1044,7 @@ async function viewAgents() {
     <div class="panel">
       <h2 class="panel-title">Write your own fetcher when</h2>
       <ul class="page-list">
-        <li>There is one known public URL, no auth and no rate limit — a direct <code>fetch</code> has fewer moving parts than any gateway.</li>
+        <li>There is one known public URL, no auth and no rate limit: a direct <code>fetch</code> has fewer moving parts than any gateway.</li>
         <li>You need a binary or a streaming response, or the data must never leave your own network.</li>
       </ul>
     </div>
@@ -1075,11 +1075,11 @@ GET  ${esc(o)}/public/v1/stats</pre>
     <div class="panel">
       <h2 class="panel-title">Machine-readable surface</h2>
       <ul class="page-list">
-        <li><a href="/llms.txt">/llms.txt</a> — the catalog summary written for a model reader.</li>
-        <li><a href="/llms-full.txt">/llms-full.txt</a> — everything in one file: the summary, the skill, the FAQ.</li>
-        <li><a href="/SKILL.md">/SKILL.md</a> — the skill file: when to call, which tools, what the answers look like.</li>
-        <li><a href="/openapi.json">/openapi.json</a> — the REST surface as OpenAPI.</li>
-        <li><a href="/docs">/docs</a> — the same calls for a human reader.</li>
+        <li><a href="/llms.txt">/llms.txt</a>, the catalog summary written for a model reader.</li>
+        <li><a href="/llms-full.txt">/llms-full.txt</a>, everything in one file: the summary, the skill, the FAQ.</li>
+        <li><a href="/SKILL.md">/SKILL.md</a>, the skill file: when to call, which tools, what the answers look like.</li>
+        <li><a href="/openapi.json">/openapi.json</a>, the REST surface as OpenAPI.</li>
+        <li><a href="/docs">/docs</a>, the same calls for a human reader.</li>
       </ul>
     </div>
     <div class="panel">
@@ -1110,7 +1110,7 @@ async function viewAbout() {
     <div class="panel">
       <h2 class="panel-title">The reasoning</h2>
       <div class="prose">
-        <p>Every agent eventually needs the same data: a page's metadata, a company's filings, a name resolved to an id, a video's transcript. Today each of those is a provider account, a different auth scheme and a client written for one tool. <strong>Openoid is one catalog over all of them</strong> — discover a tool, read its schema, run it with one key.</p>
+        <p>Every agent eventually needs the same data: a page's metadata, a company's filings, a name resolved to an id, a video's transcript. Today each of those is a provider account, a different auth scheme and a client written for one tool. <strong>Openoid is one catalog over all of them</strong>: discover a tool, read its schema, run it with one key.</p>
         <p>An open marketplace is the only version of that which can stay honest. The catalog, the router and this UI are <a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener noreferrer">MIT licensed on GitHub</a>, so anyone can read what a run does, and anyone can fork it. There is no tier where the useful parts live.</p>
         <p>We host it because that is the part that is work. Standing up a hundred provider accounts, keeping their credentials straight and holding the network plumbing together is a second job nobody asked for; publishers add their server once and callers get one key.</p>
       </div>
@@ -1118,7 +1118,7 @@ async function viewAbout() {
     <div class="panel">
       <h2 class="panel-title">Who publishes</h2>
       <div class="prose">
-        <p>Anyone with an MCP server. A publisher opens a pull request — or an issue — adding their server entry; we review the transport, the tools and the auth, then host it. That is the whole growth model: no sales team, no partner tier, no pay-to-list. <a href="/publish">Publish yours</a>.</p>
+        <p>Anyone with an MCP server. A publisher opens a pull request (or an issue) adding their server entry; we review the transport, the tools and the auth, then host it. That is the whole growth model: no sales team, no partner tier, no pay-to-list. <a href="/publish">Publish yours</a>.</p>
       </div>
     </div>
     <div class="panel">
@@ -1137,7 +1137,7 @@ async function viewAbout() {
         <dt>url fetches</dt><dd>refuse loopback, private, link-local, CGNAT and cloud-metadata addresses, <code>169.254.169.254</code> included</dd>
         <dt>input</dt><dd>validated against the endpoint's JSON Schema before any network call</dd>
         <dt>audit</dt><dd>every run logged with its endpoint, status and cost; a failed run is never charged</dd>
-        <dt>telemetry</dt><dd>none — no analytics, no third-party scripts, no external fonts or assets in this UI</dd>
+        <dt>telemetry</dt><dd>none: no analytics, no third-party scripts, no external fonts or assets in this UI</dd>
       </dl>
     </div>
     <section class="why" aria-labelledby="about-who">
@@ -1160,10 +1160,6 @@ async function viewAbout() {
         </article>
       </div>
     </section>
-    <div class="panel">
-      <h2 class="panel-title">Run your own copy</h2>
-      <p class="small muted" style="margin:0">Self-hosting is supported and documented in the repository: Node 22.5+, one SQLite file, your own provider credentials. <a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener noreferrer">EduardoNeville/openoid ↗</a></p>
-    </div>
     <nav class="landing-links" aria-label="Read more">
       <a href="/free">Free</a>
       <a href="/publish">Publish</a>
@@ -1215,11 +1211,11 @@ curl -s -X POST https://openoid.eduardoneville.com/v1/discover \\
     <div class="panel">
       <h2 class="panel-title">Reading the answer</h2>
       <dl class="kv kv-prose">
-        <dt>200</dt><dd>the run id, the output, and <code>cost_micros</code> — always <code>0</code> here; the catalog price is what the provider charges upstream</dd>
+        <dt>200</dt><dd>the run id, the output, and <code>cost_micros</code>, always <code>0</code> here; the catalog price is what the provider charges upstream</dd>
         <dt>400</dt><dd>input does not match the schema; <code>details.issues</code> names each field</dd>
-        <dt>401</dt><dd>missing or unknown key — mint one above; keys are free</dd>
+        <dt>401</dt><dd>missing or unknown key: mint one above; keys are free</dd>
         <dt>422</dt><dd>the tool itself failed, or its provider has no credential here; nothing was charged</dd>
-        <dt>429</dt><dd>rate limited — 120 requests per minute per IP, 240 for <code>/public/</code></dd>
+        <dt>429</dt><dd>rate limited: 120 requests per minute per IP; 240 for <code>/public/</code></dd>
       </dl>
     </div>
     <div class="panel">
@@ -1248,14 +1244,14 @@ curl -s -X POST https://openoid.eduardoneville.com/v1/discover \\
 // One title and description per route: a shared link should say what the page
 // is without the crawler having to run the router.
 const PAGES = {
-  '/': ['Openoid — an open-source marketplace for MCP servers, hosted for you', 'Publish your MCP server and we host it. One key for every tool in the catalog, free to use, BYOK only where a provider needs its own account.'],
-  '/free': ['Free — what Openoid costs (nothing)', 'Openoid is free: no subscription, no seat, no card, no markup. Some providers need your own key; you pay them directly, never us.'],
-  '/publish': ['Publish your MCP server — Openoid', 'Open a pull request or an issue with your MCP server entry. We review it, we host it, and your tools become one key away. Publishing is free.'],
-  '/agents': ['Openoid for agents — MCP server and REST for web-data tools', 'What Openoid is, when an agent should call it instead of writing its own fetcher, the MCP config block, and the REST endpoints.'],
-  '/docs': ['Docs — discover, inspect, run over REST or MCP', 'Three calls, one key: discover, inspect and run the Openoid catalog over REST, or as five MCP tools in any harness.'],
-  '/mcp': ['MCP servers — the Openoid directory', 'MCP servers hosted by Openoid, each one key away. Publish your server with a pull request or an issue.'],
-  '/about': ['About — why an open-source MCP marketplace', 'Why Openoid is an open marketplace, why we host it, who publishes, and the MIT license it ships under.'],
-  '/quickstart': ['Quickstart — key, discover, inspect, run', 'Mint a key, discover a tool, inspect its schema and run it. No SDK, no build step, nothing to pay.'],
+  '/': ['Openoid · an open-source marketplace for MCP servers, hosted for you', 'Publish your MCP server and we host it. One key for every tool in the catalog, free to use, BYOK only where a provider needs its own account.'],
+  '/free': ['Free · what Openoid costs (nothing)', 'Openoid is free: no subscription, no seat, no card, no markup. Some providers need your own key; you pay them directly, never us.'],
+  '/publish': ['Publish your MCP server · Openoid', 'Open a pull request or an issue with your MCP server entry. We review it, we host it, and your tools become one key away. Publishing is free.'],
+  '/agents': ['Openoid for agents · MCP server and REST for web-data tools', 'What Openoid is, when an agent should call it instead of writing its own fetcher, the MCP config block, and the REST endpoints.'],
+  '/docs': ['Docs · discover, inspect, run over REST or MCP', 'Three calls, one key: discover, inspect and run the Openoid catalog over REST, or as five MCP tools in any harness.'],
+  '/mcp': ['MCP servers · the Openoid directory', 'MCP servers hosted by Openoid, each one key away. Publish your server with a pull request or an issue.'],
+  '/about': ['About · why an open-source MCP marketplace', 'Why Openoid is an open marketplace, why we host it, who publishes, and the MIT license it ships under.'],
+  '/quickstart': ['Quickstart · key, discover, inspect, run', 'Mint a key, discover a tool, inspect its schema and run it. No SDK, no build step, nothing to pay.'],
 };
 
 function applyMeta(path) {
@@ -1329,7 +1325,7 @@ async function render() {
   } catch (err) {
     if (seq !== renderSeq) return;
     setStatus('error', 'error');
-    app.innerHTML = `<div class="notice bad"><strong>${esc(err.status || 'error')}</strong> · ${esc(err.message)}${err.status === 404 ? ' — <a href="/">back to the marketplace</a>' : ''}</div>`;
+    app.innerHTML = `<div class="notice bad"><strong>${esc(err.status || 'error')}</strong> · ${esc(err.message)}${err.status === 404 ? ', <a href="/">back to the marketplace</a>' : ''}</div>`;
   }
 }
 

@@ -37,7 +37,7 @@
 |--------|-----|--------|--------|
 | Quotable | `https://api.quotable.io/random` | **000 / connection failed** | DNS resolves but TCP connection refused / service appears down (tested 30s timeout) |
 | WorldTimeAPI | `https://worldtimeapi.org/api/timezone/Etc/UTC` | **000 / SSL error (curl code 35)** | TLS handshake failure; service may be deprecated or cert misconfigured |
-| ipapi.co | `https://ipapi.co/json` | **429 Rate Limited** | Returns `{"reason":"RateLimited","message":"Please sign up for a paid plan..."}` — free tier effectively gone |
+| ipapi.co | `https://ipapi.co/json` | **429 Rate Limited** | Returns `{"reason":"RateLimited","message":"Please sign up for a paid plan..."}`: free tier effectively gone |
 
 ---
 

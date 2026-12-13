@@ -2,7 +2,7 @@
 
 A copy-paste checklist for distribution. The canonical positioning is one sentence:
 **Openoid is the open-source marketplace for MCP servers: publish yours, we host it,
-one key, free to use.** Keep every listing on that line — no self-hosted headline, no
+one key, free to use.** Keep every listing on that line: no headline about running it yourself, no
 price tables, no "metered gateway".
 
 Everything below uses the same block. If a form asks for fewer fields, drop fields;
@@ -13,7 +13,7 @@ do not rewrite them.
     Title:       Openoid
     Tagline:     The open-source marketplace for MCP servers
     Description: Openoid is the open-source marketplace for MCP servers. Publish your
-                 MCP server and we host it. Every tool in the catalog is one key away —
+                 MCP server and we host it. Every tool in the catalog is one key away,
                  free to use, MCP-native, works with Claude Code, Cursor, and any MCP
                  harness. BYOK where a tool needs the provider's own account; you pay
                  that provider directly. MIT licensed.
@@ -26,7 +26,7 @@ do not rewrite them.
 
 One-line pitch for LLM-facing listings (directories that feed agent prompts):
 
-    Openoid — the open-source marketplace for MCP servers. Publish yours, we host it; one key, free to use.
+    Openoid: the open-source marketplace for MCP servers. Publish yours, we host it; one key, free to use.
 
 ## 1. GitHub repository
 
@@ -67,7 +67,7 @@ this one first.
 
 - Add a `server.json` for the stdio server (`node src/mcp.mjs`, run from the repo) plus
   the hosted endpoint. Follow the current schema in the registry repository:
-  <https://github.com/modelcontextprotocol/registry> — its README has the exact
+  <https://github.com/modelcontextprotocol/registry>, its README has the exact
   `server.json` fields and the publish command. Do not copy a stale example from a blog.
 - Name/namespace: `com.openoid/openoid` (the registry requires a domain you control;
   `openoid.eduardoneville.com` qualifies).
@@ -109,7 +109,7 @@ Status: **to do**.
 - Submit at <https://glama.ai/mcp/servers> → "Add MCP server".
 - Repository URL: `https://github.com/EduardoNeville/openoid`
 - Glama indexes from the repo, so the README must carry the new positioning first
-  (another change, tracked separately — this doc does not own README.md).
+  (another change, tracked separately, this doc does not own README.md).
 - Claim the listing once it appears and set the homepage to
   `https://openoid.eduardoneville.com/`.
 
@@ -120,7 +120,7 @@ Status: **to do**.
 - Fork <https://github.com/punkpeye/awesome-mcp-servers>, add one line to the most
   fitting section (Developer Tools or Aggregators), and open a PR:
 
-      - [Openoid](https://github.com/EduardoNeville/openoid) — the open-source marketplace for MCP servers. Publish your server, we host it; one key, free to use.
+      - [Openoid](https://github.com/EduardoNeville/openoid), the open-source marketplace for MCP servers. Publish your server, we host it; one key, free to use.
 
 - Keep the line to that single sentence. Read the repo's contribution rules before the
   PR; it rejects marketing copy and dead links.
@@ -146,6 +146,6 @@ Status: **done** (in this change).
 
 - Do not list a price, a free tier, a credit, or a per-call rate. Openoid is free;
   where a tool needs the provider's own account, the user brings their own key.
-- Do not call Openoid "self-hosted" in a listing title or tagline. Self-hosting is one
-  sentence in the FAQ/README, not the pitch.
-- Do not submit to a directory whose rules require a paid listing — skip it instead.
+- Never present Openoid as something the reader has to run themselves. We host it;
+  that is the pitch.
+- Do not submit to a directory whose rules require a paid listing, skip it instead.

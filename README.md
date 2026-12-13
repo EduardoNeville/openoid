@@ -1,7 +1,7 @@
 # Openoid
 
 An open-source marketplace for MCP servers. Publishers submit a server, we review
-it and host it; people and agents then call every hosted tool from one place —
+it and host it; people and agents then call every hosted tool from one place,
 free to use, with bring-your-own-key only where a provider needs its own account.
 
 Live at **https://openoid.eduardoneville.com** · [GitHub](https://github.com/EduardoNeville/openoid) ·
@@ -14,7 +14,7 @@ MIT licensed · Node 22 built-ins only, no build step, no runtime dependencies.
 
 One origin that hosts a catalog of MCP servers and HTTP tools and serves it three
 ways: a web UI, a REST API, and an MCP server any harness can attach to. Catalog
-rows show what the provider charges you — we add no markup, and there is no
+rows show what the provider charges you; we add no markup, and there is no
 subscription, seat or card. Where a provider requires its own account, you bring
 your own key and pay that provider directly.
 
@@ -26,12 +26,12 @@ is an audit trail; nothing is debited.
   `runs` to Claude Code, Cursor, or any MCP harness.
 - **REST, no SDK.** `POST /v1/discover`, `/v1/inspect`, `/v1/run`; a read-only
   `/public/v1/*` surface answers without a key.
-- **Free endpoints need no key.** The $0 tools — page metadata, readable text,
+- **Free endpoints need no key.** The $0 tools (page metadata, readable text,
   tech fingerprint, headers and redirects, robots/sitemap/feeds, DNS, SEC facts,
-  jobs, domain rank — run anonymously under a per-IP limit.
+  jobs, domain rank) run anonymously under a per-IP limit.
 - **Audit trail.** Each run is recorded with its endpoint, status and timing;
   `Idempotency-Key` returns the original run instead of recording a second one.
-  `cost_micros` is always `0` here — the catalog price is the provider's.
+  `cost_micros` is always `0` here; the catalog price is the provider's.
 
 ## Use it
 
@@ -80,7 +80,7 @@ Status codes: `400` invalid input (with per-field issues), `401` missing key,
 ## Publish your MCP server
 
 The catalog grows because publishers add to it. An entry is a small, reviewed
-record — no SDK, no build, no hosting fee:
+record, no SDK, no build, no hosting fee:
 
 - **stdio server**: `id`, `name`, `description`, `transport: "stdio"`, the
   `command`/`args` to start it, and a `tools` list with one purpose line each.
@@ -92,7 +92,7 @@ Open a pull request against [`data/mcp-servers.json`](data/mcp-servers.json) (se
 open the
 [publish an MCP server](https://github.com/EduardoNeville/openoid/issues/new?template=publish-mcp-server.yml)
 issue and we will write the entry with you. We review for reachability, a working
-tool list and a clear description, then host it for free — same origin, same key,
+tool list and a clear description, then host it for free, same origin, same key,
 same audit trail. Hosting is ours to keep up; you keep the server, and you can ask
 for removal at any time.
 
@@ -125,10 +125,9 @@ node test/boot.test.mjs           # the server really boots and serves
 
 CI runs all of the above plus a container build, run and health check.
 
-## Run it yourself
+## Develop locally
 
-The hosted instance is the product; the same process runs from a checkout if you
-want your own. Node 22.5+, no dependencies to install.
+For local development, from a checkout: Node 22.5+, no dependencies to install.
 
 ```bash
 node src/seed.mjs owner@local     # native catalog + curated local endpoints
@@ -154,8 +153,8 @@ credential: `TIKHUB_API_TOKEN`, `ANYAPI_KEY`, `DATAFORSEO_*`, `APIFY_TOKEN`, …
 `/mcp` lists public MCP servers you can attach to an agent, separate from the
 catalog of HTTP endpoints. The seed is `data/mcp-servers.json`;
 `GET /public/v1/mcp-servers` serves it and `GET /public/v1/mcp-servers/{id}`
-serves one entry. Only public, remotely reachable servers are listed — loopback
-and host-only tools are deliberately excluded — and a typo in the file fails
+serves one entry. Only public, remotely reachable servers are listed; loopback
+and host-only tools are deliberately excluded; and a typo in the file fails
 loudly at read time instead of rendering an empty card.
 
 MobyRick is the first entry: seven credential-free SEC tools with a public HTTP
@@ -181,7 +180,7 @@ API, also published as seven priced catalog endpoints in
 | `src/docs.mjs` | `/llms.txt`, `/llms-full.txt`, `/SKILL.md`, `/openapi.json` |
 | `src/server.mjs` | HTTP and the UI |
 | `src/mcp.mjs` | stdio MCP server (`discover`, `inspect`, `run`, `wallet`, `runs`) |
-| `public/` | the web UI — static HTML/CSS/JS, no build step |
+| `public/` | the web UI, static HTML/CSS/JS, no build step |
 | `docs/publish.md` | the publisher path |
 | `test/` | assert-based offline suites |
 
@@ -197,11 +196,11 @@ API, also published as seven priced catalog endpoints in
 - Nested object schemas and `anyOf`/`items` are not enforced; documented formats
   (`uri`, `email`, `uuid`, `date`, `date-time`) are.
 - Rate limiting is per process and in-memory; restarting resets it.
-- Single-writer SQLite with `journal_mode=wal` — fine for one host, not a cluster.
+- Single-writer SQLite with `journal_mode=wal`: fine for one host, not a cluster.
 - The UI is client-rendered from JSON; there is no SSR, so crawlers see the shell.
 - MCP is stdio only; there is no remote MCP transport yet.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Issues and pull requests welcome; publisher entries
+MIT, see [LICENSE](LICENSE). Issues and pull requests welcome; publisher entries
 especially.
