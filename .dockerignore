@@ -7,7 +7,6 @@ node_modules
 
 # Runtime state and secrets
 data/openoid.db*
-data/demo-key.txt
 data/harvest*
 data/catalog.base.json
 

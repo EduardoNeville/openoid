@@ -1,0 +1,93 @@
+name: Publish a tool
+description: Ask to have your MCP server listed and hosted in the Openoid catalog
+title: "[publish] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Openoid is an open-source marketplace for MCP servers: publishers submit a
+        server, a maintainer reviews it, and the entry joins the catalog. Listing
+        and use are free, and using the catalog needs no account.
+
+        The normal path is the form at
+        [openoid.eduardoneville.com/publish](https://openoid.eduardoneville.com/publish),
+        where the account signs in and the submission is tracked. Use this issue
+        only if you would rather not register; read
+        [docs/publish.md](https://github.com/EduardoNeville/openoid/blob/main/docs/publish.md)
+        for the field rules and the review bar.
+
+  - type: input
+    id: name
+    attributes:
+      label: Server name
+      description: 1 to 80 characters, the display name.
+      placeholder: MobyRick
+    validations:
+      required: true
+
+  - type: input
+    id: repo
+    attributes:
+      label: Repository URL
+      description: Public source repository, https only, at most 300 characters.
+      placeholder: https://github.com/you/your-server
+    validations:
+      required: true
+
+  - type: input
+    id: docs
+    attributes:
+      label: Docs URL
+      description: Optional, where a caller reads how to use the tools.
+      placeholder: https://your-server.example/docs
+    validations:
+      required: false
+
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport
+      options:
+        - stdio
+        - http
+    validations:
+      required: true
+
+  - type: textarea
+    id: tools
+    attributes:
+      label: Tools
+      description: One per line, name and a one-line purpose. Between 1 and 20 tools, each name at most 80 characters.
+      placeholder: |
+        resolve_person: find a reporting owner by name, ticker or CIK
+        get_positions: read 13F positions for one CIK
+    validations:
+      required: true
+
+  - type: dropdown
+    id: provider_key
+    attributes:
+      label: Does a caller need the provider's own key?
+      options:
+        - No, it works for anyone
+        - Yes, callers bring their own key (BYOK)
+    validations:
+      required: true
+
+  - type: input
+    id: license
+    attributes:
+      label: License
+      description: 1 to 40 characters, e.g. MIT, Apache-2.0, proprietary.
+      placeholder: MIT
+    validations:
+      required: true
+
+  - type: input
+    id: contact
+    attributes:
+      label: Contact
+      description: Where we reach you about the review.
+      placeholder: you@example.com
+    validations:
+      required: true

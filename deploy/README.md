@@ -26,13 +26,13 @@ flowchart LR
 ## Canonical origin
 
 `OPENOID_PUBLIC_ORIGIN` (compose default `https://openoid.eduardoneville.com`) is
-the one origin printed into the generated agent docs — `/llms.txt`, `/SKILL.md`
+the one origin printed into the generated agent docs: `/llms.txt`, `/SKILL.md`
 and `/openapi.json`. It is never derived from the request's `Host` header, which
 would print the proxy's own address to visitors.
 
 ## Runner
 
-The self-hosted runner `phalanx-EduardoNeville-openoid` is online. It was
+The Actions runner `phalanx-EduardoNeville-openoid` is online. It was
 started once as a detached process, so after a reboot it must be started again
 or installed as a service. `svc.sh` requires root and its `install` command
 takes the run-as user as the second argument (verified in `svc.sh`):
@@ -93,9 +93,8 @@ OPENOID_TAG=sha-<previous-commit> docker compose -f deploy/docker-compose.yml up
 `deploy/entrypoint.sh` checks the SQLite DB for live rows with
 `source = 'monid-odp'`. If there are none, it runs `node src/ingest.mjs` with
 the bundled catalog (4,445 endpoints), then starts `node src/server.mjs`. The
-server seeds the native endpoints and demo account itself. The database,
-WAL files, and `demo-key.txt` live on the `openoid-data` volume, not in the
-image.
+server seeds the native endpoints itself. The database and its WAL files live on
+the `openoid-data` volume, not in the image.
 
 The catalog bundled in the image is copied into a fresh volume on first boot.
 An existing volume keeps its database across redeploys.
@@ -151,7 +150,7 @@ OPENOID_TAG=sha-<commit> docker compose -f deploy/docker-compose.yml down
 2. Delete the `openoid` CNAME in the Cloudflare dashboard (DNS → Records).
    `cloudflared tunnel route dns` creates records but does not delete them.
 3. Optional, destructive: `docker volume rm openoid-data` removes accounts,
-   runs, and the demo key.
+   sessions, submissions and the run log.
 
 ## Existing tailnet service
 
@@ -165,7 +164,8 @@ databases (`~/projects/openoid/data/openoid.db` vs the `openoid-data` volume).
 
 - The container is not privileged, mounts no Docker socket, publishes no
   ports, drops all capabilities, and runs as the unprivileged `node` user.
-- No secrets are baked into the image: `.dockerignore` excludes the DB, demo
-  key, and harvest/evidence data. `GITHUB_TOKEN` comes from Actions.
-- A public instance exposes the shared demo key and the signup faucet. Add
-  `OPENOID_ALLOW_SIGNUP: "0"` to the service environment if that is not wanted.
+- No secrets are baked into the image: `.dockerignore` excludes the DB and the
+  harvest/evidence data. `GITHUB_TOKEN` comes from Actions.
+- A public instance exposes free key minting (`POST /v1/keys`). Add
+  `OPENOID_ALLOW_SIGNUP: "0"` to the service environment if you do not want
+  anonymous keys; publisher accounts (`POST /v1/accounts`) are part of the site.
