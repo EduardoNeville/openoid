@@ -88,6 +88,18 @@ async function fetchDoc(rawUrl, { maxBytes = MAX_BYTES, timeoutMs = 12_000, acce
   });
   const { buf, truncated } = await readCapped(res, maxBytes);
   const headers = Object.fromEntries(res.headers);
+
+  // A non-2xx body is never data. Without this, an upstream 404/429/500 envelope
+  // was parsed into a "successful" empty payload, and `run()` recorded it as ok.
+  if (res.status >= 400) {
+    const head = buf.toString('utf8').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const code = res.status === 404 ? 'not_found'
+      : res.status === 429 ? 'rate_limited'
+      : res.status === 401 || res.status === 403 ? 'upstream_forbidden'
+      : 'upstream_error';
+    throw new ToolError(code, `upstream responded ${res.status}${head ? `: ${head}` : ''}`, { status: res.status, body: head });
+  }
+
   return {
     finalUrl: res.url || url.href,
     status: res.status,

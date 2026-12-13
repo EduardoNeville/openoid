@@ -3,7 +3,7 @@
 // are here. Deliberately absent: general web search (no keyless engine offers
 // one), scraped SERPs (ToS-hostile and fragile), and anything involving a
 // person's contact details.
-import { fetchDoc, ToolError } from './tools.mjs';
+import { fetchDoc, assertPublicUrl, ToolError } from './tools.mjs';
 
 const base = { additionalProperties: false };
 
@@ -64,6 +64,9 @@ export const DATA_ENDPOINTS = [
 
 export const DATA_HANDLERS = {
   async 'jina--reader'({ url }) {
+    // The target is fetched by Jina on our behalf, so validating only r.jina.ai
+    // would let callers reach loopback, link-local and metadata addresses.
+    await assertPublicUrl(url);
     const doc = await fetchDoc(`https://r.jina.ai/${url}`, { accept: 'text/plain', timeoutMs: 25_000, maxBytes: 2_000_000 });
     const text = doc.text.slice(0, 40_000);
     return { url: doc.finalUrl, chars: doc.text.length, truncated: doc.text.length > text.length, markdown: text };
@@ -92,7 +95,11 @@ export const DATA_HANDLERS = {
           return { cik: padded, entity: d.entityName, tag, units };
         }
       }
-      throw new ToolError('not_found', `tag ${tag} is not reported by this registrant`);
+      // Do not reflect the caller's string back into the error message.
+      throw new ToolError('not_found', 'that XBRL tag is not reported by this registrant');
+    }
+    if (!d || !d.entityName || !d.facts || Object.keys(d.facts).length === 0) {
+      throw new ToolError('not_found', 'that CIK has no XBRL facts — check the central index key');
     }
     return {
       cik: padded,
