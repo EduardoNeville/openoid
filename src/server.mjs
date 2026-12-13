@@ -153,8 +153,8 @@ function publicProviders() {
     const configured = connector && (!credentialRequired || !!process.env[auth.env]);
     return {
       id: p.id,
-      name: p.name,
-      description: p.description,
+      name: p.name.replace(/\s*\u2014\s*/g, ', '),
+      description: p.description && p.description.replace(/\s*\u2014\s*/g, ', '),
       docs_url: p.docs_url,
       endpoint_count: eps.length,
       from_micros: eps.length ? Math.min(...eps.map((e) => e.price_micros)) : null,

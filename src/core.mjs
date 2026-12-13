@@ -27,11 +27,14 @@ export function seed(db) {
   return { providers: PROVIDERS.length, endpoints: ENDPOINTS.length };
 }
 
+// Provider copy arrives with typographic dashes. Print commas instead.
+const clean = (s) => (typeof s === 'string' ? s.replace(/\s*\u2014\s*/g, ', ') : s);
+
 const rowToEndpoint = (row) => ({
   id: row.id,
   provider_id: row.provider_id,
-  name: row.name,
-  description: row.description,
+  name: clean(row.name),
+  description: clean(row.description),
   price_micros: row.price_micros,
   price_usd: row.price_micros / 1e6,
   category: row.category,
@@ -173,7 +176,7 @@ export function inspect(db, endpointId) {
   if (!row) return null;
   const e = rowToEndpoint(row);
   const provider = db.prepare('select * from providers where id = ?').get(e.provider_id);
-  return { ...e, provider: { id: provider.id, name: provider.name, description: provider.description } };
+  return { ...e, provider: { id: provider.id, name: clean(provider.name), description: clean(provider.description) } };
 }
 
 // ------------------------------------------------------------------ accounts

@@ -282,6 +282,13 @@ for (const e of endpoints) {
 }
 assert.equal(zeroPriced, core.stats(db).free_endpoints, '$0 count matches stats.free_endpoints');
 
+// ---------------------------------------------------------------- 9. typography
+// Upstream descriptions ship with em dashes; the catalog prints commas.
+const rawDashes = db.prepare("select count(*) c from endpoints where description like '%' || char(8212) || '%'").get().c;
+assert.ok(rawDashes > 0, `the fixture still carries ${rawDashes} descriptions with typographic dashes to strip`);
+const dirty = core.listEndpoints(db).filter((e) => (e.description || '').includes('\u2014') || (e.name || '').includes('\u2014'));
+assert.equal(dirty.length, 0, `every served description and name is dash-free (${dirty.length} left, e.g. ${dirty[0]?.id})`);
+
 const s = core.stats(db);
 console.log(
   `catalog ok — ${s.endpoint_count} endpoints (${httpCount} http, ${nativeCount} native), ` +
