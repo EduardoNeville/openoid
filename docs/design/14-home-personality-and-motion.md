@@ -266,10 +266,12 @@ Measured, not estimated. Baseline before this work: `style.css` 6,856 B gz · `a
 | P0 continuity | view transition + swap closure | 6,856 | 18,034 | 27.7 KB |
 | P1 typesetting | tokens, hero ladder, cascade, press | 7,568 | 18,488 | 28.8 KB |
 | P2 registry | masthead, copy revert, pulse pause, empty arrival | 7,694 | ~18,700 | 29.0 KB |
-| P3 the wire | wire, count flash | **7,953** | **19,091** | **29.8 KB** |
+| P3 the wire | wire, count flash | 7,953 | 19,091 | 29.8 KB |
+| P4 continuity | shared page title | **8,047** | **19,385** | **30.2 KB** |
 
-**Shipped at 29.8 KB of 60 KB: +2.1 KB gz for 11 new keyframes, 25 transitions, one route
-ceremony and the wire.** No new assets, no dependencies, no webfonts. For scale: Linear ships
+**Shipped at 30.2 KB of 60 KB: +2.5 KB gz for 7 keyframes, 7 transitions, one route ceremony,
+the wire and a shared title.** No new assets, no dependencies, no webfonts, 0 external URLs in the
+stylesheet. For scale: Linear ships
 1.08 MB gz of JS in total to buy the same impression, and MetaMask's CSS alone is 63.6 KB gz.
 
 ## 12. Build order, with gates
