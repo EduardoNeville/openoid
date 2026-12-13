@@ -1,0 +1,76 @@
+name: Publish an MCP server
+description: Ask to have your MCP server hosted in the Openoid marketplace
+title: "[publish] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Openoid is an open-source marketplace for MCP servers: publishers submit a
+        server, we review it and host it, and callers reach it through one origin.
+        Hosting is free. Prefer a pull request to `data/mcp-servers.json`? Read
+        [docs/publish.md](https://github.com/EduardoNeville/openoid/blob/main/docs/publish.md).
+
+  - type: input
+    id: name
+    attributes:
+      label: Server name
+      placeholder: MobyRick
+    validations:
+      required: true
+
+  - type: input
+    id: repo
+    attributes:
+      label: Repository or documentation URL
+      placeholder: https://github.com/you/your-server
+    validations:
+      required: true
+
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport
+      options:
+        - stdio
+        - http
+    validations:
+      required: true
+
+  - type: input
+    id: connect
+    attributes:
+      label: Start command or remote URL
+      description: For stdio, how to start it from a clean checkout of your repo. For http, the public HTTPS MCP endpoint.
+      placeholder: node scripts/mcp.mjs
+    validations:
+      required: true
+
+  - type: textarea
+    id: tools
+    attributes:
+      label: Tools
+      description: One per line, name and a one-line purpose.
+      placeholder: |
+        resolve_person — find a reporting owner by name, ticker or CIK
+        get_positions — read 13F positions for one CIK
+    validations:
+      required: true
+
+  - type: dropdown
+    id: key
+    attributes:
+      label: Does it need the provider's own account or key?
+      options:
+        - No — it works for anyone
+        - Yes — callers bring their own key (BYOK)
+    validations:
+      required: true
+
+  - type: input
+    id: contact
+    attributes:
+      label: Contact
+      description: Where we reach you about the review.
+      placeholder: you@example.com
+    validations:
+      required: true

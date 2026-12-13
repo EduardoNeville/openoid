@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { resolve, extname, dirname, join } from 'node:path';
 import { open, createAccount, topUp, newKey } from './db.mjs';
 import * as core from './core.mjs';
-import { PUBLIC_ORIGIN, openapi, llmsTxt, skillMd } from './docs.mjs';
+import { PUBLIC_ORIGIN, openapi, llmsTxt, llmsFullTxt, skillMd } from './docs.mjs';
 import { ingestLocal } from './ingest.mjs';
 import { listMcpServers, getMcpServer } from './mcp-directory.mjs';
 import { seal, isConfigured } from './crypto.mjs';
@@ -367,6 +367,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/health') return send(res, 200, { ok: true, uptime_s: Math.round(process.uptime()) });
     if (url.pathname === '/openapi.json') return send(res, 200, openapi());
     if (url.pathname === '/llms.txt') return send(res, 200, llmsTxt(db));
+    if (url.pathname === '/llms-full.txt') return send(res, 200, llmsFullTxt(db));
     if (url.pathname === '/SKILL.md') return send(res, 200, skillMd());
     if (url.pathname.startsWith('/api/demo/')) return await handleDemo(req, res, url);
     if (url.pathname.startsWith('/public/') || url.pathname.startsWith('/v1/')) return await handleApi(req, res, url);
