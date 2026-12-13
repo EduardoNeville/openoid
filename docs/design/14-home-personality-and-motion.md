@@ -114,16 +114,14 @@ page is denser than a marketing page, so we sit one notch lower.
   --ease-snap:   cubic-bezier(.2,.8,.2,1);      /* press, digit roll */
   --ease-house:  cubic-bezier(.22,1,.36,1);     /* 39 uses across the census; our default */
   --ease-drift:  linear;                        /* ticker, progress */
-
-  --motion: 1;    /* 0 under reduce — multiplied into every duration */
 }
-@media (prefers-reduced-motion: reduce){ :root{ --motion: 0; } }
 ```
 
-`--motion` is MetaMask's mechanism (one scalar in 155 durations) and it replaces per-rule overrides.
-It does **not** replace end states: the global `.01ms` guard we already ship turns an effect into a
-jump, and a jump can leave content invisible. So every effect below also sets its *final* style
-explicitly under reduce.
+**No `--motion` scalar.** The draft adopted MetaMask's one-variable-multiplied-into-every-duration trick;
+it shipped as media-query gates instead, because a scalar only shortens an animation while a gate removes
+it. A scalar would also be a second, weaker switch that a new rule can forget to use. Measured, not
+theoretical: with the gates, emulated reduce reports **0** running animations and every final state is the
+element's own style.
 
 Springs: measured and ready (`--spring-weight`, Raycast, 4.283 % overshoot at 40 %; `--spring-settle`,
 Framer, 1.515 % at 59 % — two teams converged on ~4.5 % independently), but **not adopted**. 1.3 KB
@@ -162,9 +160,9 @@ Each row names the hook that already exists, so this is a work order, not a mood
 ### Band A — masthead (`header.top`, 57 px, sticky)
 
 | effect | hook | recipe | cost |
-| Scroll condensation | `header.top::after` (style.css:101) | `@supports (animation-timeline: scroll())`: height 1→3 px, opacity .6→1 over `0 → 64px`; instant fallback | 90 B, 0 JS |
+| Masthead condensation | `header.top::after` (style.css:101) | `data-scrolled` at 8 px, then `scaleY(3)` (1→3 px, **no** height animation) + 160 ms transition | 130 B + 4 lines JS |
 | Health pulse, honest | `#status .pulse` + `setStatus(text,state)` | keep 2.4 s blink, but `animation-play-state: paused` when `document.hidden`; error state stops it (already) | 20 B |
-| Copy shutter | per-row `button[data-copy]` | two stacked glyphs, `±4 px` + `blur(2px)` + opacity, 250 ms `cubic-bezier(.77,0,.175,1)` | 200 B |
+| Copy shutter | per-row `button[data-copy]` | shipped as a 200 ms opacity flash + `--good` label, reverting after 1.6 s (the old label stuck on "Copied" forever) | 200 B + 6 lines JS |
 | Press scale | `.landing-btn`, `.search button`, `.theme-toggle` | `:active{transform:scale(.97)}`, 90 ms `--ease-snap` | 60 B |
 
 Not doing: sticky-header detachment (OpenRouter's 1 px→2 px + radius swap). It is lovely and it is
@@ -194,7 +192,7 @@ This is where liveliness is least and matters most. 30 rows per page, 4,501 tota
 | Sticky table head | `.results-head` | border-bottom 2 px→`var(--accent)`, radius 0; no tween | 30 B |
 | Count ticks on navigation | `.results-head .mono strong` | relative count-up, 325 ms, 50 ms×i stagger on digits, `mask-image` seam (Stripe) | 20 lines JS |
 | Horizontal edge fade | `.grid` / provider scroll row | `mask-image: linear-gradient(90deg, #0000, #000 16% 84%, #0000)` | 60 B |
-| Empty state | `#catalog` 0 rows | designed state: the query echoed, 3 real suggestions from the catalog, one clear-filter link, 240 ms enter | 400 B + 10 lines |
+| Empty state | `#catalog` 0 rows | already designed (query echoed, clear link); P2 adds the 240 ms `hero-in` arrival, and the status pill now says "0 found" instead of "0 endpoints" | 60 B + 1 line |
 
 Not doing: in-view reveal on rows (law 2), card tilt (Phantom's ±10 px lean is charming on 6 cards,
 absurd on 30 rows), skeleton shimmer (our data arrives in 1.1 s and a shimmer on a ledger is a lie
@@ -234,8 +232,9 @@ purpose is to prove the page is not static.
 
 ## 10. Accessibility contract
 
-- **Reduced motion sets end states, not just zero durations.** `--motion: 0` + explicit finals:
-  `opacity:1`, `transform:none`, `scaleX(1)`, count prints the final number.
+- **Reduced motion removes the animation, it does not shorten it.** Every effect lives inside
+  `@media (prefers-reduced-motion: no-preference)`; the blunt `.01ms` guard stays as the floor for
+  third-party and pseudo-element animation. Measured: 0 running animations, content at final state.
 - **No motion as the only affordance.** Every hover effect has a static equivalent (underline persists,
   focus ring 2 px, `:focus-within` matches `:hover`).
 - **The ticker pauses on focus**, not just hover, is `aria-hidden` on the duplicate list, and is

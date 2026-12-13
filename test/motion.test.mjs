@@ -116,14 +116,19 @@ for (const prop of ['width', 'height', 'top:', 'left:', 'margin', 'padding']) {
 assert.match(heroBody, /opacity/, '@keyframes hero-in animates opacity');
 assert.match(heroBody, /transform/, '@keyframes hero-in animates transform');
 
-// Every application of it is gated behind no-preference and scoped to the un-entered
-// document, so JS-off and reduce both paint the final frame.
+// Every application of it is gated behind no-preference and is either the arrival
+// (scoped to the un-entered document) or the empty state, which enters after
+// navigation by design. Everything else is a replay path and fails.
+const heroScope = (selector) => /html:not\(\[data-entered\]\)/.test(selector)
+  || selector.split(',').pop().trim() === '.empty';
+assert.equal(heroScope('.empty'), true, 'the empty state may reuse hero-in');
+assert.equal(heroScope('header.top'), false, 'header.top { animation: hero-in } still fails the scope check');
 const heroRefs = [...css.matchAll(/animation:\s*hero-in\b/g)].map((m) => m.index);
 assert.ok(heroRefs.length >= 1, 'style.css applies @keyframes hero-in with animation: hero-in');
 for (const i of heroRefs) {
   gateNoPref(css, i, 'style.css animation: hero-in');
   const rule = ruleAt(i);
-  assert.match(rule.selector, /html:not\(\[data-entered\]\)/, `animation: hero-in is scoped to html:not([data-entered]), got ${JSON.stringify(rule.selector)}`);
+  assert.ok(heroScope(rule.selector), `animation: hero-in is scoped to html:not([data-entered]) or .empty, got ${JSON.stringify(rule.selector)}`);
 }
 
 // The first-page cascade: one stagger clock, capped in card() and gated the same way.
@@ -154,6 +159,88 @@ const cardFn = at(app, 'function card(', 0, 'app.js');
 const template = app.slice(at(app, '<article class="card"', cardFn, "card()'s article template"));
 const openTag = template.slice(0, at(template, '>', 0, "card()'s <article> open tag"));
 assert.match(openTag, /--i:\$\{Math\.min\(/, 'card() caps the cascade index with --i:${Math.min(index, ...)}');
+
+// --------------------------------------------------- P2: the registry's motion
+// Every P2 hook is an attribute on <html>, so the CSS stays one selector deep and the
+// JS never measures layout. Source-level, like P0 and P1.
+
+// The arguments of the call whose "(" sits at `open`, by counting parentheses, so a
+// listener's options are read as part of its registration even after a reformat.
+function callArgs(src, open, where) {
+  let depth = 0;
+  for (let i = open; i < src.length; i++) {
+    if (src[i] === '(') depth++;
+    else if (src[i] === ')' && --depth === 0) return src.slice(open + 1, i);
+  }
+  assert.fail(`${where}: parentheses close around offset ${open}`);
+}
+
+// 1. Masthead condensation: one scroll listener, registered passive, plus one load
+// stamp so a reload that starts at 400 px already shows the condensed rule.
+const scrolls = [...app.matchAll(/addEventListener\(\s*['"]scroll['"]/g)].map((m) => m.index);
+assert.equal(scrolls.length, 1, `app.js registers one scroll listener, found ${scrolls.length}: a second one races data-scrolled`);
+const scrollArgs = callArgs(app, at(app, '(', scrolls[0], 'app.js scroll listener'), 'app.js scroll listener');
+assert.match(scrollArgs, /toggleAttribute\(\s*['"]data-scrolled['"]/, 'the scroll listener toggles data-scrolled');
+assert.match(scrollArgs, /passive:\s*true\b/, 'the scroll listener is registered { passive: true }: the hairline is not worth a blocked scroll');
+assert.match(app, /documentElement\.toggleAttribute\(\s*['"]data-scrolled['"]/, 'app.js stamps data-scrolled on load, before any scroll');
+// Two, not one: the shipped code stamps the state on load and again in that single
+// listener. A third reference is a second writer (another listener, or a render path).
+const scrolledRefs = app.match(/data-scrolled/g) || [];
+assert.equal(scrolledRefs.length, 2, `app.js names data-scrolled twice (the load stamp and that one listener), found ${scrolledRefs.length}: a third is a second writer`);
+
+// 2. The copy shutter resets: the label returns after 1.6 s and the attribute that
+// drives the flash is removed with it.
+at(app, '_copyTimer', 0, 'app.js');
+at(app, '1600', 0, 'app.js');
+assert.match(app, /removeAttribute\(\s*['"]data-copied['"]/, 'app.js removes data-copied when the copy timer fires (a copy label that never resets)');
+const copiedTouches = app.match(/data-copied|dataset\.copied/g) || [];
+assert.equal(copiedTouches.length, 2, `app.js touches data-copied twice (the set on copy and the remove in the timer), found ${copiedTouches.length}: one alone leaves the label stuck on "Copied"`);
+
+// 3. The pulse pauses in a hidden tab. Two references are correct, not one: the load
+// stamp plus the listener's toggle (each `toggleAttribute('data-hidden', ...)` is a
+// whole reference). One visibilitychange registration, or a second one re-toggles at
+// random.
+const hiddenRefs = app.match(/data-hidden/g) || [];
+assert.equal(hiddenRefs.length, 2, `app.js names data-hidden twice (the load stamp and the visibilitychange toggle), found ${hiddenRefs.length}`);
+assert.equal((app.match(/visibilitychange/g) || []).length, 1, 'app.js registers one visibilitychange listener');
+
+// 4. The rule draws by scaleY inside the pseudo-element's own 1 px box, never by a box
+// property: a growing masthead rule reflows band B, which P2 must not do.
+const condensed = rules.filter((r) => /html\[data-scrolled\]/.test(r.selector) && /header\.top::after/.test(r.selector));
+assert.equal(condensed.length, 1, `style.css has one html[data-scrolled] header.top::after rule, found ${condensed.length}`);
+assert.match(condensed[0].body, /scaleY\(/, 'the condensed rule draws the hairline with scaleY()');
+for (const prop of ['height', 'width', 'margin', 'padding']) {
+  assert.ok(!condensed[0].body.includes(prop), `the condensed rule declares no ${prop}: changing the masthead box reflows band B`);
+}
+const hairline = rules.filter((r) => /header\.top::after/.test(r.selector));
+const hairlineTransitions = hairline.flatMap((r) => [...r.body.matchAll(/transition\s*:\s*([^;}]+)/g)].map((m) => m[1]));
+assert.equal(hairlineTransitions.length, 1, `header.top::after declares its transition once, found ${hairlineTransitions.length}: a second declaration silently wins`);
+const hairlineProps = hairlineTransitions[0].split(',').map((part) => part.trim().split(/\s+/)[0]).filter(Boolean);
+assert.ok(hairlineProps.length >= 1, 'header.top::after transitions something');
+for (const prop of hairlineProps) {
+  assert.ok(['transform', 'opacity'].includes(prop), `header.top::after transitions transform and opacity only, got ${JSON.stringify(prop)}: anything else repaints the sticky masthead while scrolling`);
+}
+
+// 5. A hidden tab freezes the pulse instead of blinking it at nobody.
+const pausedPulse = rules.filter((r) => /html\[data-hidden\]/.test(r.selector) && /\.pulse\b/.test(r.selector));
+assert.equal(pausedPulse.length, 1, `style.css has one html[data-hidden] .pulse rule, found ${pausedPulse.length}`);
+assert.match(pausedPulse[0].body, /animation-play-state:\s*paused/, 'the hidden-tab rule pauses the pulse with animation-play-state: paused');
+
+// 6. The empty state enters on the hero rung, under the gate, reusing @keyframes
+// hero-in: a second keyframe would be a second arrival clock for the same move.
+const emptyEnter = rules.filter((r) => r.selector.split(',').map((s) => s.trim()).includes('.empty')
+  && /animation(-name)?\s*:\s*hero-in\b/.test(r.body));
+assert.equal(emptyEnter.length, 1, `style.css gives .empty an animation that names hero-in, found ${emptyEnter.length}`);
+gateNoPref(css, emptyEnter[0].start, 'style.css .empty');
+assert.equal((css.match(/@keyframes hero-in\b/g) || []).length, 1, 'style.css defines @keyframes hero-in once (a copy for .empty is a duplicate arrival clock)');
+
+// 7. The copy shutter in CSS: the attribute drives ink and a short flash, gated so
+// reduce keeps the label change and drops the flash.
+const copiedRules = rules.filter((r) => /\.ghost\[data-copied\]/.test(r.selector));
+assert.ok(copiedRules.length >= 1, 'style.css styles .ghost[data-copied]');
+const copiedAnimation = copiedRules.filter((r) => /animation\s*:/.test(r.body));
+assert.equal(copiedAnimation.length, 1, `one .ghost[data-copied] rule animates the shutter, found ${copiedAnimation.length}`);
+gateNoPref(css, copiedAnimation[0].start, 'style.css .ghost[data-copied]');
 
 // Budget: P1 costs ~0.6 KB gz; the cap leaves room for P2-P3 before the 60 KB ceiling.
 const cssGz = gzipSync(readFileSync(join(ROOT, 'public/style.css')), { level: 9 }).length;

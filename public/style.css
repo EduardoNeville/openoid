@@ -33,9 +33,8 @@
   --t-micro: 90ms; --t-quick: 160ms; --t-base: 240ms; --t-slow: 420ms;
   --ease-enter: cubic-bezier(.16,.84,.44,1); --ease-exit: cubic-bezier(.4,0,1,1);
   --ease-settle: cubic-bezier(.34,1.16,.64,1); --ease-snap: cubic-bezier(.2,.8,.2,1);
-  --ease-house: cubic-bezier(.22,1,.36,1); --motion: 1;
+  --ease-house: cubic-bezier(.22,1,.36,1);
 }
-
 :root[data-theme="night"] {
   color-scheme: dark;
   --paper: #0f1620;
@@ -109,7 +108,10 @@ header.top {
 header.top::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 1px;
   background: var(--line-strong);
+  transform-origin: top;
+  transition: transform var(--t-quick) var(--ease-enter), opacity var(--t-quick) var(--ease-enter);
 }
+html[data-scrolled] header.top::after { transform: scaleY(3); opacity: 1; }
 .brand {
   display: flex; align-items: baseline; gap: 9px;
   color: var(--ink); font-family: var(--serif); font-size: 26px;
@@ -147,6 +149,7 @@ header nav a.active { color: var(--accent); border-bottom-color: var(--accent); 
 }
 .status #status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--good); animation: pulse 2.4s infinite; }
+html[data-hidden] .pulse { animation-play-state: paused; }
 .status[data-state="error"] { color: var(--bad); }
 .status[data-state="error"] .pulse { background: var(--bad); animation: none; }
 @keyframes pulse { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
@@ -426,6 +429,7 @@ button:hover { background: var(--accent); border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
 button.ghost { background: transparent; border: 1px solid var(--line-strong); color: var(--ink); font-weight: 500; }
 button.ghost:hover { border-color: var(--ink); background: transparent; }
+.ghost[data-copied] { color: var(--good); border-color: var(--good); }
 .field { margin-bottom: 14px; }
 .field:last-child { margin-bottom: 0; }
 .field label {
@@ -653,10 +657,13 @@ footer::before { content: ""; position: absolute; top: 4px; left: 0; right: 0; h
   html:not([data-entered]) .landing-cta { animation-delay: 130ms; }
   html:not([data-entered]) .landing .desk { animation-delay: 160ms; }
   .grid > .card { animation: card-in var(--t-base) var(--ease-enter) backwards; animation-delay: calc(var(--i, 0) * 12ms); }
+  .empty { animation: hero-in var(--t-base) var(--ease-enter) backwards; }
+  .ghost[data-copied] { animation: copy-flash 200ms var(--ease-enter); }
 }
 /* No `to` block: the last frame is the element's own style. */
 @keyframes hero-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes card-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes copy-flash { from { opacity: .35 } }
 @media print {
   header.top, footer, .desk, .subjects, .pager, .theme-toggle { display: none; }
   body { background: #fff; }

@@ -500,7 +500,9 @@ async function viewBrowse(mode, id, params) {
     <a class="ghost-btn" href="/" data-href="/">Back to the full index</a>
   </div>`;
 
-  setStatus(`${num(total)} endpoints`);
+  // The dot is the registry's health, so a filtered view says how many it found
+  // rather than claiming the catalog just shrank to zero.
+  setStatus(q || category || provider ? `${num(total)} found` : `${num(total)} endpoints`);
 
   return `${header}
     <section class="results" id="catalog" aria-labelledby="results-title">
@@ -1038,7 +1040,14 @@ async function doAction(btn) {
     } else if (action === 'copy') {
       try {
         await navigator.clipboard.writeText(btn.dataset.value || '');
+        if (!btn.dataset.label) btn.dataset.label = btn.textContent;
         btn.textContent = 'Copied';
+        btn.dataset.copied = '';
+        clearTimeout(btn._copyTimer);
+        btn._copyTimer = setTimeout(() => {
+          btn.removeAttribute('data-copied');
+          btn.textContent = btn.dataset.label;
+        }, 1600);
       } catch {
         flashError(new Error('Copy failed: select the key and copy it by hand.'));
       }
@@ -1167,6 +1176,13 @@ document.addEventListener('submit', async (ev) => {
 });
 
 window.addEventListener('popstate', render);
+
+// Masthead rule + hidden-tab state: attributes only, no layout reads.
+document.documentElement.toggleAttribute('data-scrolled', window.scrollY > 8);
+window.addEventListener('scroll', () => document.documentElement.toggleAttribute('data-scrolled', window.scrollY > 8), { passive: true });
+document.documentElement.toggleAttribute('data-hidden', document.hidden);
+document.addEventListener('visibilitychange', () => document.documentElement.toggleAttribute('data-hidden', document.hidden));
+
 // One session read per page load so the header says Account for a signed-in
 // reader on any route, not only after they visit /account.
 loadMe().then(paintAccountLink);
