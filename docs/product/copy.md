@@ -1,15 +1,22 @@
 # Hero
 
-## One API, 4,463 priced endpoints, 118 providers
+## The open-source marketplace for MCP servers
 
-Search the catalog, inspect the schema, run the call — billed per use, refunded on failure.
+Publishers submit a server. We host it. Every tool in the catalog is one key
+away — free to use, bring your own key only where a provider needs one.
+
+4,501 endpoints · 152 providers · 305 free to run · MIT licensed ·
+[GitHub](https://github.com/EduardoNeville/openoid)
+
+Primary CTA: **Browse the catalog** · Secondary: **Publish your MCP server**
 
 ---
 
 # How it works
 
 ### 1. Discover
-Search ranked endpoints by natural-language query.
+
+Search the hosted catalog by need — web, search, social, finance, jobs, gen-AI.
 
 ```bash
 curl -X POST https://openoid.eduardoneville.com/v1/discover \
@@ -19,94 +26,132 @@ curl -X POST https://openoid.eduardoneville.com/v1/discover \
 ```
 
 ### 2. Inspect
-Read the authoritative input schema and price for one endpoint.
+
+Read the authoritative input schema for one endpoint before you call it.
 
 ```bash
 curl -X POST https://openoid.eduardoneville.com/v1/inspect \
   -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
-  -d '{"endpoint": "webgraph--page_meta"}'
+  -d '{"endpoint": "jina--reader"}'
 ```
 
 ### 3. Run
-Execute the endpoint. Price debited upfront, refunded in full on failure. `Idempotency-Key` prevents double billing.
+
+Execute the endpoint and get typed JSON back. Failures are refunded, and
+`Idempotency-Key` prevents a duplicate charge.
 
 ```bash
 curl -X POST https://openoid.eduardoneville.com/v1/run \
   -H "Authorization: Bearer $KEY" \
   -H "Idempotency-Key: demo-1" \
   -H "Content-Type: application/json" \
-  -d '{"endpoint": "webgraph--page_meta", "input": {"url": "https://example.com"}}'
+  -d '{"endpoint": "jina--reader", "input": {"url": "https://example.com"}}'
 ```
 
 ---
 
 # Free to use
 
-The router adds no markup. You pay the provider's price exactly as listed in the catalog — 4,463 endpoints, 118 providers, 67 categories.
+Openoid is free. No subscription, no seat, no card, no markup from us.
 
-Three states, and the catalog never blurs them:
+- **Free to browse.** The public catalog answers without a key:
+  `GET /public/v1/endpoints`.
+- **305 endpoints free to run.** Page metadata, readable text, tech fingerprint,
+  headers, redirects, robots/sitemap/feeds, DNS, SEC facts, jobs, domain rank —
+  no provider account needed, callable anonymously under a per-IP limit.
+- **Bring your own key where the provider asks.** Some tools need the provider's
+  own account. You add that key, you pay that provider directly, and you pay us
+  nothing. Each row says `credential_required` before you commit.
 
-- **Runs with no credential.** These work the moment you have an account: the native endpoints plus the credential-free sources (Open-Meteo, Wikipedia, arXiv, OpenAlex, Hacker News, Frankfurter, CoinGecko, DefiLlama and friends). No provider key anywhere.
-- **Priced $0 but keyed.** The provider charges nothing per call, but still requires a free account and an API key. The row says `credential_required`.
-- **Paid, and keyed.** Your key, the provider's price, no markup from us.
-
-A `$0.00` price is never used as a synonym for "free to run". Each provider reports `connector`, `credential_required` and `configured` separately, so a missing key is never mistaken for a broken endpoint.
-
-On top of that: a $0.50 trial credit on signup, a shared demo account capped at $10 for trying the playground, and bring-your-own-key so an existing provider key unlocks that provider's endpoints on this instance.
-
----
-
-# Bring your own key
-
-Add a provider credential in the UI or via `POST /v1/keys/{provider}` and that provider's 2,420 endpoints unlock immediately. Keys are stored as SHA-256, compared in constant time, and never leave this instance.
+The provider's price is the provider's; the marketplace adds nothing to it.
 
 ---
 
 # For agents
 
-Attach the MCP server: `node src/mcp.mjs` with `OPENOID_API_KEY` set — five tools (`discover`, `inspect`, `run`, `wallet`, `runs`) over stdio. Or call the REST API directly: `POST /v1/discover`, `POST /v1/inspect`, `POST /v1/run` — no SDK required.
+Attach the MCP server in this repository — five tools over stdio:
+
+```json
+{
+  "mcpServers": {
+    "openoid": {
+      "command": "node",
+      "args": ["/path/to/openoid/src/mcp.mjs"],
+      "env": { "OPENOID_API_KEY": "ok_..." }
+    }
+  }
+}
+```
+
+`discover` · `inspect` · `run` · `wallet` · `runs`. Or call REST directly:
+`POST /v1/discover`, `POST /v1/inspect`, `POST /v1/run` — no SDK. Machine-readable
+surface: `/llms.txt`, `/llms-full.txt`, `/SKILL.md`, `/openapi.json`.
+
+---
+
+# Publish your MCP server
+
+The catalog grows because publishers add to it. Add a small entry to
+`data/mcp-servers.json` — id, name, description, transport, command or remote URL,
+tools — and open a pull request. Issue form if you prefer:
+[publish an MCP server](https://github.com/EduardoNeville/openoid/issues/new?template=publish-mcp-server.yml).
+
+We review for a working tool list and an accurate description, then host it for
+free: same origin, same key, same audit trail. You keep the server; delisting is a
+one-line PR.
 
 ---
 
 # Who it is for
 
-**Agent builders** — give your agent a priced, metered toolbox it can call without managing 118 vendor accounts.
+**Agent builders** — one MCP server that unlocks the whole catalog instead of a
+hundred vendor integrations.
 
-**Researchers and analysts** — run SEC ownership graphs, SERP scrapes, or social-media pulls from one console, pay per call, audit every spend.
+**Analysts and data engineers** — pull web, search, social, SEC and crypto data
+from one origin, and audit every run.
 
-**Self-hosters** — one binary, Node built-ins only, SQLite persistence, systemd service. Runs on a $5 VPS.
+**Publishers** — ship an MCP server and have it hosted, listed and callable
+without building a gateway first.
 
 ---
 
 # FAQ
 
-**What is this?**  
-A self-hosted marketplace and metered gateway for 4,463 HTTP endpoints across 118 providers. One key, per-call billing, full refund on failure.
+**What is Openoid?**
+An open-source marketplace for MCP servers. Publishers submit servers, we host
+them, and anyone can call the hosted tools over MCP or REST from one origin.
 
-**How is it different from calling vendors directly?**  
-Single wallet, single auth, unified schemas, charge-then-refund metering, SSRF guard, and an MCP server — no per-vendor integration code.
+**Is it free?**
+Yes. No subscription, no seat, no card, no markup. Where a provider requires its
+own account, you bring your own key and pay that provider directly.
 
-**Is it free?**  
-The software is free. Endpoints cost what the provider charges (1,000 µUSD = $0.001). 267 endpoints are free; signup grants $0.50 trial credit; demo account caps at $10.
+**How do I publish my MCP server?**
+Add an entry to `data/mcp-servers.json` and open a PR, or use the issue form. See
+[`docs/publish.md`](../publish.md). Review is manual and hosting is free.
 
-**Where do my keys go?**  
-Hashed with SHA-256, stored in local SQLite, compared in constant time. Never logged, never forwarded, never leave this machine.
+**Is it open source?**
+MIT licensed: https://github.com/EduardoNeville/openoid.
 
-**What happens if a run fails?**  
-The price is refunded in full automatically. The ledger records the debit, the failure, and the refund. `Idempotency-Key` returns the original result instead of billing twice.
+**How is it different from calling providers directly?**
+One origin, one key, unified input schemas, an audit trail, and an MCP server —
+instead of one integration per vendor.
 
-**Can I self-host?**  
-Yes. `node src/seed.mjs owner@local 5 && node src/ingest.mjs && node src/server.mjs`. Node 22.5+, zero runtime dependencies, SQLite file, systemd-ready.
+**What happens if a run fails?**
+It is refunded, not billed. The run is recorded, and `Idempotency-Key` returns the
+original result instead of charging twice.
 
-**Is there a rate limit?**  
-Per-process, in-memory, 60 requests/minute by default. Restarting resets it. Not distributed — single-host only.
+**Where do my keys go?**
+API keys are stored as SHA-256 and compared in constant time. Provider keys are
+sealed at rest, never logged and never returned.
 
-**How many endpoints?**  
-4,463 total: 11 native (no credentials), 7 MobyRick SEC endpoints (credential-free), 4,445 catalog endpoints (harvested from monid's ODP API, 99.8% coverage).
+**Can I run it myself?**
+Yes — the repository is the same code. Node 22.5+, no dependencies, SQLite file;
+`README.md` has the three commands.
 
 ---
 
 # Footer line
 
-Openoid — one key, 4,463 priced endpoints, auditable metering, runs on your machine.
+Openoid — the open-source marketplace for MCP servers. Free to use. MIT licensed.
+GitHub → https://github.com/EduardoNeville/openoid
