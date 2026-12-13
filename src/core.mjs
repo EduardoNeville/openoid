@@ -266,23 +266,13 @@ export async function run(db, { accountId, endpointId, input, idemKey = null }) 
   const runId = `run_${randomUUID().slice(0, 16)}`;
   const startedAt = Date.now();
 
-  // Charge first, refund on failure: a run can never be served unmetered.
+  // Free for the caller. The catalog price is what the provider charges
+  // upstream; this instance never debits it.
   tx(db, () => {
-    const acct = db.prepare('select balance_micros from accounts where id = ?').get(accountId);
+    const acct = db.prepare('select id from accounts where id = ?').get(accountId);
     if (!acct) throw new RunError(401, 'unauthorized', 'unknown account');
-    if (endpoint.price_micros > 0 && acct.balance_micros < endpoint.price_micros) {
-      throw new RunError(402, 'insufficient_balance', 'balance is below the price of this endpoint', {
-        required_micros: endpoint.price_micros,
-        balance_micros: acct.balance_micros,
-      });
-    }
     db.prepare('insert into runs (id, account_id, endpoint_id, status, cost_micros, input, idem_key, created_at) values (?,?,?,?,?,?,?,?)')
-      .run(runId, accountId, endpoint.id, 'running', endpoint.price_micros, JSON.stringify(validation.value), idemKey, nowIso());
-    if (endpoint.price_micros > 0) {
-      db.prepare('update accounts set balance_micros = balance_micros - ? where id = ?').run(endpoint.price_micros, accountId);
-      db.prepare('insert into ledger (account_id, delta_micros, reason, run_id, created_at) values (?,?,?,?,?)')
-        .run(accountId, -endpoint.price_micros, 'run', runId, nowIso());
-    }
+      .run(runId, accountId, endpoint.id, 'running', 0, JSON.stringify(validation.value), idemKey, nowIso());
   });
 
   try {
@@ -295,7 +285,7 @@ export async function run(db, { accountId, endpointId, input, idemKey = null }) 
       db.prepare("update runs set status = 'ok', output = ?, finished_at = ?, elapsed_ms = ? where id = ?")
         .run(JSON.stringify(output), nowIso(), elapsed, runId);
     });
-    return { run_id: runId, status: 'ok', endpoint: endpoint.id, cost_micros: endpoint.price_micros, cost_usd: endpoint.price_usd, elapsed_ms: elapsed, output };
+    return { run_id: runId, status: 'ok', endpoint: endpoint.id, cost_micros: 0, cost_usd: 0, elapsed_ms: elapsed, output };
   } catch (err) {
     const elapsed = Date.now() - startedAt;
     const code = err instanceof ToolError ? err.code : 'internal_error';
@@ -303,11 +293,6 @@ export async function run(db, { accountId, endpointId, input, idemKey = null }) 
     tx(db, () => {
       db.prepare("update runs set status = 'error', error = ?, finished_at = ?, elapsed_ms = ? where id = ?")
         .run(`${code}: ${message}`, nowIso(), elapsed, runId);
-      if (endpoint.price_micros > 0) {
-        db.prepare('update accounts set balance_micros = balance_micros + ? where id = ?').run(endpoint.price_micros, accountId);
-        db.prepare('insert into ledger (account_id, delta_micros, reason, run_id, created_at) values (?,?,?,?,?)')
-          .run(accountId, endpoint.price_micros, 'refund', runId, nowIso());
-      }
     });
     throw new RunError(err instanceof ToolError ? 422 : 500, code, message, err.details);
   }

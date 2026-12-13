@@ -38,8 +38,8 @@ curl -X POST https://openoid.eduardoneville.com/v1/inspect \
 
 ### 3. Run
 
-Execute the endpoint and get typed JSON back. Failures are refunded, and
-`Idempotency-Key` prevents a duplicate charge.
+Execute the endpoint and get typed JSON back. Nothing is charged and a failure
+costs nothing; `Idempotency-Key` prevents a duplicate run.
 
 ```bash
 curl -X POST https://openoid.eduardoneville.com/v1/run \
@@ -138,7 +138,7 @@ One origin, one key, unified input schemas, an audit trail, and an MCP server â€
 instead of one integration per vendor.
 
 **What happens if a run fails?**
-It is refunded, not billed. The run is recorded, and `Idempotency-Key` returns the
+It costs nothing. The run is recorded, and `Idempotency-Key` returns the
 original result instead of charging twice.
 
 **Where do my keys go?**

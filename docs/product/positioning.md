@@ -45,8 +45,8 @@ the same order.
    accounts and 152 auth styles.
 2. **Unified contracts.** Every endpoint validates input against its JSON Schema
    before the network call; failures are structured errors, not vendor HTML.
-3. **An audit trail.** Every run is recorded; a failure is refunded, and
-   `Idempotency-Key` prevents a duplicate charge.
+3. **An audit trail.** Every run is recorded and nothing is charged; the
+   `Idempotency-Key` prevents a duplicate run.
 4. **MCP-native.** The catalog is callable from Claude Code, Cursor and any MCP
    harness without an SDK.
 

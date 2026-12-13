@@ -240,7 +240,7 @@ for (const row of candidates) {
   meteredInput = input;
   break;
 }
-assert.ok(metered, 'no paid connector with an unset credential env var to test the refund path');
+assert.ok(metered, 'no paid connector with an unset credential env var to test the failure path');
 
 const balanceBefore = core.wallet(db, acct.id).balance_micros;
 const runsBefore = db.prepare('select count(*) c from runs where account_id = ?').get(acct.id).c;
@@ -255,13 +255,10 @@ await assert.rejects(
 );
 assert.equal(core.wallet(db, acct.id).balance_micros, balanceBefore, 'failed connector run leaves the balance unchanged');
 assert.equal(db.prepare('select count(*) c from runs where account_id = ?').get(acct.id).c, runsBefore + 1, 'failed run is recorded');
-const failedRun = db.prepare('select status, error from runs where account_id = ? order by created_at desc limit 1').get(acct.id);
+const failedRun = db.prepare('select status, error, cost_micros from runs where account_id = ? order by created_at desc limit 1').get(acct.id);
 assert.equal(failedRun.status, 'error', 'failed run row is status error');
+assert.equal(failedRun.cost_micros, 0, 'failed run row costs 0');
 assert.match(failedRun.error, /provider_not_configured/, 'failed run row carries the code');
-assert.ok(
-  db.prepare("select count(*) c from ledger where account_id = ? and reason = 'refund' and delta_micros = ?").get(acct.id, metered.price_micros).c >= 1,
-  'refund was written to the ledger'
-);
 
 const runsBeforeUnknown = db.prepare('select count(*) c from runs where account_id = ?').get(acct.id).c;
 await assert.rejects(

@@ -31,40 +31,41 @@ assert.equal(core.validateInput(e.input_schema, {}).ok, false, 'rejects missing 
 assert.equal(core.validateInput(e.input_schema, { url: 'https://x.com', extra: 1 }).ok, false, 'rejects undeclared field');
 assert.equal(core.validateInput(e.input_schema, { url: 'https://x.com' }).ok, true, 'accepts valid input');
 
-// a paid run charges exactly the price
+// a run costs the caller nothing, whatever the provider charges upstream
 const acct = createAccount(db, { email: 'smoke@test', balanceMicros: 10_000 });
 const hashRun = await core.run(db, { accountId: acct.id, endpointId: 'compute--hash', input: { text: 'abc' } });
 assert.equal(hashRun.status, 'ok');
 assert.equal(hashRun.output.digest, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
-assert.equal(core.wallet(db, acct.id).balance_micros, 10_000 - 100, 'charged 100 micros');
+assert.equal(hashRun.cost_micros, 0, 'cost_micros is 0');
+assert.equal(core.wallet(db, acct.id).balance_micros, 10_000, 'balance untouched');
 
-// idempotency: the same key never bills twice
+// idempotency: the same key never records a second run
 const a = await core.run(db, { accountId: acct.id, endpointId: 'compute--hash', input: { text: 'x' }, idemKey: 'k1' });
 const b = await core.run(db, { accountId: acct.id, endpointId: 'compute--hash', input: { text: 'x' }, idemKey: 'k1' });
 assert.equal(a.run_id, b.run_id, 'same run id on replay');
 assert.equal(b.idempotent_replay, true);
-assert.equal(core.wallet(db, acct.id).balance_micros, 9_800, 'only one charge for two calls');
+assert.equal(core.wallet(db, acct.id).balance_micros, 10_000, 'replay does not touch the balance');
 
 // free endpoints do not touch the balance
 const freeRun = await core.run(db, { accountId: acct.id, endpointId: 'compute--uuid', input: {} });
 assert.equal(freeRun.cost_micros, 0);
-assert.equal(core.wallet(db, acct.id).balance_micros, 9_800, 'free run is free');
+assert.equal(core.wallet(db, acct.id).balance_micros, 10_000, 'free run is free');
 
-// insufficient balance is a typed 402, not a 500
+// a zero-balance account can run any endpoint: there is no 402 any more
 const poor = createAccount(db, { email: 'poor@test', balanceMicros: 0 });
-await assert.rejects(
-  () => core.run(db, { accountId: poor.id, endpointId: 'webgraph--tech_fingerprint', input: { url: 'https://example.com' } }),
-  (err) => err instanceof core.RunError && err.status === 402 && err.code === 'insufficient_balance'
-);
+const poorRun = await core.run(db, { accountId: poor.id, endpointId: 'compute--hash', input: { text: 'y' } });
+assert.equal(poorRun.status, 'ok', 'zero balance still runs');
+assert.equal(poorRun.cost_micros, 0);
+assert.equal(core.wallet(db, poor.id).balance_micros, 0, 'zero balance is not a debt');
 
-// SSRF guard blocks private targets and refunds the charge
+// SSRF guard blocks private targets and nothing is charged
 const before = core.wallet(db, acct.id).balance_micros;
 await assert.rejects(
   () => core.run(db, { accountId: acct.id, endpointId: 'webgraph--page_meta', input: { url: 'http://127.0.0.1:8787/health' } }),
   (err) => err instanceof core.RunError && ['blocked_target', 'invalid_input'].includes(err.code),
   'loopback fetch is refused'
 );
-assert.equal(core.wallet(db, acct.id).balance_micros, before, 'failed run is refunded');
+assert.equal(core.wallet(db, acct.id).balance_micros, before, 'failed run costs nothing');
 
 // stats and run history
 topUp(db, acct.id, 1_000_000);

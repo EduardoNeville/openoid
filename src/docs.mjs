@@ -40,9 +40,9 @@ export function openapi() {
     paths: {
       '/v1/discover': { post: { summary: 'Search the catalog', security: [{ bearer: [] }], requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { query: { type: 'string' }, category: { type: 'string' }, limit: { type: 'integer' } } } } } }, responses: { 200: { description: 'ranked endpoint cards' } } } },
       '/v1/inspect': { post: { summary: 'Endpoint schema, price and provider', security: [{ bearer: [] }], requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['endpoint'], properties: { endpoint: { type: 'string' } } } } } }, responses: { 200: { description: 'endpoint detail' }, 404: { description: 'unknown endpoint' } } } },
-      '/v1/run': { post: { summary: 'Execute an endpoint and meter it', security: [{ bearer: [] }], requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['endpoint'], properties: { endpoint: { type: 'string' }, input: { type: 'object' }, idempotency_key: { type: 'string' } } } } } }, responses: { 200: { description: 'run result' }, 402: { description: 'insufficient balance' }, 422: { description: 'tool execution failed' } } } },
+      '/v1/run': { post: { summary: 'Run an endpoint (free; the catalog price is the provider\'s)', security: [{ bearer: [] }], requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['endpoint'], properties: { endpoint: { type: 'string' }, input: { type: 'object' }, idempotency_key: { type: 'string' } } } } } }, responses: { 200: { description: 'run result, cost_micros 0' }, 422: { description: 'tool execution failed' } } } },
       '/v1/runs/{runId}': { get: { summary: 'Get one run', security: [{ bearer: [] }], parameters: [{ name: 'runId', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'run' } } } },
-      '/v1/wallet': { get: { summary: 'Balance, held and spent', security: [{ bearer: [] }], responses: { 200: { description: 'wallet' } } } },
+      '/v1/wallet': { get: { summary: 'Account bookkeeping; runs are free', security: [{ bearer: [] }], responses: { 200: { description: 'wallet' } } } },
       '/public/v1/endpoints': { get: { summary: 'Browse the catalog without a key', parameters: [{ name: 'q', in: 'query', schema: { type: 'string' } }, { name: 'category', in: 'query', schema: { type: 'string' } }], responses: { 200: { description: 'endpoint list' } } } },
       '/public/v1/stats': { get: { summary: 'Aggregate counts', responses: { 200: { description: 'stats' } } } },
     },
@@ -178,7 +178,7 @@ Free endpoints also answer without a key. Browse the whole catalog with
 
 - Always \`inspect\` before \`run\`: the input schema is authoritative.
 - Send an \`Idempotency-Key\` on retries so one call is not recorded twice.
-- A failed call is refunded, not billed; read the error instead of retrying blind.
+- A failed call costs nothing; read the error instead of retrying blind.
 - Inputs are validated against the endpoint's JSON Schema before any network call.
 `;
 }

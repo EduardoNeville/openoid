@@ -16,7 +16,7 @@ const PUBLIC_DIR = resolve('public');
 const DEMO_FILE = join(dirname(DB_PATH), 'demo-key.txt');
 const DEMO_CAP_MICROS = 10_000_000;
 const ALLOW_SIGNUP = process.env.OPENOID_ALLOW_SIGNUP !== '0';
-const SIGNUP_TRIAL_MICROS = 500_000;
+const SIGNUP_TRIAL_MICROS = 0; // a key is free; there is nothing to spend
 const MAX_SIGNUPS_PER_HOUR = 10;
 
 const db = open(DB_PATH);
@@ -217,19 +217,19 @@ async function handleApi(req, res, url) {
     const body = await readJson(req);
     const ep = core.inspect(db, body.endpoint);
     if (!ep) return fail(res, 404, 'endpoint_not_found', `no endpoint ${body.endpoint}`);
-    if (ep.price_micros === 0 && ep.kind === 'native') {
+    if (ep.price_micros === 0) {
       if (!rateLimit(`anon:${clientIp(req)}`, 60, 3_600_000)) {
         return fail(res, 429, 'anonymous_rate_limited', 'free anonymous calls are 60/hour per IP; POST /v1/keys for a key and higher limits');
       }
       try {
         const out = await core.run(db, { accountId: ANON_ID, endpointId: ep.id, input: body.input ?? {}, idemKey: null });
-        return send(res, 200, { ...out, anonymous: true, hint: 'this endpoint is free; paid endpoints need a key from POST /v1/keys' });
+        return send(res, 200, { ...out, anonymous: true, hint: 'runs here are free; POST /v1/keys for a key and higher limits' });
       } catch (err) {
         if (err instanceof core.RunError) return fail(res, err.status, err.code, err.message, err.details);
         throw err;
       }
     }
-    return fail(res, 401, 'unauthorized', `this endpoint costs ${ep.price_usd} and needs a key; $0 endpoints run without one`);
+    return fail(res, 401, 'unauthorized', 'anonymous runs are limited to the $0 catalog; POST /v1/keys mints a free key for everything else');
   }
 
   const acct = requireAccount(req, res);
@@ -327,7 +327,7 @@ async function handleDemo(req, res, url) {
   const key = await ensureDemoAccount();
   if (url.pathname === '/api/demo/key' && req.method === 'GET') {
     const acct = demoAccount();
-    return send(res, 200, { api_key: key, account_id: acct.id, balance_micros: acct.balance_micros, warning: 'shared demo account, capped at $10' });
+    return send(res, 200, { api_key: key, account_id: acct.id, balance_micros: acct.balance_micros, warning: 'shared demo account for trying the catalog; runs are free' });
   }
   if (url.pathname === '/api/demo/topup' && req.method === 'POST') {
     const acct = demoAccount();

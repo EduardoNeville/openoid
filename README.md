@@ -19,8 +19,8 @@ subscription, seat or card. Where a provider requires its own account, you bring
 your own key and pay that provider directly.
 
 The loop is **discover → inspect → run**: search by need, read the authoritative
-input schema, call it, get typed JSON back. Every call lands in a ledger, so a
-spend is auditable and a failure is refunded rather than billed.
+input schema, call it, get typed JSON back. Every call is recorded, so the run log
+is an audit trail; nothing is debited.
 
 - **MCP-native.** One stdio server exposes `discover`, `inspect`, `run`, `wallet`,
   `runs` to Claude Code, Cursor, or any MCP harness.
@@ -29,9 +29,9 @@ spend is auditable and a failure is refunded rather than billed.
 - **Free endpoints need no key.** The $0 tools — page metadata, readable text,
   tech fingerprint, headers and redirects, robots/sitemap/feeds, DNS, SEC facts,
   jobs, domain rank — run anonymously under a per-IP limit.
-- **Audit trail.** Price is recorded before the handler runs and refunded in full
-  on failure; `Idempotency-Key` returns the original run instead of recording a
-  second one.
+- **Audit trail.** Each run is recorded with its endpoint, status and timing;
+  `Idempotency-Key` returns the original run instead of recording a second one.
+  `cost_micros` is always `0` here — the catalog price is the provider's.
 
 ## Use it
 
@@ -75,8 +75,7 @@ Other routes: `GET /v1/wallet`, `GET /v1/runs/{id}`, `GET /v1/runs`,
 `GET /llms.txt`, `GET /llms-full.txt`, `GET /SKILL.md`.
 
 Status codes: `400` invalid input (with per-field issues), `401` missing key,
-`402` insufficient balance, `404` unknown endpoint, `422` tool failure (refunded),
-`429` rate limited.
+`404` unknown endpoint, `422` tool failure, `429` rate limited.
 
 ## Publish your MCP server
 
@@ -115,7 +114,7 @@ for removal at any time.
 No network is required for the offline suites; they are assert-based Node scripts.
 
 ```bash
-npm test                          # metering core
+npm test                          # run core: validation, idempotency, free runs
 node test/catalog.test.mjs        # catalog shape and quality gates
 node test/executor.test.mjs       # connector request building, SSRF guard
 node test/mcp-servers.test.mjs    # MCP directory validation
@@ -132,7 +131,7 @@ The hosted instance is the product; the same process runs from a checkout if you
 want your own. Node 22.5+, no dependencies to install.
 
 ```bash
-node src/seed.mjs owner@local 5   # native catalog + curated local endpoints, $5 balance
+node src/seed.mjs owner@local     # native catalog + curated local endpoints
 node src/ingest.mjs               # load data/catalog.json and data/catalog.local.json into SQLite
 node src/server.mjs               # API and UI on :8787
 ```
@@ -177,7 +176,7 @@ API, also published as seven priced catalog endpoints in
 | `src/schema.mjs` | flattens upstream parameter groups into one enforceable input schema |
 | `src/ingest.mjs` | loads `data/catalog.json` into SQLite (tombstones stale rows) |
 | `src/tools.mjs` | the handlers, the SSRF guard, fetch/parse utilities |
-| `src/core.mjs` | discover / inspect / run / metering / wallet / validation |
+| `src/core.mjs` | discover / inspect / run / wallet / validation |
 | `src/db.mjs` | SQLite schema, transactions, key hashing |
 | `src/docs.mjs` | `/llms.txt`, `/llms-full.txt`, `/SKILL.md`, `/openapi.json` |
 | `src/server.mjs` | HTTP and the UI |

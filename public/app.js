@@ -329,21 +329,20 @@ async function runForm(form) {
   try {
     const key = KEY || await demoKey();
     const res = await api('/v1/run', { method: 'POST', body: { endpoint: id, input }, key });
-    const cost = Number(res.cost_micros) > 0 ? `${money(res.cost_micros)} to the provider` : 'free';
+    const cost = 'free';
     showRun(`<div class="notice"><strong class="ok">ok</strong> · ${cost} · ${esc(res.elapsed_ms)}ms · <span class="mono">${esc(res.run_id)}</span>${res.idempotent_replay ? ' · replayed' : ''}</div>
       <pre class="json">${esc(JSON.stringify(res.output, null, 2))}</pre>`);
   } catch (err) {
     const d = err.data?.error || {};
     const code = d.code || `http_${err.status || 'error'}`;
     const notConfigured = code === 'provider_not_configured';
-    const refunded = err.status === 422 || err.status === 500;
+    const failed = err.status === 422 || err.status === 500;
     const issues = Array.isArray(d.details?.issues) ? d.details.issues : null;
     showRun(`<div class="notice bad">
       <strong>${esc(code)}</strong> · ${esc(d.message || err.message)}
       ${notConfigured ? `<div class="small" style="margin-top:6px">Provider <strong>${esc(providerName)}</strong> has no credentials on this instance. This run was <strong>not charged</strong>.</div>`
-        : refunded ? '<div class="small" style="margin-top:6px">The run failed and was not charged.</div>' : ''}
+        : failed ? '<div class="small" style="margin-top:6px">The run failed and was not charged.</div>' : ''}
       ${issues ? `<ul class="small" style="margin:8px 0 0;padding-left:18px">${issues.map((i) => `<li><span class="mono">${esc(i.path || 'input')}</span> ${esc(i.message)}</li>`).join('')}</ul>` : ''}
-      ${err.status === 402 ? '<div style="margin-top:10px"><button type="button" class="ghost" data-action="topup">Top up the demo account</button></div>' : ''}
       ${d.details && !issues ? `<pre class="json small">${esc(JSON.stringify(d.details, null, 2))}</pre>` : ''}
     </div>`);
   } finally {
@@ -741,8 +740,8 @@ async function viewRuns() {
         <td class="mono" data-label="run">${esc(r.id)}</td>
         <td data-label="endpoint"><a href="/e/${enc(r.endpoint_id)}">${esc(r.endpoint_id)}</a></td>
         <td data-label="status" class="${r.status === 'ok' ? 'ok' : r.status === 'error' ? 'err' : 'run'}">${esc(r.status)}</td>
-        <td data-label="cost">${r.status === 'ok' ? money(r.cost_micros) : 'not charged'}</td>
-        <td data-label="ms">${r.elapsed_ms ?? '–'}</td>
+        <td data-label="cost">${r.status === 'ok' ? 'free' : 'not charged'}</td>
+        <td data-label="ms">${r.elapsed_ms ?? '—'}</td>
         <td data-label="when">${ago(r.created_at)}</td>
       </tr>`).join('') || '<tr class="empty-row"><td colspan="6" class="muted">no runs yet — run an endpoint from the marketplace</td></tr>'}</tbody>
     </table></div>`;
@@ -756,22 +755,21 @@ async function viewDashboard() {
   return `<header class="page-head">
       <div class="eyebrow">Account / ledger</div>
       <h1 class="page-title">Dashboard</h1>
-      <p class="lede">${KEY ? 'Your account on this instance.' : 'You are looking at the shared demo account. Mint your own key below.'} The balance is the ledger's own bookkeeping; where a price applies it is the provider's, with no markup from us.</p>
+      <p class="lede">${KEY ? 'Your account on this instance.' : 'You are looking at the shared demo account. Mint your own key below.'} Running tools here is free: no balance, no card, no invoice. Every call is still recorded, so the run log is the audit trail.</p>
     </header>
     <div class="split" style="margin-top:18px">
       <div class="panel">
-        <h2 class="panel-title">Wallet</h2>
+        <h2 class="panel-title">Free</h2>
         <div class="passbook">
-          <div class="balance-label">Available balance</div>
-          <div class="balance">$${(wallet.balance_micros / 1e6).toFixed(4)}</div>
-          <div class="balance-sub">held $${(wallet.held_micros / 1e6).toFixed(4)} · spent $${(wallet.spent_micros / 1e6).toFixed(4)}</div>
+          <div class="balance-label">Cost per run</div>
+          <div class="balance">$0</div>
+          <div class="balance-sub">no balance, no card, no invoice</div>
         </div>
         <dl class="kv">
           <dt>account</dt><dd>${esc(wallet.account_id)}</dd>
           <dt>key prefix</dt><dd>${esc(wallet.key_prefix)}…</dd>
         </dl>
         <div class="row" style="margin-top:16px">
-          <button class="ghost" type="button" data-action="topup">Top up demo $1</button>
           <button class="ghost" type="button" data-action="forget">Use demo key</button>
         </div>
       </div>
@@ -789,7 +787,7 @@ async function viewDashboard() {
     <div class="panel"><table class="table-stack">
       <thead><tr><th scope="col">run</th><th scope="col">endpoint</th><th scope="col">status</th><th scope="col">cost</th><th scope="col">when</th></tr></thead>
       <tbody>${runs.items.map((r) => `<tr><td class="mono" data-label="run">${esc(r.id)}</td><td data-label="endpoint"><a href="/e/${enc(r.endpoint_id)}">${esc(r.endpoint_id)}</a></td>
-        <td data-label="status" class="${r.status === 'ok' ? 'ok' : 'err'}">${esc(r.status)}</td><td data-label="cost">${r.status === 'ok' ? money(r.cost_micros) : 'not charged'}</td><td data-label="when">${ago(r.created_at)}</td></tr>`).join('')
+        <td data-label="status" class="${r.status === 'ok' ? 'ok' : 'err'}">${esc(r.status)}</td><td data-label="cost">${r.status === 'ok' ? 'free' : 'not charged'}</td><td data-label="when">${ago(r.created_at)}</td></tr>`).join('')
         || '<tr class="empty-row"><td colspan="5" class="muted">no runs yet</td></tr>'}</tbody>
     </table></div>`;
 }
@@ -1217,11 +1215,10 @@ curl -s -X POST https://openoid.eduardoneville.com/v1/discover \\
     <div class="panel">
       <h2 class="panel-title">Reading the answer</h2>
       <dl class="kv kv-prose">
-        <dt>200</dt><dd>the run id and the output, plus <code>cost_micros</code>: what the provider charges, passed through with no markup</dd>
-        <dt>400</dt><dd>input does not match the schema; <code>details.issues</code> names each field. Nothing was charged.</dd>
-        <dt>401</dt><dd>missing or unknown key — mint one above</dd>
-        <dt>402</dt><dd>the shared demo account is out of balance; mint your own key and call the endpoint with it</dd>
-        <dt>422</dt><dd>the tool itself failed; the run is not charged, and the ledger says so</dd>
+        <dt>200</dt><dd>the run id, the output, and <code>cost_micros</code> — always <code>0</code> here; the catalog price is what the provider charges upstream</dd>
+        <dt>400</dt><dd>input does not match the schema; <code>details.issues</code> names each field</dd>
+        <dt>401</dt><dd>missing or unknown key — mint one above; keys are free</dd>
+        <dt>422</dt><dd>the tool itself failed, or its provider has no credential here; nothing was charged</dd>
         <dt>429</dt><dd>rate limited — 120 requests per minute per IP, 240 for <code>/public/</code></dd>
       </dl>
     </div>
@@ -1353,12 +1350,7 @@ function flashError(err) {
 async function doAction(btn) {
   const action = btn.dataset.action;
   try {
-    if (action === 'topup') {
-      await api('/api/demo/topup', { method: 'POST' });
-      DEMO = null;
-      if (document.getElementById('runout')) showRun('<div class="notice">Demo account topped up — run it again.</div>');
-      else render();
-    } else if (action === 'forget') {
+    if (action === 'forget') {
       localStorage.removeItem('openoid_key');
       KEY = null;
       render();
