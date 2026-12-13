@@ -148,6 +148,12 @@ header nav a.active { color: var(--accent); border-bottom-color: var(--accent); 
   font-size: 9px; letter-spacing: .1em; text-transform: uppercase; font-weight: 400;
 }
 .theme-toggle:hover { color: var(--ink); border-color: var(--ink); background: transparent; }
+.gh-link {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; padding: 3px; line-height: 0;
+  background: transparent; border: 1px solid var(--line-strong); color: var(--muted);
+}
+.gh-link:hover { color: var(--ink); border-color: var(--ink); background: transparent; }
 
 /* ------------------------------------------------------------------ page */
 main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 32px 96px; }
@@ -649,6 +655,9 @@ footer::before { content: ""; position: absolute; top: 4px; left: 0; right: 0; h
     border-top: 1px solid var(--line); overflow-x: auto;
   }
   .header-right { margin-left: auto; }
+}
+@media (min-width: 981px) and (max-width: 1180px) {
+  header nav { gap: 14px; }
 }
 @media (max-width: 1000px) {
   .hero { grid-template-columns: 1fr; gap: 32px; }
