@@ -472,11 +472,11 @@ const GONE = { status: 410, title: 'Gone', description: 'This page was removed. 
 const ROUTES = new Map([
   ['/', {
     title: 'Openoid: the open-source marketplace for MCP servers',
-    description: 'An open-source catalog of tools for agents, hosted for you. Browse without a login, run free endpoints without a key, and wire the MCP server into any harness.',
+    description: 'An open-source catalog of tools for agents, hosted for you. Browse without a login, run free endpoints without a key, and reach it over REST or MCP.',
   }],
   ['/docs', {
     title: 'Openoid docs: get a key, then discover, inspect and run',
-    description: 'Mint a free anonymous key, search the catalog, inspect an endpoint schema, run it over REST or MCP, and read the status codes. No login and no card at any step.',
+    description: 'Mint a free anonymous key, search the catalog, inspect a schema, run it over REST or MCP, and read the status codes. No login and no card at any step.',
     body: body('Manual / REST + MCP', 'Docs', 'One free key and three calls: discover, inspect, run. The same catalog is also an MCP server for any harness.', '<a href="/">Catalog</a><a href="/llms.txt">llms.txt</a><a href="/openapi.json">OpenAPI</a>'),
   }],
   ['/publish', {

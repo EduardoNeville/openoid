@@ -889,8 +889,8 @@ async function viewAccount() {
 // src/server.mjs so hydration does not overwrite what the server rendered.
 // The canonical is absolute.
 const PAGES = {
-  '/': ['Openoid: the open-source marketplace for MCP servers', 'An open-source catalog of tools for agents, hosted for you. Browse without a login, run free endpoints without a key, and wire the MCP server into any harness.'],
-  '/docs': ['Openoid docs: get a key, then discover, inspect and run', 'Mint a free anonymous key, search the catalog, inspect an endpoint schema, run it over REST or MCP, and read the status codes. No login and no card at any step.'],
+  '/': ['Openoid: the open-source marketplace for MCP servers', 'An open-source catalog of tools for agents, hosted for you. Browse without a login, run free endpoints without a key, and reach it over REST or MCP.'],
+  '/docs': ['Openoid docs: get a key, then discover, inspect and run', 'Mint a free anonymous key, search the catalog, inspect a schema, run it over REST or MCP, and read the status codes. No login and no card at any step.'],
   '/publish': ['Publish your MCP server on Openoid', 'One submission form, one review, then we host the server and list its tools in the catalog. Publishing needs an account; the catalog never does.'],
   '/about': ['About Openoid', 'Who runs Openoid, what free means here, why the code is MIT, and the five things we do to keep the gateway safe.'],
   '/agents': ['Openoid for agents', 'The machine-readable entry point: llms.txt, llms-full.txt, SKILL.md, the OpenAPI document and the MCP connection details.'],
