@@ -227,6 +227,25 @@ try {
     assert.ok([401, 404].includes(res.status), `${path} is not served any more (${res.status})`);
   }
   assert.equal((await fetch(`${base}/api/demo/key`)).status, 404, 'the demo key route is gone');
+
+  // ---------------------------------------------------------------- quotas
+  // The abuse quotas share one five-hour window; exhausting one must be a 429
+  // that says so, not a silent 400. Registrations are the cheapest to drive.
+  const redirects = { '/login': '/account', '/signin': '/account', '/signup': '/account' };
+  for (const [from, to] of Object.entries(redirects)) {
+    const res = await fetch(`${base}${from}`, { redirect: 'manual' });
+    assert.equal(res.status, 301, `${from} redirects`);
+    assert.equal(res.headers.get('location'), to, `${from} points at ${to}`);
+  }
+  let quota = null;
+  for (let i = 0; i < 25; i += 1) {
+    const res = await json('POST', '/v1/accounts', { body: { email: `quota-${i}-${Date.now()}@example.com`, password: 'a long enough password' } });
+    if (res.status === 429) { quota = await res.json(); break; }
+    assert.equal(res.status, 201, `registration ${i} is a 201 until the quota trips`);
+  }
+  assert.ok(quota, 'the registration quota trips within 25 attempts');
+  assert.equal(quota.error.code, 'rate_limited');
+  assert.match(quota.error.message, /five-hour/, 'the 429 names the window');
 } finally {
   if (child) {
     child.kill('SIGTERM');

@@ -150,6 +150,16 @@ function nav(active) {
     if (on) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  paintAccountLink();
+}
+
+// The header carries a Sign in link on every page; once a session exists it
+// reads Account instead, so the entry point is never hidden in the footer.
+function paintAccountLink() {
+  const el = document.getElementById('acct-link');
+  if (!el) return;
+  el.textContent = ME ? 'Account' : 'Sign in';
+  el.dataset.signedIn = ME ? '1' : '0';
 }
 
 function makeHref(base, v = {}) {
@@ -633,7 +643,7 @@ curl -s -X POST ${esc(o)}/v1/run -H "Authorization: Bearer $KEY" \\
           <tr><td data-label="code">404</td><td data-label="meaning">no such endpoint or route; browse the catalog for the ids that exist</td></tr>
           <tr><td data-label="code">410</td><td data-label="meaning">a page or route that has been removed for good; start again from the catalog</td></tr>
           <tr><td data-label="code">422</td><td data-label="meaning">the tool itself failed, or its provider has no credential on this instance; nothing was returned</td></tr>
-          <tr><td data-label="code">429</td><td data-label="meaning">rate limited: 120 requests per minute per IP, 240 for <code>/public/</code></td></tr>
+          <tr><td data-label="code">429</td><td data-label="meaning">rate limited: 120 requests per minute per IP, 240 for <code>/public/</code>. Abuse quotas reset every 5 hours: 300 anonymous runs, 30 keys, 20 accounts, 40 sign-ins per IP.</td></tr>
         </tbody>
       </table>
     </div>
@@ -673,9 +683,13 @@ async function viewPublish() {
   const me = await loadMe();
   const repo = 'https://github.com/EduardoNeville/openoid';
   const gate = `<div class="panel">
-      <h2 class="panel-title">A login is only needed to publish</h2>
-      <p class="small muted" style="margin:0 0 14px">Browsing the catalog and calling the MCP server never ask for an account. Submitting a server does, because it needs an identifiable publisher.</p>
-      <a class="landing-btn primary" href="/account">Sign in or create an account</a>
+      <h2 class="panel-title">Step 1: a login is only needed to publish</h2>
+      <ol class="steps">
+        <li class="step"><span class="step-no">01</span><span class="step-name">Create an account</span><span class="step-line">Email and a password, free. Browsing the catalog and calling the MCP server never ask for one.</span></li>
+        <li class="step"><span class="step-no">02</span><span class="step-name">Submit the server</span><span class="step-line">Name, repository, transport and tool list, on this page once you are signed in.</span></li>
+        <li class="step"><span class="step-no">03</span><span class="step-name">We review and host it</span><span class="step-line">Reviewed by hand, then hosted here so every caller reaches its tools with one key.</span></li>
+      </ol>
+      <a class="landing-btn primary" href="/account">Create an account or sign in</a>
     </div>`;
   return `<header class="page-head">
       <div class="eyebrow">Contribute / publish</div>
@@ -683,11 +697,11 @@ async function viewPublish() {
       <p class="lede">Publishers bring the MCP servers; we review them, host them, and their tools become one key away. Publishing is free: there is no listing fee and no revenue share to negotiate.</p>
     </header>
     ${me ? publishForm() : gate}
-    <ol class="steps">
+    ${me ? `<ol class="steps">
       <li class="step"><span class="step-no">01</span><span class="step-name">Submit</span><span class="step-line">Send the name, the repository, the transport and the tool list. One form and a login is the whole gate.</span></li>
       <li class="step"><span class="step-no">02</span><span class="step-name">We review</span><span class="step-line">We check the transport, the tool list and how a harness authenticates, and ask for whatever is missing.</span></li>
       <li class="step"><span class="step-no">03</span><span class="step-name">We host it</span><span class="step-line">Once it is merged, the server is hosted here and every caller reaches its tools with one key.</span></li>
-    </ol>
+    </ol>` : ''}
     <div class="panel">
       <h2 class="panel-title">What we need from you</h2>
       <dl class="kv kv-prose">
@@ -931,7 +945,7 @@ async function render() {
   const seq = ++renderSeq;
   const params = new URLSearchParams(location.search);
   const path = location.pathname.replace(/\/+$/, '') || '/';
-  if (path !== '/account') NEW_KEY = null;
+  if (path !== '/account' && path !== '/login' && path !== '/signin' && path !== '/signup') NEW_KEY = null;
   loadedPage = null;
   const m = /^\/([epc])\/(.+)$/.exec(path);
   try {
@@ -959,7 +973,7 @@ async function render() {
     } else if (path === '/agents') {
       nav('');
       html = await viewAgents();
-    } else if (path === '/account') {
+    } else if (path === '/account' || path === '/login' || path === '/signin' || path === '/signup') {
       nav('');
       html = await viewAccount();
     } else {
@@ -971,6 +985,7 @@ async function render() {
     if (seq !== renderSeq) return;
     applyMeta(page, path);
     app.innerHTML = html;
+    paintAccountLink();
     // A #section jump also fires popstate; leave the browser's scroll position alone.
     if (!location.hash) window.scrollTo(0, 0);
   } catch (err) {
@@ -1134,4 +1149,7 @@ document.addEventListener('submit', async (ev) => {
 });
 
 window.addEventListener('popstate', render);
+// One session read per page load so the header says Account for a signed-in
+// reader on any route, not only after they visit /account.
+loadMe().then(paintAccountLink);
 render();

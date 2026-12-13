@@ -13,11 +13,16 @@ const HOST = process.env.HOST || '0.0.0.0';
 const DB_PATH = process.env.OPENOID_DB || 'data/openoid.db';
 const PUBLIC_DIR = resolve('public');
 const ALLOW_SIGNUP = process.env.OPENOID_ALLOW_SIGNUP !== '0';
-const MAX_SIGNUPS_PER_HOUR = 10;
+const MAX_SIGNUPS_PER_HOUR = 30;
+// Abuse quotas share one five-hour window. Short bursts are still capped per
+// minute by the global limiter below; these numbers are what a single IP may do
+// in an afternoon, not in a minute.
+const QUOTA_MS = 5 * 60 * 60 * 1000;
 const SESSION_COOKIE = 'openoid_session';
 const SESSION_MAX_AGE = 2_592_000;
-const MAX_REGISTERS_PER_HOUR = 10;
-const MAX_LOGINS_PER_HOUR = 20;
+const MAX_REGISTERS_PER_HOUR = 20;
+const MAX_LOGINS_PER_HOUR = 40;
+const MAX_ANON_RUNS = 300;
 
 const db = open(DB_PATH);
 core.seed(db);
@@ -150,8 +155,8 @@ const meView = (account) => ({
 // ---------------------------------------------------------------- API: accounts
 async function registerAccount(req, res) {
   if (!ALLOW_SIGNUP) return fail(res, 403, 'signup_disabled', 'this instance has signup disabled');
-  if (!rateLimit(`register:${clientIp(req)}`, MAX_REGISTERS_PER_HOUR, 3_600_000)) {
-    return fail(res, 429, 'rate_limited', 'too many accounts from this IP; try later');
+  if (!rateLimit(`register:${clientIp(req)}`, MAX_REGISTERS_PER_HOUR, QUOTA_MS)) {
+    return fail(res, 429, 'rate_limited', 'too many accounts from this IP in one five-hour window; try later');
   }
   const body = await readJson(req);
   const email = core.normalizeEmail(body.email);
@@ -169,8 +174,8 @@ async function registerAccount(req, res) {
 }
 
 async function login(req, res) {
-  if (!rateLimit(`login:${clientIp(req)}`, MAX_LOGINS_PER_HOUR, 3_600_000)) {
-    return fail(res, 429, 'rate_limited', 'too many sign-in attempts from this IP; try later');
+  if (!rateLimit(`login:${clientIp(req)}`, MAX_LOGINS_PER_HOUR, QUOTA_MS)) {
+    return fail(res, 429, 'rate_limited', 'too many sign-in attempts from this IP in one five-hour window; try later');
   }
   const body = await readJson(req);
   const email = core.normalizeEmail(body.email);
@@ -307,7 +312,7 @@ async function handleApi(req, res, url) {
 
   if (p === '/v1/keys' && method === 'POST') {
     if (!ALLOW_SIGNUP) return fail(res, 403, 'signup_disabled', 'this instance has signup disabled; ask the operator for a key');
-    if (signups() >= MAX_SIGNUPS_PER_HOUR) return fail(res, 429, 'signup_rate_limited', 'too many keys minted; try later');
+    if (signups() >= MAX_SIGNUPS_PER_HOUR) return fail(res, 429, 'signup_rate_limited', 'too many keys minted from this IP in one five-hour window; try later');
     // A key is anonymous by contract: storing the optional email would let one
     // person squat an address that someone else later wants to register.
     const created = createAccount(db, {});
@@ -341,14 +346,14 @@ async function handleApi(req, res, url) {
   }
   if (p === '/v1/publish' && method === 'POST') return await publish(req, res, sessionFor(req));
 
-  // Free endpoints, no key required: 60 calls/hour per IP.
+  // Free endpoints, no key required: 300 calls per five-hour window per IP.
   if (p === '/v1/run' && method === 'POST' && !bearer(req)) {
     const body = await readJson(req);
     const ep = core.inspect(db, body.endpoint);
     if (!ep) return fail(res, 404, 'endpoint_not_found', `no endpoint ${body.endpoint}`);
     if (ep.free) {
-      if (!rateLimit(`anon:${clientIp(req)}`, 60, 3_600_000)) {
-        return fail(res, 429, 'anonymous_rate_limited', 'free anonymous calls are 60/hour per IP; POST /v1/keys for a key and higher limits');
+      if (!rateLimit(`anon:${clientIp(req)}`, MAX_ANON_RUNS, QUOTA_MS)) {
+        return fail(res, 429, 'anonymous_rate_limited', 'free anonymous calls are 300 per five hours per IP; POST /v1/keys for a free key and no quota');
       }
       try {
         const out = await core.run(db, { accountId: ANON_ID, endpointId: ep.id, input: body.input ?? {}, idemKey: null });
@@ -451,7 +456,7 @@ async function handleApi(req, res, url) {
 
 let signupCount = 0;
 let signupWindow = Date.now();
-const signups = () => (Date.now() - signupWindow > 3_600_000 ? ((signupWindow = Date.now()), (signupCount = 0)) : signupCount);
+const signups = () => (Date.now() - signupWindow > QUOTA_MS ? ((signupWindow = Date.now()), (signupCount = 0)) : signupCount);
 const bumpSignups = () => signupCount++;
 
 // ---------------------------------------------------------------- app shell
@@ -511,6 +516,9 @@ const ROUTES = new Map([
   ['/free', { redirect: '/' }],
   ['/pricing', { redirect: '/' }],
   ['/quickstart', { redirect: '/docs' }],
+  ['/login', { redirect: '/account' }],
+  ['/signin', { redirect: '/account' }],
+  ['/signup', { redirect: '/account' }],
   ['/mcp', GONE],
   ['/mcp/', GONE],
   ['/runs', GONE],

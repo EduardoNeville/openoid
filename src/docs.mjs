@@ -142,7 +142,7 @@ export function llmsTxt(db) {
     '',
     '## Limits',
     '- Runs are synchronous and bounded by the provider timeout (20 s default): no streaming, no async jobs.',
-    '- Rate limits are per process: 120 req/min, 240 on /public/*, and 60 anonymous free runs/hour per IP.',
+    '- Rate limits: 120 req/min per IP (240 on /public/*). Abuse quotas reset every five hours: 300 anonymous runs, 30 keys, 20 accounts and 40 sign-ins per IP.',
     '- Endpoints whose provider needs an account stay listed and answer `provider_not_configured` until your key is stored.',
     '- URL-fetching endpoints refuse loopback, private, link-local and cloud-metadata addresses.',
     '- MCP is stdio: clone the repository and set OPENOID_API_KEY and OPENOID_ORIGIN. There is no remote MCP transport yet.',

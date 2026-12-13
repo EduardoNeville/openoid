@@ -139,8 +139,8 @@ an inbox.
 - Inputs are validated against each endpoint's JSON Schema before any network call.
 - URL-fetching endpoints refuse loopback, private, link-local, CGNAT and
   cloud-metadata addresses (`169.254.169.254` included).
-- Rate limits are per process: 120 req/min, 240 on `/public/*`, 60 anonymous free
-  runs/hour per IP, 10 signups/hour and 20 sign-ins/hour per IP.
+- Rate limits: 120 req/min per IP, 240 on `/public/*`. Abuse quotas reset every
+  five hours: 300 anonymous runs, 30 keys, 20 accounts and 40 sign-ins per IP.
 - No analytics, no third-party scripts, no external assets in the UI.
 
 ## Routes
