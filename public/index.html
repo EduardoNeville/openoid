@@ -5,14 +5,96 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#f3efe5" />
-<title>Openoid — a self-hosted marketplace and metered gateway for agent tools</title>
-<meta name="description" content="One key for thousands of agent tools, billed per call and refunded on failure. Self-hosted, 0% markup, your own provider keys." />
+<title>Openoid — the open-source marketplace for MCP servers. Publish yours, we host it. One key, free to use.</title>
+<meta name="description" content="Openoid is the open-source marketplace for MCP servers. Publish your server and we host it. Every tool in the catalog is one key away — free to use, MCP-native, works with Claude Code, Cursor, and any MCP harness." />
 <link rel="canonical" href="https://openoid.eduardoneville.com/" />
+<link rel="alternate" type="text/markdown" href="/llms.txt" title="Openoid for agents" />
 <meta property="og:type" content="website" />
-<meta property="og:title" content="Openoid — one key for every tool your agent needs" />
-<meta property="og:description" content="A self-hosted marketplace and metered gateway for agent tools: one key, thousands of priced endpoints, billed per call, refunded on failure." />
+<meta property="og:site_name" content="Openoid" />
+<meta property="og:title" content="Openoid — the open-source marketplace for MCP servers" />
+<meta property="og:description" content="Publish your MCP server and we host it. One key for every tool in the catalog, free to use, MIT licensed." />
+<meta property="og:url" content="https://openoid.eduardoneville.com/" />
 <meta property="og:image" content="https://openoid.eduardoneville.com/og.png" />
 <meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Openoid — the open-source marketplace for MCP servers" />
+<meta name="twitter:description" content="Publish your MCP server and we host it. One key for every tool in the catalog, free to use, MIT licensed." />
+<meta name="twitter:image" content="https://openoid.eduardoneville.com/og.png" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://openoid.eduardoneville.com/#organization",
+      "name": "Openoid",
+      "url": "https://openoid.eduardoneville.com/",
+      "sameAs": ["https://github.com/EduardoNeville/openoid"]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://openoid.eduardoneville.com/#website",
+      "name": "Openoid",
+      "url": "https://openoid.eduardoneville.com/",
+      "publisher": { "@id": "https://openoid.eduardoneville.com/#organization" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "Openoid",
+      "url": "https://openoid.eduardoneville.com/",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any",
+      "license": "MIT",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "sameAs": ["https://github.com/EduardoNeville/openoid"]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is Openoid?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Openoid is the open-source marketplace for MCP servers. Publishers list a server, we host it, and people and agents call every tool in the catalog through one key."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Openoid free?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. There is no subscription, seat, card, or markup of ours. Where a tool needs the provider's own account, you bring your own key (BYOK) and pay that provider directly, never us."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I publish my MCP server?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Open a pull request or an issue on the GitHub repository adding your MCP server. We review it and host it, and the catalog grows one publisher at a time."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do agents call it?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Point any MCP client — Claude Code, Cursor, or any MCP harness — at Openoid and use the discover, inspect, run, wallet, and runs tools, or call POST /v1/discover, /v1/inspect, and /v1/run over REST."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Openoid open source?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. The code is MIT licensed on GitHub, and self-hosting is possible from the repository."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
 <script>
   try {
     const saved = localStorage.getItem('openoid_theme');
@@ -30,7 +112,9 @@
     <a class="brand" href="/"><span class="mark" aria-hidden="true"></span><span class="brand-name">Openoid</span><span class="brand-sub">Tool exchange</span></a>
     <nav aria-label="Primary">
       <a href="/" data-nav="home">Marketplace</a>
-      <a href="/pricing" data-nav="pricing">Pricing</a>
+      <a href="/free" data-nav="free">Free</a>
+      <a href="/publish" data-nav="publish">Publish</a>
+      <a href="/agents" data-nav="agents">Agents</a>
       <a href="/docs" data-nav="docs">Docs</a>
       <a href="/mcp" data-nav="mcp">MCP</a>
       <a href="/runs" data-nav="runs">Runs</a>
@@ -40,14 +124,47 @@
     <div class="header-right">
       <div class="status" id="status" data-state="live"><span class="pulse"></span><span id="status-text" role="status" aria-live="polite">connecting…</span></div>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to night edition">Night</button>
+      <a class="gh-link" href="https://github.com/EduardoNeville/openoid" aria-label="Openoid on GitHub" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
     </div>
   </div>
 </header>
-<main id="app" tabindex="-1"><div class="loading">loading the index…</div></main>
+<main id="app" tabindex="-1">
+  <section class="landing" aria-labelledby="landing-title">
+    <div class="landing-copy">
+      <p class="eyebrow">Open source · hosted for you · MIT licensed</p>
+      <h1 id="landing-title">The open-source marketplace for <em>MCP servers.</em></h1>
+      <p class="landing-statement">Publish your MCP server and we host it. Every tool in the catalog is one key away — free to use, with no markup of ours.</p>
+      <p class="landing-distinct">Where a tool needs the provider's own account you bring your own key (BYOK) and pay that provider directly, never us. MCP-native: works with Claude Code, Cursor, and any MCP harness.</p>
+      <div class="landing-cta">
+        <a class="landing-btn primary" href="/publish">Publish your MCP server</a>
+        <a class="landing-btn" href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener">Open source on GitHub</a>
+      </div>
+      <div class="panel" id="faq">
+        <h2 class="panel-title">Frequently asked</h2>
+        <div class="prose">
+          <p><strong>What is Openoid?</strong> The open-source marketplace for MCP servers. Publishers list a server, we host it, and people and agents call every tool in the catalog through one key.</p>
+          <p><strong>Is it free?</strong> Yes. No subscription, seat, card, or markup of ours. Where a tool needs the provider's own account, you bring your own key (BYOK) and pay that provider directly, never us.</p>
+          <p><strong>How do I publish my MCP server?</strong> Open a pull request or an issue on the GitHub repository adding your MCP server. We review it and host it, and the catalog grows one publisher at a time.</p>
+          <p><strong>How do agents call it?</strong> Point any MCP client — Claude Code, Cursor, or any MCP harness — at Openoid and use the discover, inspect, run, wallet, and runs tools, or call POST /v1/discover, /v1/inspect, and /v1/run over REST.</p>
+          <p><strong>Is it open source?</strong> Yes. The code is MIT licensed on GitHub, and self-hosting is possible from the repository.</p>
+        </div>
+      </div>
+      <nav class="landing-links" aria-label="Read more">
+        <a href="/publish">Publish</a>
+        <a href="/agents">Agents</a>
+        <a href="/docs">Docs</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/openapi.json">OpenAPI</a>
+        <a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </section>
+  <noscript><p class="small muted">The live catalog search needs JavaScript. Every link on this page works without it.</p></noscript>
+</main>
 <footer>
   <div class="foot-inner">
-    <span>Openoid · a self-hosted register of machine tools</span>
-    <span class="mono" id="foot"></span>
+    <span>Openoid · the open-source marketplace for MCP servers</span>
+    <span><a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener">Open source on GitHub</a> · <span class="mono" id="foot"></span></span>
   </div>
 </footer>
 <script type="module" src="/app.js"></script>
