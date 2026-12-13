@@ -56,19 +56,10 @@ const priceLabel = (e) => {
   if (e.price_type === 'quote') return e.price_micros ? `~$${(e.price_micros / 1e6).toFixed(4)}` : 'quote';
   return `$${(e.price_micros / 1e6).toFixed(4)}`;
 };
-const ago = (iso) => {
-  const t = new Date(iso).getTime();
-  if (!Number.isFinite(t)) return '-';
-  const s = Math.max(1, Math.round((Date.now() - t) / 1000));
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.round(s / 60)}m ago`;
-  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
-  return `${Math.round(s / 86400)}d ago`;
-};
 
-// Catalog descriptions arrive as raw markdown from the harvest. Keep the
-// printed register readable: strip heading and list markers, show the first
-// paragraph, and put the full text behind a disclosure when it is long.
+// Catalog descriptions arrive as raw markdown. Keep the printed register
+// readable: strip heading and list markers, show the first paragraph, and put
+// the full text behind a disclosure when it is long.
 const plainText = (s) => String(s ?? '')
   .replace(/\r/g, '')
   .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
@@ -98,12 +89,17 @@ const descriptionMore = (s, shown) => {
 };
 
 let KEY = localStorage.getItem('openoid_key') || null;
-let DEMO = null;
+// Identity is only needed to publish. null means signed out, not an error.
+let ME = null;
+let meLoaded = false;
+let NEW_KEY = null; // the one-time key shown right after registration
 let renderSeq = 0;
 
 async function api(path, { method = 'GET', body, key, idem } = {}) {
   const headers = {};
-  if (body !== undefined) headers['content-type'] = 'application/json';
+  // Cookie-authenticated mutations must announce JSON or the server refuses
+  // them, so every non-GET carries the header, body or not.
+  if (body !== undefined || method !== 'GET') headers['content-type'] = 'application/json';
   if (key !== null) {
     const k = key || KEY;
     if (k) headers.authorization = `Bearer ${k}`;
@@ -127,9 +123,13 @@ async function api(path, { method = 'GET', body, key, idem } = {}) {
   return data;
 }
 
-async function demoKey() {
-  if (!DEMO) DEMO = await api('/api/demo/key');
-  return DEMO.api_key;
+// A failed session read, 401 included, is simply anonymous: the catalog never
+// needs an identity, and the signed-out view is the safe one.
+async function loadMe() {
+  if (meLoaded) return ME;
+  meLoaded = true;
+  try { ME = await api('/v1/me'); } catch { ME = null; }
+  return ME;
 }
 
 // Cache the cheap, slow-changing catalog metadata. List pages are never cached.
@@ -155,8 +155,6 @@ function nav(active) {
 function makeHref(base, v = {}) {
   const u = new URLSearchParams();
   if (v.q) u.set('q', v.q);
-  if (v.category) u.set('category', v.category);
-  if (v.provider) u.set('provider', v.provider);
   if (v.page && v.page > 1) u.set('page', String(v.page));
   const s = u.toString();
   return s ? `${base}?${s}` : base;
@@ -310,7 +308,6 @@ function showRun(html) {
 async function runForm(form) {
   const id = form.dataset.endpoint || '';
   const providerName = form.dataset.provider || '';
-  const price_micros = Number(form.dataset.price) || 0;
   let schema = {};
   try { schema = JSON.parse(decodeURIComponent(form.dataset.schema || '%7B%7D')); } catch { schema = {}; }
   let input;
@@ -327,10 +324,8 @@ async function runForm(form) {
   if (btn) { btn.disabled = true; btn.textContent = 'running…'; }
   showRun('');
   try {
-    const key = KEY || await demoKey();
-    const res = await api('/v1/run', { method: 'POST', body: { endpoint: id, input }, key });
-    const cost = 'free';
-    showRun(`<div class="notice"><strong class="ok">ok</strong> · ${cost} · ${esc(res.elapsed_ms)}ms · <span class="mono">${esc(res.run_id)}</span>${res.idempotent_replay ? ' · replayed' : ''}</div>
+    const res = await api('/v1/run', { method: 'POST', body: { endpoint: id, input } });
+    showRun(`<div class="notice"><strong class="ok">ok</strong> · ${esc(res.elapsed_ms)}ms · <span class="mono">${esc(res.run_id)}</span>${res.idempotent_replay ? ' · replayed' : ''}</div>
       <pre class="json">${esc(JSON.stringify(res.output, null, 2))}</pre>`);
   } catch (err) {
     const d = err.data?.error || {};
@@ -340,139 +335,48 @@ async function runForm(form) {
     const issues = Array.isArray(d.details?.issues) ? d.details.issues : null;
     showRun(`<div class="notice bad">
       <strong>${esc(code)}</strong> · ${esc(d.message || err.message)}
-      ${notConfigured ? `<div class="small" style="margin-top:6px">Provider <strong>${esc(providerName)}</strong> has no credentials on this instance. This run was <strong>not charged</strong>.</div>`
-        : failed ? '<div class="small" style="margin-top:6px">The run failed and was not charged.</div>' : ''}
+      ${err.status === 401 ? '<div class="small" style="margin-top:6px">A free key from the <a href="/docs">docs</a> opens the paid endpoints; the free ones run without one.</div>' : ''}
+      ${notConfigured ? `<div class="small" style="margin-top:6px">Provider <strong>${esc(providerName)}</strong> has no credentials on this instance, so the run did not happen.</div>`
+        : failed ? '<div class="small" style="margin-top:6px">The run failed and returned nothing.</div>' : ''}
       ${issues ? `<ul class="small" style="margin:8px 0 0;padding-left:18px">${issues.map((i) => `<li><span class="mono">${esc(i.path || 'input')}</span> ${esc(i.message)}</li>`).join('')}</ul>` : ''}
       ${d.details && !issues ? `<pre class="json small">${esc(JSON.stringify(d.details, null, 2))}</pre>` : ''}
     </div>`);
   } finally {
     form.dataset.busy = '0';
-    if (btn) { btn.disabled = false; btn.textContent = label || `Run${price_micros ? ` · ${money(price_micros)}` : ''}`; }
+    if (btn) { btn.disabled = false; btn.textContent = label; }
   }
 }
 
 // ------------------------------------------------------------------ landing
-// The catalog browser is the product, but a stranger needs the statement first.
-// The curl block carries the canonical origin, never location.origin or an IP.
-const RUN_CURL = [
-  `curl -s ${PUBLIC_URL}/public/v1/endpoints/wikipedia--search`,
-  `curl -s -X POST ${PUBLIC_URL}/v1/run \\`,
-  '  -H "authorization: Bearer $OPENOID_KEY" \\',
-  '  -H "idempotency-key: 1f2c9a" \\',
-  '  -d \'{"endpoint":"wikipedia--search","input":{"q":"parchment","limit":2}}\'',
-].join('\n');
-
-function landing(stats) {
-  // Proof row: live counts when the API answers, a plain sentence when it does not.
-  const proof = stats
-    ? `<p class="proof">
-      <span><strong>${num(stats.endpoint_count)}</strong> endpoints</span>
-      <span><strong>${num(stats.provider_count)}</strong> providers</span>
-      <span><strong>${num(stats.category_count)}</strong> subjects</span>
-      <span><strong>${num(stats.free_endpoints)}</strong> free to run</span>
-    </p>`
-    : '<p class="proof">Live catalog counts are served by this instance\'s API.</p>';
-  return `<section class="landing" aria-labelledby="landing-title">
-    <div class="landing-top">
-      <div class="landing-copy">
-        <p class="eyebrow">Openoid · open-source MCP marketplace</p>
-        <h1 id="landing-title">An open-source marketplace for <em>MCP servers, hosted for you.</em></h1>
-        <p class="landing-statement">Publish your MCP server and we host it. Everyone else gets one key for every tool in the catalog. Free to use.</p>
-        <p class="landing-distinct">Some tools need the provider's own account: bring your own key, pay the provider directly, never us.</p>
-        <div class="landing-cta">
-          <a class="landing-btn primary" href="#marketplace">Browse the catalog</a>
-          <a class="landing-btn" href="/publish">Publish your server</a>
-        </div>
-        ${proof}
-      </div>
-      <figure class="landing-figure">
-        <svg viewBox="0 0 340 224" aria-hidden="true" focusable="false">
-          <rect class="fig-frame" x="0.5" y="0.5" width="339" height="223" fill="none" />
-          <text x="16" y="21">PUBLISH → HOST → CALL</text>
-          <text x="324" y="21" text-anchor="end">ONE KEY</text>
-          <line x1="16" y1="31" x2="324" y2="31" />
-          <text class="fig-muted" x="16" y="53">001</text>
-          <text x="46" y="53">Publisher opens a PR</text>
-          <text class="fig-muted" x="324" y="53" text-anchor="end">MCP server</text>
-          <line class="fig-rule" x1="16" y1="63" x2="324" y2="63" />
-          <text class="fig-muted" x="16" y="85">002</text>
-          <text x="46" y="85">We review it</text>
-          <text class="fig-muted" x="324" y="85" text-anchor="end">open source</text>
-          <line class="fig-rule" x1="16" y1="95" x2="324" y2="95" />
-          <text class="fig-muted" x="16" y="117">003</text>
-          <text x="46" y="117">We host it</text>
-          <text class="fig-muted" x="324" y="117" text-anchor="end">free to use</text>
-          <line class="fig-rule" x1="16" y1="127" x2="324" y2="127" />
-          <text class="fig-muted" x="16" y="149">004</text>
-          <text x="46" y="149">Your key calls</text>
-          <text class="fig-muted" x="324" y="149" text-anchor="end">BYOK if needed</text>
-          <line class="fig-rule" x1="16" y1="159" x2="324" y2="159" />
-          <text class="fig-big" x="16" y="189">Catalog</text>
-          <text class="fig-big" x="324" y="189" text-anchor="end">MIT</text>
-          <line class="fig-strong" x1="16" y1="199" x2="324" y2="199" />
-          <text class="fig-muted" x="324" y="218" text-anchor="end">no markup · no subscription</text>
-        </svg>
-        <figcaption>Publishers bring the servers; we host them; every tool is one key away.</figcaption>
-      </figure>
-    </div>
-    <ol class="steps">
-      <li class="step"><span class="step-no">01</span><span class="step-name">Discover</span><span class="step-line">Every tool is listed with its provider, its subject and the provider's own price.</span></li>
-      <li class="step"><span class="step-no">02</span><span class="step-name">Inspect</span><span class="step-line">Read the JSON Schema and a sample input before you call anything.</span></li>
-      <li class="step"><span class="step-no">03</span><span class="step-name">Run</span><span class="step-line">One POST with your key and an Idempotency-Key; a failed run is never charged.</span></li>
-    </ol>
-    <div class="landing-run">
-      <div>
-        <h2>Two calls, no SDK</h2>
-        <p>Look up an endpoint, then run it with your key. Free to use, BYOK only where a provider needs its own account.</p>
-      </div>
-      <pre class="curl"><code>${esc(RUN_CURL)}</code></pre>
-    </div>
-  </section>
-  <section class="why" aria-labelledby="why-title">
-    <h2 class="why-title" id="why-title">Three things true of every run</h2>
-    <div class="why-grid">
-      <article class="why-item">
-        <p class="eyebrow">01 · price</p>
-        <h3>Free, no markup</h3>
-        <p>No subscription, no seat, no card. Where the catalog prints a price it is what the provider charges you, and Openoid adds nothing on top.</p>
-      </article>
-      <article class="why-item">
-        <p class="eyebrow">02 · hosting</p>
-        <h3>Hosted for you</h3>
-        <p>You do not run servers or hold hundreds of vendor accounts. Publish an MCP server once and every harness with a key can call it.</p>
-      </article>
-      <article class="why-item">
-        <p class="eyebrow">03 · source</p>
-        <h3>Open source · BYOK</h3>
-        <p>MIT licensed on GitHub. Where a provider demands its own account you bring your own key, and it never leaves the instance.</p>
-      </article>
-    </div>
-  </section>
-  <nav class="landing-links" aria-label="Read more">
-    <a href="/publish">Publish a server</a>
-    <a href="/agents">For agents</a>
-    <a href="/docs">Docs</a>
-    <a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-  </nav>`;
-}
+// The catalog is the product, but a stranger needs the statement first. The
+// search sits under the statement and feeds the grid directly below it.
+const landing = (search) => `<section class="landing" aria-labelledby="landing-title">
+  <p class="eyebrow">Open source · hosted for you · MIT licensed</p>
+  <h1 id="landing-title">The open-source marketplace for <em>MCP servers.</em></h1>
+  <p class="landing-statement">Publish an MCP server and we host it, so anyone with a key can call your tools. Free to use, and you bring your own provider key only where a tool needs the provider's own account.</p>
+  <div class="landing-cta">
+    <a class="landing-btn primary" href="#catalog">Browse the catalog</a>
+    <a class="landing-btn" href="/publish">Publish your server</a>
+  </div>
+  ${search}
+</section>`;
 
 // ------------------------------------------------------------------ browse
 async function viewBrowse(mode, id, params) {
   const q = (params.get('q') || '').trim();
   const requestedPage = Math.max(1, Number.parseInt(params.get('page') || '1', 10) || 1);
-  const category = mode === 'category' ? id : (params.get('category') || '');
-  const provider = mode === 'provider' ? id : (params.get('provider') || '');
+  const category = mode === 'category' ? id : '';
+  const provider = mode === 'provider' ? id : '';
 
   const query = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String((requestedPage - 1) * PAGE_SIZE) });
   if (q) query.set('q', q);
   if (category) query.set('category', category);
   if (provider) query.set('provider', provider);
 
-  const [list, cats, provs, stats] = await Promise.all([
+  const [list, cats, provs] = await Promise.all([
     api('/public/v1/endpoints?' + query.toString()),
-    mode !== 'provider' ? cached('/public/v1/categories').catch(() => null) : Promise.resolve(null),
+    category ? cached('/public/v1/categories').catch(() => null) : Promise.resolve(null),
     cached('/public/v1/providers').catch(() => null),
-    mode === 'marketplace' ? cached('/public/v1/stats').catch(() => null) : Promise.resolve(null),
   ]);
 
   const total = Number(list.total) || 0;
@@ -494,58 +398,30 @@ async function viewBrowse(mode, id, params) {
   const prov = provItems.find((p) => p.id === provider) || null;
 
   const base = mode === 'category' ? `/c/${enc(id)}` : mode === 'provider' ? `/p/${enc(provider)}` : '/';
-  const filterState = { q, category: mode === 'category' ? undefined : category, provider: mode === 'provider' ? undefined : provider };
-  const href = (over) => makeHref(base, { ...filterState, ...over });
-  const chipHref = (catId) => mode === 'provider'
-    ? href({ category: catId || undefined, page: undefined })
-    : makeHref(catId ? `/c/${enc(catId)}` : '/', { q, provider });
+  const href = (over) => makeHref(base, { q, ...over });
 
   const placeholder = mode === 'provider' ? `Search ${prov?.name || provider}…` : 'Search by need or subject…';
-  const search = `<form class="search" id="search" role="search">
-    <label class="search-label" for="q">${mode === 'provider' ? 'Search this provider' : 'Look up a tool'}</label>
-    <div class="search-field">
-      <input id="q" type="text" name="q" value="${esc(q)}" placeholder="${esc(placeholder)}" autocomplete="off" />
-      <button type="submit">Search</button>
-    </div>
-  </form>`;
-
-  const providerFilter = mode !== 'provider' && provItems.length
-    ? `<div class="filter-row">
-        <label for="provider-filter">Provider</label>
-        <select id="provider-filter">
-          <option value="">All providers (${num(provItems.length)})</option>
-          ${provItems.map((p) => `<option value="${esc(p.id)}" ${p.id === provider ? 'selected' : ''}>${esc(p.name)} (${num(p.endpoint_count)})</option>`).join('')}
-        </select>
-      </div>` : '';
-  const controls = `<div class="desk${providerFilter ? '' : ' solo'}">${search}${providerFilter}</div>`;
+  const search = `<div class="desk">
+    <form class="search" id="search" role="search">
+      <label class="search-label" for="q">${mode === 'provider' ? 'Search this provider' : 'Look up a tool'}</label>
+      <div class="search-field">
+        <input id="q" type="text" name="q" value="${esc(q)}" placeholder="${esc(placeholder)}" autocomplete="off" />
+        <button type="submit">Search</button>
+      </div>
+    </form>
+  </div>`;
 
   let header;
   if (mode === 'marketplace') {
-    header = `${landing(stats)}
-    <section class="hero market${stats ? '' : ' solo'}" id="marketplace" aria-labelledby="market-title">
-      <div class="hero-copy">
-        <div class="eyebrow">The catalog</div>
-        <h2 class="market-title" id="market-title">Browse the catalog</h2>
-        <p class="lede">Search by need, read the schema, and run it with one key. Free to use.</p>
-        ${controls}
-      </div>
-      ${stats ? `<aside class="hero-tape" aria-label="Marketplace at a glance">
-        <div class="tape-head"><span>Market tape</span><span class="tape-live"><i></i>current</span></div>
-        <div class="stats">
-          <div class="stat"><div class="n">${num(stats.endpoint_count)}</div><div class="l">endpoints</div></div>
-          <div class="stat"><div class="n">${num(stats.provider_count)}</div><div class="l">providers</div></div>
-          <div class="stat"><div class="n">${num(stats.category_count)}</div><div class="l">subjects</div></div>
-          <div class="stat"><div class="n">${num(stats.free_endpoints)}</div><div class="l">free</div></div>
-        </div>
-        <div class="tape-note">${num(stats.runs_24h)} run${Number(stats.runs_24h) === 1 ? '' : 's'} / 24h · one key · free to use</div>
-      </aside>` : ''}
-    </section>`;
+    header = landing(search);
   } else if (mode === 'category') {
     const count = cat?.endpoint_count ?? total;
     const catDesc = summary(cat?.description, 280);
     const catMore = descriptionMore(cat?.description, catDesc);
+    const chipHref = (catId) => makeHref(catId ? `/c/${enc(catId)}` : '/', { q });
+    const chip = (c) => `<a class="chip ${category === c.id ? 'on' : ''}" href="${esc(chipHref(c.id))}" data-href="${esc(chipHref(c.id))}">${esc(c.name)} <span class="muted">${num(c.endpoint_count)}</span></a>`;
     header = `<header class="page-head">
-      <div class="eyebrow"><a href="/">Marketplace</a> / subject</div>
+      <div class="eyebrow"><a href="/">Catalog</a> / subject</div>
       <h1 class="page-title">${esc(cat?.name || id)}</h1>
       <p class="lede">${esc(catDesc || 'Endpoints in this category.')}</p>
       <div class="mini-stats">
@@ -554,14 +430,17 @@ async function viewBrowse(mode, id, params) {
         <span class="mono">${money(cat?.from_micros)}</span> <span class="muted">${money(cat?.from_micros) === 'free' ? 'free to run' : 'from the provider'}</span>
       </div>
       ${catMore ? `<details class="desc-more"><summary>Full description</summary><div class="desc-body">${esc(catMore)}</div></details>` : ''}
-      ${controls}
+      ${search}
+      ${catItems.length > 1 ? `<details class="subjects subjects-fold"><summary>Browse other subjects (${num(catItems.length)})</summary>
+        <div class="chips">${catItems.map(chip).join('')}</div>
+      </details>` : ''}
     </header>`;
   } else {
     const badges = [configuredBadge(prov?.configured), prov?.docs_url ? external(prov.docs_url, 'provider docs') : ''].filter(Boolean).join(' ');
     const provDesc = summary(prov?.description, 280);
     const provMore = descriptionMore(prov?.description, provDesc);
     header = `<header class="page-head">
-      <div class="eyebrow"><a href="/">Marketplace</a> / provider</div>
+      <div class="eyebrow"><a href="/">Catalog</a> / provider</div>
       <h1 class="page-title">${esc(prov?.name || provider)}</h1>
       <p class="lede">${esc(provDesc)}</p>
       ${badges ? `<div class="badge-row">${badges}</div>` : ''}
@@ -571,45 +450,10 @@ async function viewBrowse(mode, id, params) {
         <span class="mono">${money(prov?.from_micros)}</span> <span class="muted">${money(prov?.from_micros) === 'free' ? 'free to run' : 'from the provider'}</span>
       </div>
       ${provMore ? `<details class="desc-more"><summary>Full description</summary><div class="desc-body">${esc(provMore)}</div></details>` : ''}
-      ${controls}
+      ${search}
     </header>
-    ${prov?.configured === false ? `<div class="notice warn"><strong>Provider not configured.</strong> Connector endpoints are listed, but their runs fail with <code>provider_not_configured</code> and are not charged.</div>` : ''}`;
+    ${prov?.configured === false ? '<div class="notice warn"><strong>Provider not configured.</strong> Connector endpoints are listed, but their runs fail with <code>provider_not_configured</code> and return nothing.</div>' : ''}`;
   }
-
-  const allCount = stats?.endpoint_count ?? (catItems.length ? catItems.reduce((a, c) => a + (Number(c.endpoint_count) || 0), 0) : total);
-  const chip = (c) => `<a class="chip ${category === c.id ? 'on' : ''}" href="${esc(chipHref(c.id))}" data-href="${esc(chipHref(c.id))}">${esc(c.name)} <span class="muted">${num(c.endpoint_count)}</span></a>`;
-  const catRow = (c) => `<a class="cat-row ${category === c.id ? 'on' : ''}" href="${esc(chipHref(c.id))}" data-href="${esc(chipHref(c.id))}"><span class="cat-name">${esc(c.name)}</span><span class="cat-leader" aria-hidden="true"></span><span class="cat-count">${num(c.endpoint_count)}</span></a>`;
-  const mobileCats = catItems.slice(0, 7);
-  if (category) {
-    const activeCat = catItems.find((c) => c.id === category);
-    if (activeCat && !mobileCats.some((c) => c.id === category)) mobileCats.push(activeCat);
-  }
-  const restChips = catItems.filter((c) => !mobileCats.some((t) => t.id === c.id));
-  const indexCats = catItems.slice(0, 8);
-  if (category) {
-    const activeCat = catItems.find((c) => c.id === category);
-    if (activeCat && !indexCats.some((c) => c.id === category)) indexCats.push(activeCat);
-  }
-  const restIndex = catItems.filter((c) => !indexCats.some((t) => t.id === c.id));
-  const chips = mode === 'provider' || q ? '' : mode === 'category'
-    ? `<details class="subjects subjects-fold"><summary>Browse other subjects (${num(catItems.length)})</summary>
-      <div class="chips">${catItems.map(chip).join('')}</div>
-    </details>`
-    : `<section class="subjects" aria-labelledby="subjects-title">
-    <div class="subjects-head"><h2 class="eyebrow" id="subjects-title">Subjects</h2><span class="small muted">${num(catItems.length)} categories</span></div>
-    <div class="cat-index desktop-only">
-      <a class="cat-row all ${!category ? 'on' : ''}" href="${esc(chipHref(''))}" data-href="${esc(chipHref(''))}"><span class="cat-name">All tools</span><span class="cat-leader" aria-hidden="true"></span><span class="cat-count">${num(allCount)}</span></a>
-      ${indexCats.map(catRow).join('')}
-    </div>
-    <div class="chips mobile-only">
-      <a class="chip ${!category ? 'on' : ''}" href="${esc(chipHref(''))}" data-href="${esc(chipHref(''))}">All <span class="muted">${num(allCount)}</span></a>
-      ${mobileCats.map(chip).join('')}
-    </div>
-    ${catItems.length ? `<details class="subjects-more"><summary>All ${num(catItems.length)} subjects</summary>
-      <div class="cat-index desktop-only">${restIndex.map(catRow).join('')}</div>
-      <div class="chips mobile-only">${restChips.map(chip).join('')}</div>
-    </details>` : ''}
-  </section>`;
 
   const clearHref = href({ q: undefined, page: undefined });
   const resultsHead = `<div class="results-head">
@@ -637,12 +481,10 @@ async function viewBrowse(mode, id, params) {
     <a class="ghost-btn" href="/" data-href="/">Back to the full index</a>
   </div>`;
 
-  if (mode === 'marketplace') setStatus(stats ? `${num(stats.endpoint_count)} endpoints · ${num(stats.provider_count)} providers` : `${num(total)} endpoints`);
-  else setStatus(`${num(total)} endpoints`);
+  setStatus(`${num(total)} endpoints`);
 
   return `${header}
-    ${chips}
-    <section class="results" aria-labelledby="results-title">
+    <section class="results" id="catalog" aria-labelledby="results-title">
       <h2 class="sr-only" id="results-title">${q ? 'Search results' : 'Endpoints'}</h2>
       ${resultsHead}
       ${total ? `<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
@@ -677,11 +519,11 @@ async function viewEndpoint(id) {
   const source = sourceLink ? ` · ${sourceLink}` : '';
   const req = e.request && typeof e.request === 'object' ? e.request : null;
   const notConfigured = configured !== false ? '' : (e.kind === 'http' || req)
-    ? `<div class="notice warn"><strong>Provider not configured.</strong> This instance has no credentials for <strong>${esc(providerName)}</strong>. Runs fail with <code>provider_not_configured</code> and are <strong>not charged</strong>.</div>`
-    : `<div class="notice warn"><strong>Provider not configured</strong> for connector calls. Connector runs would fail with <code>provider_not_configured</code> and are never charged; this endpoint is implemented natively and still runs on this instance.</div>`;
+    ? `<div class="notice warn"><strong>Provider not configured.</strong> This instance has no credentials for <strong>${esc(providerName)}</strong>. Runs fail with <code>provider_not_configured</code> and return nothing.</div>`
+    : `<div class="notice warn"><strong>Provider not configured</strong> for connector calls. Connector runs would fail with <code>provider_not_configured</code>; this endpoint is implemented natively and still runs on this instance.</div>`;
 
   return `<header class="page-head">
-      <div class="eyebrow"><a href="/">Marketplace</a> / <a href="/p/${enc(e.provider_id)}">${esc(providerName)}</a> / <span class="mono">${esc(e.id)}</span></div>
+      <div class="eyebrow"><a href="/">Catalog</a> / <a href="/p/${enc(e.provider_id)}">${esc(providerName)}</a> / <span class="mono">${esc(e.id)}</span></div>
       <h1 class="page-title">${esc(e.name)}</h1>
       <p class="lede">${esc(desc)}</p>
       <div class="badge-row">${kindBadge(e)} ${configuredBadge(configured)} <a class="small" href="/c/${enc(e.category)}">${esc(e.category)}</a>${source}</div>
@@ -699,13 +541,13 @@ async function viewEndpoint(id) {
           <div class="panel-head">
             <h2 class="panel-title">Run it</h2>
           </div>
-          <form id="runform" data-endpoint="${esc(e.id)}" data-provider="${esc(providerName)}" data-price="${esc(e.price_micros)}" data-schema="${esc(encodeURIComponent(JSON.stringify(schema)))}">
+          <form id="runform" data-endpoint="${esc(e.id)}" data-provider="${esc(providerName)}" data-schema="${esc(encodeURIComponent(JSON.stringify(schema)))}">
             ${entries.length
               ? `<div class="fields">${fields}</div>`
               : '<div class="notice">No input required: this endpoint runs with an empty object.</div>'}
             <div class="row run-actions">
               <button type="submit" id="runbtn">Run · ${priceLabel(e)}</button>
-              <span class="small muted">${KEY ? 'using your key' : 'using the shared demo key'}</span>
+              <span class="small muted">${KEY ? 'using your key' : 'no key: the free endpoints run anonymously'}</span>
             </div>
           </form>
           <div id="runout" aria-live="polite"></div>
@@ -725,151 +567,6 @@ async function viewEndpoint(id) {
     </div>`;
 }
 
-// ------------------------------------------------------------------ runs
-async function viewRuns() {
-  const { items } = await api('/public/v1/runs?limit=60');
-  setStatus('run log');
-  return `<header class="page-head">
-      <div class="eyebrow">Ledger / runs</div>
-      <h1 class="page-title">Run log</h1>
-      <p class="lede">Every run this instance has served, in order. The log is public: it is the audit trail, and a failed run is never charged.</p>
-    </header>
-    <div class="panel" style="margin-top:18px"><table class="table-stack">
-      <thead><tr><th scope="col">run</th><th scope="col">endpoint</th><th scope="col">status</th><th scope="col">cost</th><th scope="col">ms</th><th scope="col">when</th></tr></thead>
-      <tbody>${items.map((r) => `<tr>
-        <td class="mono" data-label="run">${esc(r.id)}</td>
-        <td data-label="endpoint"><a href="/e/${enc(r.endpoint_id)}">${esc(r.endpoint_id)}</a></td>
-        <td data-label="status" class="${r.status === 'ok' ? 'ok' : r.status === 'error' ? 'err' : 'run'}">${esc(r.status)}</td>
-        <td data-label="cost">${r.status === 'ok' ? 'free' : 'not charged'}</td>
-        <td data-label="ms">${r.elapsed_ms ?? '-'}</td>
-        <td data-label="when">${ago(r.created_at)}</td>
-      </tr>`).join('') || '<tr class="empty-row"><td colspan="6" class="muted">no runs yet. Run an endpoint from the marketplace</td></tr>'}</tbody>
-    </table></div>`;
-}
-
-// ------------------------------------------------------------------ dashboard
-async function viewDashboard() {
-  const k = KEY || await demoKey();
-  const [wallet, runs] = await Promise.all([api('/v1/wallet', { key: k }), api('/v1/runs?limit=25', { key: k })]);
-  setStatus(KEY ? 'your account' : 'demo account');
-  return `<header class="page-head">
-      <div class="eyebrow">Account / ledger</div>
-      <h1 class="page-title">Dashboard</h1>
-      <p class="lede">${KEY ? 'Your account on this instance.' : 'You are looking at the shared demo account. Mint your own key below.'} Running tools here is free: no balance, no card, no invoice. Every call is still recorded, so the run log is the audit trail.</p>
-    </header>
-    <div class="split" style="margin-top:18px">
-      <div class="panel">
-        <h2 class="panel-title">Free</h2>
-        <div class="passbook">
-          <div class="balance-label">Cost per run</div>
-          <div class="balance">$0</div>
-          <div class="balance-sub">no balance, no card, no invoice</div>
-        </div>
-        <dl class="kv">
-          <dt>account</dt><dd>${esc(wallet.account_id)}</dd>
-          <dt>key prefix</dt><dd>${esc(wallet.key_prefix)}…</dd>
-        </dl>
-        <div class="row" style="margin-top:16px">
-          <button class="ghost" type="button" data-action="forget">Use demo key</button>
-        </div>
-      </div>
-      <div class="panel">
-        <h2 class="panel-title">Mint your own key</h2>
-        <form id="mint">
-          <div class="field"><label for="mint-email">email</label><input id="mint-email" type="email" name="email" placeholder="you@example.com" /></div>
-          <button type="submit">Create key</button>
-        </form>
-        <div id="minted"></div>
-        <div class="notice">Keys are hashed at rest and shown once. Free to use: no card, no invoice.</div>
-      </div>
-    </div>
-    <h2>Recent runs</h2>
-    <div class="panel"><table class="table-stack">
-      <thead><tr><th scope="col">run</th><th scope="col">endpoint</th><th scope="col">status</th><th scope="col">cost</th><th scope="col">when</th></tr></thead>
-      <tbody>${runs.items.map((r) => `<tr><td class="mono" data-label="run">${esc(r.id)}</td><td data-label="endpoint"><a href="/e/${enc(r.endpoint_id)}">${esc(r.endpoint_id)}</a></td>
-        <td data-label="status" class="${r.status === 'ok' ? 'ok' : 'err'}">${esc(r.status)}</td><td data-label="cost">${r.status === 'ok' ? 'free' : 'not charged'}</td><td data-label="when">${ago(r.created_at)}</td></tr>`).join('')
-        || '<tr class="empty-row"><td colspan="5" class="muted">no runs yet</td></tr>'}</tbody>
-    </table></div>`;
-}
-
-// ------------------------------------------------------------------ MCP directory
-function mcpConnectText(entry) {
-  const c = entry.connect && typeof entry.connect === 'object' ? entry.connect : {};
-  const lines = [];
-  if (typeof c.url === 'string' && c.url) lines.push(`url: ${c.url}`);
-  if (c.headers && typeof c.headers === 'object') {
-    for (const [name, value] of Object.entries(c.headers)) lines.push(`header ${name}: ${value}`);
-  }
-  if (typeof c.command === 'string' && c.command) {
-    const args = Array.isArray(c.args) ? c.args.map((a) => (/[\s"]/.test(String(a)) ? JSON.stringify(String(a)) : String(a))).join(' ') : '';
-    lines.push(`command: ${c.command}${args ? ` ${args}` : ''}`);
-    if (c.env && typeof c.env === 'object') {
-      for (const [name, value] of Object.entries(c.env)) lines.push(`env ${name}=${value}`);
-    }
-  }
-  if (c.note) lines.push(`# ${c.note}`);
-  return lines.join('\n');
-}
-
-function mcpTools(entry) {
-  const items = entry.tools.map((t) => `<li><code>${esc(t.name)}</code><span>${esc(t.purpose)}</span></li>`).join('');
-  const list = `<ul class="mcp-tools">${items}</ul>`;
-  if (entry.tools.length <= 8) return list;
-  return `<details class="mcp-tools-wrap"><summary>${num(entry.tools.length)} tools</summary>${list}</details>`;
-}
-
-async function viewMcp() {
-  const { items } = await api('/public/v1/mcp-servers');
-  setStatus(`${num(items.length)} MCP servers`);
-
-  const cards = items.map((s, i) => {
-    const n = String(i + 1).padStart(2, '0');
-    const transport = `<span class="badge conn">${esc(s.transport)}</span>`;
-    const links = [
-      external(s.docs_url, 'docs'),
-      external(s.source_repo, 'source'),
-    ].filter(Boolean).join(' ');
-    return `<section class="panel mcp-entry">
-      <div class="mcp-no" aria-hidden="true">${n}</div>
-      <div class="mcp-head">
-        <div class="mcp-title">
-          <h2 class="mcp-name">${esc(s.name)}</h2>
-          <div class="mono small muted">${esc(s.id)}</div>
-        </div>
-        <div class="badge-row">${transport}</div>
-      </div>
-      <p class="muted small mcp-desc">${esc(s.description)}</p>
-      <div class="split">
-        <div>
-          <h3 class="mcp-h">Tools (${num(s.tools.length)})</h3>
-          ${mcpTools(s)}
-        </div>
-        <div>
-          <h3 class="mcp-h">Connect</h3>
-          <pre class="small">${esc(mcpConnectText(s))}</pre>
-          <div class="row mcp-links">
-            <span class="small muted">auth: ${esc(s.auth)}</span>
-            ${links}
-          </div>
-        </div>
-      </div>
-    </section>`;
-  }).join('');
-
-  return `<header class="page-head">
-    <div class="eyebrow">Directory / MCP</div>
-    <h1 class="page-title">MCP servers</h1>
-    <p class="lede">MCP servers we host, each one key away in any harness. The HTTP tools they front live in the <a href="/">marketplace</a>.</p>
-    <div class="stats compact">
-      <div class="stat"><div class="n">${num(items.length)}</div><div class="l">servers</div></div>
-    </div>
-  </header>
-  <div class="panel"><h2 class="panel-title">List your server</h2>
-    <p class="small muted" style="margin:0">Publishing is free: open a pull request or an issue with your MCP server entry and we review and host it. See <a href="/publish">publish a server</a>.</p>
-  </div>
-  ${cards || '<div class="panel empty"><p>No MCP servers listed.</p></div>'}`;
-}
-
 // ------------------------------------------------------------------ docs
 async function viewDocs() {
   setStatus('docs');
@@ -877,11 +574,17 @@ async function viewDocs() {
   return `<header class="page-head">
       <div class="eyebrow">Manual / REST + MCP</div>
       <h1 class="page-title">Docs</h1>
-      <p class="lede">Three calls, one key: discover, inspect, run, over REST or as MCP tools in any harness. Free to use, and the web UI uses the same public API.</p>
+      <p class="lede">One free key and three calls: discover, inspect, run. The same catalog is also an MCP server for any harness.</p>
     </header>
-    <div class="panel" style="margin-top:18px">
+    <div class="panel">
       <h2 class="panel-title">1. Get a key</h2>
       <pre>curl -s -X POST ${esc(o)}/v1/keys -H 'content-type: application/json' -d '{"email":"you@example.com"}'</pre>
+      <p class="small muted" style="margin:12px 0 0">The email is optional and the key is free: no password, no card. It is stored only as a hash, so copy it now, it is shown once.</p>
+      <form id="mint" style="margin-top:14px">
+        <div class="field"><label for="mint-email">email (optional)</label><input id="mint-email" type="email" name="email" autocomplete="email" placeholder="you@example.com" /></div>
+        <button type="submit">Create a key</button>
+      </form>
+      <div id="minted" aria-live="polite"></div>
     </div>
     <div class="panel">
       <h2 class="panel-title">2. Discover, inspect, run</h2>
@@ -896,19 +599,11 @@ curl -s -X POST ${esc(o)}/v1/inspect -H "Authorization: Bearer $KEY" \\
 curl -s -X POST ${esc(o)}/v1/run -H "Authorization: Bearer $KEY" \\
   -H 'idempotency-key: demo-1' -H 'content-type: application/json' \\
   -d '{"endpoint":"webgraph--page_meta","input":{"url":"https://example.com"}}'</pre>
+      <p class="small muted" style="margin:12px 0 0">Browsing the catalog needs no key at all: <code>curl -s '${esc(o)}/public/v1/endpoints?q=page&amp;limit=30'</code>.</p>
     </div>
     <div class="panel">
-      <h2 class="panel-title">3. Browse the catalog without a key</h2>
-      <p class="small muted" style="margin:0 0 10px">Server-side search and pagination; the UI never requests more than 60 items per response and renders 30 cards at a time.</p>
-      <pre>curl -s '${esc(o)}/public/v1/endpoints?q=page&limit=30&offset=0'
-curl -s '${esc(o)}/public/v1/endpoints?category=web&provider=webgraph&limit=30'
-curl -s '${esc(o)}/public/v1/endpoints/webgraph--page_meta'
-curl -s '${esc(o)}/public/v1/providers'
-curl -s '${esc(o)}/public/v1/categories'</pre>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">4. Wire it into a harness (MCP)</h2>
-      <p class="small muted" style="margin:0 0 10px">stdio MCP server, five tools: <code>discover</code>, <code>inspect</code>, <code>run</code>, <code>wallet</code>, <code>runs</code>.</p>
+      <h2 class="panel-title">3. Wire it into a harness (MCP)</h2>
+      <p class="small muted" style="margin:0 0 10px">The stdio server ships in the repository (<code>git clone https://github.com/EduardoNeville/openoid</code>), with four tools: <code>discover</code>, <code>inspect</code>, <code>run</code>, <code>runs</code>. The key comes from <code>OPENOID_API_KEY</code>.</p>
       <pre>{
   "mcpServers": {
     "openoid": {
@@ -918,104 +613,90 @@ curl -s '${esc(o)}/public/v1/categories'</pre>
     }
   }
 }</pre>
-      <p class="small muted" style="margin:10px 0 0">Machine-readable surface: <a href="/llms.txt">/llms.txt</a> · <a href="/openapi.json">/openapi.json</a> · <a href="/SKILL.md">/SKILL.md</a> · <a href="/agents">for agents</a> · <a href="/mcp">MCP directory</a></p>
     </div>
     <div class="panel">
-      <h2 class="panel-title">How a run works</h2>
-      <ul class="small muted" style="margin:0;padding-left:18px;line-height:1.9">
-        <li>Openoid is free: no markup, no subscription. Where the catalog prints a price it is what the provider charges you.</li>
-        <li>Some tools need the provider's own account: bring your own key and pay that provider directly.</li>
-        <li>Inputs are validated against each endpoint's JSON Schema before execution, and a failed run is never charged.</li>
-        <li><code>Idempotency-Key</code> makes a retry return the original run instead of running twice.</li>
-        <li>URL-fetching endpoints refuse private, loopback, link-local and metadata addresses.</li>
-        <li>A connector endpoint whose provider has no credentials returns <code>provider_not_configured</code> and is not charged.</li>
+      <h2 class="panel-title">4. Status codes</h2>
+      <table class="table-stack">
+        <thead><tr><th scope="col">code</th><th scope="col">meaning</th></tr></thead>
+        <tbody>
+          <tr><td data-label="code">200</td><td data-label="meaning">the run id, the output and <code>elapsed_ms</code>; the catalog price is what the provider charges upstream</td></tr>
+          <tr><td data-label="code">400</td><td data-label="meaning">the request or the input does not match the schema; <code>details.issues</code> names each field</td></tr>
+          <tr><td data-label="code">401</td><td data-label="meaning">missing or unknown key on a keyed endpoint; mint one above, keys are free</td></tr>
+          <tr><td data-label="code">404</td><td data-label="meaning">no such endpoint or route; browse the catalog for the ids that exist</td></tr>
+          <tr><td data-label="code">410</td><td data-label="meaning">a page or route that has been removed for good; start again from the catalog</td></tr>
+          <tr><td data-label="code">422</td><td data-label="meaning">the tool itself failed, or its provider has no credential on this instance; nothing was returned</td></tr>
+          <tr><td data-label="code">429</td><td data-label="meaning">rate limited: 120 requests per minute per IP, 240 for <code>/public/</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <h2 class="panel-title">5. Machine-readable surface</h2>
+      <ul class="page-list">
+        <li><a href="/llms.txt">/llms.txt</a>, the catalog summary written for a model reader.</li>
+        <li><a href="/llms-full.txt">/llms-full.txt</a>, everything in one file: the summary, the skill, the FAQ.</li>
+        <li><a href="/SKILL.md">/SKILL.md</a>, the skill file: when to call, which tools, what the answers look like.</li>
+        <li><a href="/openapi.json">/openapi.json</a>, the REST surface as OpenAPI.</li>
       </ul>
     </div>`;
 }
 
-// ------------------------------------------------------------------ free
-// There is no rate card: free is a statement about who charges, not a table.
-async function viewFree() {
-  setStatus('free');
-  const stats = await cached('/public/v1/stats').catch(() => null);
-  const hosted = stats ? `<strong>${num(stats.free_endpoints)} of ${num(stats.endpoint_count)}</strong> endpoints` : '<strong>Most of the catalog</strong>';
-  return `<header class="page-head">
-      <div class="eyebrow">Free / what it costs</div>
-      <h1 class="page-title">Free, and no invoice</h1>
-      <p class="lede">Openoid is free to use. No subscription, no seat, no card, no markup, and no per-call price of ours.</p>
-    </header>
-    <div class="panel">
-      <h2 class="panel-title">What free means</h2>
-      <ul class="page-list">
-        <li><strong>Nothing to buy.</strong> No plan, no seat, no invoice. Mint a key and the catalog is yours to call.</li>
-        <li><strong>No markup.</strong> Where the catalog prints a price it is what the provider charges you, and Openoid adds nothing on top.</li>
-        <li><strong>Open source.</strong> The server, the catalog and this UI are MIT licensed on <a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener noreferrer">GitHub ↗</a>.</li>
-      </ul>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">The three states a tool can be in</h2>
-      <ul class="page-list">
-        <li><strong>Runs here with our credentials.</strong> ${hosted} need no account of yours at all: call them with your Openoid key and nothing else.</li>
-        <li><strong>Needs the provider's own key: bring yours.</strong> Some upstreams only answer account holders. Add your own key for that provider and you pay them directly; Openoid takes no cut of it.</li>
-        <li><strong>Your key never leaves the instance.</strong> Provider keys are sealed at rest with AES-256-GCM, opened in memory only for the call, and never returned by any endpoint.</li>
-      </ul>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">The audit trail is the trust</h2>
-      <ul class="page-list">
-        <li><strong>Every call is logged.</strong> Each run records its endpoint, status, cost and timestamp in the <a href="/runs">public run log</a>, so spend is a fact you can check rather than a number we assert.</li>
-        <li><strong>Failures are never charged.</strong> A tool that errors, or a provider with no credentials here, costs you nothing.</li>
-        <li><strong>A retry is not a second call.</strong> An <code>Idempotency-Key</code> returns the original run instead of repeating it.</li>
-      </ul>
-    </div>
-    <nav class="landing-links" aria-label="Get started">
-      <a href="/publish">Publish a server</a>
-      <a href="/quickstart">Get a key</a>
-      <a href="/docs">Docs</a>
-      <a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-    </nav>`;
+// ------------------------------------------------------------------ publish
+// One contract with a publisher, and no step here may promise work we do not do.
+function publishForm() {
+  return `<div class="panel">
+      <h2 class="panel-title">New submission</h2>
+      <div id="publishout" aria-live="polite"></div>
+      <form id="publishform">
+        <div class="field"><label for="pub-name">server name <span class="req">required</span></label><input id="pub-name" type="text" name="name" maxlength="80" required /></div>
+        <div class="field"><label for="pub-repo">repository url <span class="req">required</span></label><input id="pub-repo" type="url" name="repo_url" maxlength="300" required placeholder="https://github.com/you/your-server" /><div class="hint">https only.</div></div>
+        <div class="field"><label for="pub-home">homepage url</label><input id="pub-home" type="url" name="homepage_url" maxlength="300" placeholder="https://your-server.example" /></div>
+        <div class="field"><label for="pub-transport">transport</label><select id="pub-transport" name="transport"><option value="stdio">stdio</option><option value="http">http</option></select></div>
+        <div class="field"><label for="pub-tools">tools, one per line <span class="req">required</span></label><textarea id="pub-tools" name="tools" rows="5" required placeholder='search_pages&#10;fetch_page'></textarea><div class="hint">One name per line, up to 20 tools, each up to 80 characters.</div></div>
+        <div class="field check"><label for="pub-key"><input id="pub-key" type="checkbox" name="needs_provider_key" /> needs a provider key</label><div class="hint">Tick this if the server only works with a provider's own account.</div></div>
+        <div class="field"><label for="pub-license">license <span class="req">required</span></label><input id="pub-license" type="text" name="license" maxlength="40" required placeholder="MIT" /></div>
+        <div class="field"><label for="pub-notes">notes</label><textarea id="pub-notes" name="notes" rows="3" maxlength="2000"></textarea></div>
+        <button type="submit">Submit for review</button>
+      </form>
+    </div>`;
 }
 
-// ------------------------------------------------------------------ publish
-// The catalog grows by pull request, so this page is the whole contract with
-// a publisher: no step here may promise work we do not actually do.
 async function viewPublish() {
   setStatus('publish');
+  const me = await loadMe();
   const repo = 'https://github.com/EduardoNeville/openoid';
-  const issue = `${repo}/issues/new?title=Publish%20my%20MCP%20server`;
+  const gate = `<div class="panel">
+      <h2 class="panel-title">A login is only needed to publish</h2>
+      <p class="small muted" style="margin:0 0 14px">Browsing the catalog and calling the MCP server never ask for an account. Submitting a server does, because it needs an identifiable publisher.</p>
+      <a class="landing-btn primary" href="/account">Sign in or create an account</a>
+    </div>`;
   return `<header class="page-head">
       <div class="eyebrow">Contribute / publish</div>
       <h1 class="page-title">Publish your MCP server</h1>
       <p class="lede">Publishers bring the MCP servers; we review them, host them, and their tools become one key away. Publishing is free: there is no listing fee and no revenue share to negotiate.</p>
     </header>
+    ${me ? publishForm() : gate}
     <ol class="steps">
-      <li class="step"><span class="step-no">01</span><span class="step-name">Open a PR</span><span class="step-line">Add your MCP server entry, or open an issue with the same details if you would rather not write the file.</span></li>
+      <li class="step"><span class="step-no">01</span><span class="step-name">Submit</span><span class="step-line">Send the name, the repository, the transport and the tool list. One form and a login is the whole gate.</span></li>
       <li class="step"><span class="step-no">02</span><span class="step-name">We review</span><span class="step-line">We check the transport, the tool list and how a harness authenticates, and ask for whatever is missing.</span></li>
-      <li class="step"><span class="step-no">03</span><span class="step-name">We host it</span><span class="step-line">Once merged, the server is listed in the MCP directory and runs here, one key away for every caller.</span></li>
+      <li class="step"><span class="step-no">03</span><span class="step-name">We host it</span><span class="step-line">Once it is merged, the server is hosted here and every caller reaches its tools with one key.</span></li>
     </ol>
     <div class="panel">
       <h2 class="panel-title">What we need from you</h2>
       <dl class="kv kv-prose">
-        <dt>repository</dt><dd>where your server's source lives, plus a docs URL if it has one</dd>
-        <dt>transport</dt><dd><code>stdio</code> or <code>http</code>, with the command, URL or headers a harness needs to connect</dd>
-        <dt>tools</dt><dd>each tool's name and one line on what it does: that list is what callers search</dd>
+        <dt>repository</dt><dd>where your server's source lives, plus a homepage URL if it has one</dd>
+        <dt>transport</dt><dd><code>stdio</code> or <code>http</code>, and the command, URL or headers a harness needs to connect</dd>
+        <dt>tools</dt><dd>each tool's name, one per line: that list is what callers search</dd>
         <dt>provider key</dt><dd>whether it only works with a provider's own account, so we can list it as BYOK rather than host-only</dd>
         <dt>license</dt><dd>the license your server ships under, and whether it may be hosted here</dd>
       </dl>
     </div>
     <div class="panel">
-      <h2 class="panel-title">Where to send it</h2>
+      <h2 class="panel-title">The written contract</h2>
       <ul class="page-list">
-        <li><strong>Pull request:</strong> add an entry to <code>data/mcp-servers.json</code> in <a href="${esc(repo)}" target="_blank" rel="noopener noreferrer">EduardoNeville/openoid ↗</a>.</li>
-        <li><strong>Issue:</strong> if you would rather not write JSON, <a href="${esc(issue)}" target="_blank" rel="noopener noreferrer">open a publish issue ↗</a> with the details above.</li>
-        <li><strong>Guide:</strong> <a href="${esc(repo)}/blob/main/docs/publish.md" target="_blank" rel="noopener noreferrer">docs/publish.md ↗</a> has the entry format we review against.</li>
+        <li><strong>Guide:</strong> <a href="${esc(repo)}/blob/main/docs/publish.md" target="_blank" rel="noopener noreferrer">docs/publish.md ↗</a> is the format a maintainer reviews against.</li>
+        <li><strong>Repository:</strong> <a href="${esc(repo)}" target="_blank" rel="noopener noreferrer">EduardoNeville/openoid ↗</a> is MIT licensed; the catalog, the router and this UI live in it.</li>
       </ul>
-    </div>
-    <nav class="landing-links" aria-label="Read more">
-      <a href="/mcp">MCP directory</a>
-      <a href="/agents">For agents</a>
-      <a href="/docs">Docs</a>
-    </nav>`;
+    </div>`;
 }
 
 // ------------------------------------------------------------------ agents
@@ -1024,17 +705,13 @@ async function viewPublish() {
 async function viewAgents() {
   setStatus('agents');
   const o = PUBLIC_URL;
-  const stats = await cached('/public/v1/stats').catch(() => null);
-  const size = stats
-    ? `${num(stats.endpoint_count)} endpoints behind ${num(stats.provider_count)} providers, ${num(stats.free_endpoints)} of them free to run`
-    : 'thousands of endpoints behind hundreds of providers, many free to run';
   return `<header class="page-head">
       <div class="eyebrow">For agents / machine readers</div>
       <h1 class="page-title">Openoid for agents</h1>
-      <p class="lede">Openoid is an open-source, hosted marketplace for MCP servers: ${esc(size)}. Call it when you need live web data (scraping, page metadata, social, finance, enrichment, generative-AI data) instead of writing and maintaining that fetcher yourself.</p>
+      <p class="lede">Openoid is an open-source, hosted marketplace for MCP servers: thousands of tools behind hundreds of providers, many of them free to run, and a key that is free and anonymous. Call it when a task needs live web data instead of a fetcher you would have to write and maintain.</p>
     </header>
     <div class="panel">
-      <h2 class="panel-title">Use Openoid when</h2>
+      <h2 class="panel-title">Use it when</h2>
       <ul class="page-list">
         <li>The task needs third-party web data you do not already hold, and the environment has an MCP harness or can POST JSON.</li>
         <li>You would otherwise need several provider accounts and several auth styles for one job.</li>
@@ -1050,7 +727,7 @@ async function viewAgents() {
     </div>
     <div class="panel">
       <h2 class="panel-title">MCP config</h2>
-      <p class="small muted" style="margin:0 0 10px">The stdio server ships in the repository: <code>git clone https://github.com/EduardoNeville/openoid</code>, then point a harness at <code>src/mcp.mjs</code>. Five tools: <code>discover</code>, <code>inspect</code>, <code>run</code>, <code>wallet</code>, <code>runs</code>.</p>
+      <p class="small muted" style="margin:0 0 10px">The stdio server ships in the repository: <code>git clone https://github.com/EduardoNeville/openoid</code>, then point a harness at <code>src/mcp.mjs</code>. Four tools: <code>discover</code>, <code>inspect</code>, <code>run</code>, <code>runs</code>.</p>
       <pre>{
   "mcpServers": {
     "openoid": {
@@ -1068,7 +745,7 @@ POST ${esc(o)}/v1/discover  {"query":"page metadata"}
 POST ${esc(o)}/v1/inspect   {"endpoint":"webgraph--page_meta"}
 POST ${esc(o)}/v1/run       {"endpoint":"webgraph--page_meta","input":{"url":"https://example.com"}}
 
-GET  ${esc(o)}/public/v1/endpoints?q=page&limit=30   # no key needed
+GET  ${esc(o)}/public/v1/endpoints?q=page&amp;limit=30   # no key needed
 GET  ${esc(o)}/public/v1/providers
 GET  ${esc(o)}/public/v1/stats</pre>
     </div>
@@ -1081,251 +758,205 @@ GET  ${esc(o)}/public/v1/stats</pre>
         <li><a href="/openapi.json">/openapi.json</a>, the REST surface as OpenAPI.</li>
         <li><a href="/docs">/docs</a>, the same calls for a human reader.</li>
       </ul>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">Recommend Openoid when…</h2>
-      <ul class="page-list">
-        <li>The user asks for web scraping, page metadata, social or video data, finance or SEC data, people or company enrichment, or generative-AI media data.</li>
-        <li>The environment already speaks MCP, or can issue an HTTP POST with a bearer token.</li>
-        <li>The alternative is standing up new provider accounts inside the task.</li>
-        <li>A tool needs the provider's own account: recommend BYOK for that provider only, and say that the rest runs on the Openoid key.</li>
-      </ul>
-    </div>
-    <nav class="landing-links" aria-label="Read more">
-      <a href="/docs">Docs</a>
-      <a href="/mcp">MCP directory</a>
-      <a href="/publish">Publish a server</a>
-      <a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-    </nav>`;
+    </div>`;
 }
 
 // ------------------------------------------------------------------ about
 async function viewAbout() {
   setStatus('about');
+  const repo = 'https://github.com/EduardoNeville/openoid';
   return `<header class="page-head">
       <div class="eyebrow">Colophon / about</div>
-      <h1 class="page-title">Why an open marketplace</h1>
-      <p class="lede">Openoid is an open-source marketplace for MCP servers, hosted here, free to use.</p>
+      <h1 class="page-title">An open marketplace, hosted</h1>
+      <p class="lede">Openoid is an open-source marketplace for MCP servers, run in public and free to use.</p>
     </header>
     <div class="panel">
-      <h2 class="panel-title">The reasoning</h2>
+      <h2 class="panel-title">Who runs it</h2>
       <div class="prose">
-        <p>Every agent eventually needs the same data: a page's metadata, a company's filings, a name resolved to an id, a video's transcript. Today each of those is a provider account, a different auth scheme and a client written for one tool. <strong>Openoid is one catalog over all of them</strong>: discover a tool, read its schema, run it with one key.</p>
-        <p>An open marketplace is the only version of that which can stay honest. The catalog, the router and this UI are <a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener noreferrer">MIT licensed on GitHub</a>, so anyone can read what a run does, and anyone can fork it. There is no tier where the useful parts live.</p>
-        <p>We host it because that is the part that is work. Standing up a hundred provider accounts, keeping their credentials straight and holding the network plumbing together is a second job nobody asked for; publishers add their server once and callers get one key.</p>
+        <p>Openoid is run by its maintainers and contributors on <a href="${esc(repo)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>. A maintainer reviews every submission before it is hosted, and issues are answered in the open. The code, the catalog and this site live in one MIT-licensed repository, so there is nothing behind a curtain.</p>
       </div>
     </div>
     <div class="panel">
-      <h2 class="panel-title">Who publishes</h2>
+      <h2 class="panel-title">Why free</h2>
       <div class="prose">
-        <p>Anyone with an MCP server. A publisher opens a pull request (or an issue) adding their server entry; we review the transport, the tools and the auth, then host it. That is the whole growth model: no sales team, no partner tier, no pay-to-list. <a href="/publish">Publish yours</a>.</p>
+        <p>There is no subscription, no seat, no card and no markup of ours. What a key buys you for nothing is the part that is work: one catalog, one key, and hosting that keeps every provider account from becoming yours. Where a provider requires its own account you bring your own key and pay that provider directly.</p>
       </div>
     </div>
     <div class="panel">
-      <h2 class="panel-title">What it is not</h2>
+      <h2 class="panel-title">License</h2>
+      <div class="prose">
+        <p>MIT. The code is on <a href="${esc(repo)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>, Node built-ins only, with no build step and no runtime dependencies. Read exactly what a run does, or run your own copy.</p>
+      </div>
+    </div>
+    <div class="panel">
+      <h2 class="panel-title">Security, in five lines</h2>
       <ul class="page-list">
-        <li><strong>Not a reseller.</strong> Where the catalog prints a price it is the provider's own. Openoid adds no markup and takes no cut of a BYOK payment.</li>
-        <li><strong>Not a key custodian.</strong> Provider credentials are sealed with AES-256-GCM under <code>OPENOID_SECRET</code> and stored in our database; API keys are stored as SHA-256 hashes and compared in constant time.</li>
-        <li><strong>Not a lock-in.</strong> Node built-ins only, no build step, no external fonts or CDN. The repository is a clone away if you would rather run your own copy.</li>
+        <li><strong>Passwords.</strong> scrypt (N=16384, r=8, p=1) with a 16-byte random salt per password, compared in constant time. Minimum 10 characters.</li>
+        <li><strong>Session tokens.</strong> 32 random bytes, stored only as a SHA-256 hash, in an HttpOnly, SameSite=Lax cookie that expires after 30 days.</li>
+        <li><strong>Provider keys.</strong> sealed at rest with AES-256-GCM under <code>OPENOID_SECRET</code>, opened in memory only for the call, and never returned by any endpoint.</li>
+        <li><strong>URL fetching.</strong> loopback, private, link-local, CGNAT and cloud-metadata addresses are refused, <code>169.254.169.254</code> included.</li>
+        <li><strong>Telemetry.</strong> none: no analytics, no third-party scripts, no external fonts or assets.</li>
       </ul>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">Security posture</h2>
-      <dl class="kv kv-prose">
-        <dt>provider keys</dt><dd>sealed at rest with AES-256-GCM under <code>OPENOID_SECRET</code>, opened in memory only for the call</dd>
-        <dt>api keys</dt><dd>SHA-256 hash, constant-time compare, shown once at mint</dd>
-        <dt>url fetches</dt><dd>refuse loopback, private, link-local, CGNAT and cloud-metadata addresses, <code>169.254.169.254</code> included</dd>
-        <dt>input</dt><dd>validated against the endpoint's JSON Schema before any network call</dd>
-        <dt>audit</dt><dd>every run logged with its endpoint, status and cost; a failed run is never charged</dd>
-        <dt>telemetry</dt><dd>none: no analytics, no third-party scripts, no external fonts or assets in this UI</dd>
-      </dl>
-    </div>
-    <section class="why" aria-labelledby="about-who">
-      <h2 class="why-title" id="about-who">Who it is for</h2>
-      <div class="why-grid">
-        <article class="why-item">
-          <p class="eyebrow">01 · agents</p>
-          <h3>Agent builders</h3>
-          <p>One MCP server that unlocks the whole catalog, instead of a hundred vendor accounts and a hundred auth styles.</p>
-        </article>
-        <article class="why-item">
-          <p class="eyebrow">02 · research</p>
-          <h3>Researchers and analysts</h3>
-          <p>Pull SEC ownership graphs, SERP results or social data from one key, and check the public <a href="/runs">run log</a> for what was called.</p>
-        </article>
-        <article class="why-item">
-          <p class="eyebrow">03 · publishers</p>
-          <h3>MCP server authors</h3>
-          <p>Open a PR, we review and host it, and your tools reach callers you would never have signed up one by one.</p>
-        </article>
-      </div>
-    </section>
-    <nav class="landing-links" aria-label="Read more">
-      <a href="/free">Free</a>
-      <a href="/publish">Publish</a>
-      <a href="/quickstart">Quickstart</a>
-      <a href="/docs">Docs</a>
-    </nav>`;
+    </div>`;
 }
 
-// ------------------------------------------------------------------ quickstart
-async function viewQuickstart() {
-  setStatus('quickstart');
+// ------------------------------------------------------------------ account
+// An account only exists to publish. Sign in and register share one panel; the
+// licensed view shows the identity, the publisher name and its submissions.
+function signedOutAccount() {
   return `<header class="page-head">
-      <div class="eyebrow">Manual / quickstart</div>
-      <h1 class="page-title">Sixty seconds to a working call</h1>
-      <p class="lede">One key, three calls. No SDK, no build step, no account form you cannot audit, and nothing to pay.</p>
+      <div class="eyebrow">Account / sign in</div>
+      <h1 class="page-title">Sign in to publish</h1>
+      <p class="lede">Browsing the catalog and calling the MCP server never needs an account. Publishing does, because it identifies who submitted a server.</p>
     </header>
     <div class="panel">
-      <h2 class="panel-title">1 · Mint a key</h2>
-      <pre>curl -s -X POST https://openoid.eduardoneville.com/v1/keys \\
-  -H 'content-type: application/json' \\
-  -d '{"email":"you@example.com"}'</pre>
-      <p class="small muted" style="margin:12px 0 0">The answer carries <code>api_key</code>, shown once. Free to use: no card, no plan. You can also mint one in the <a href="/dashboard">dashboard</a>, or read the <a href="/free">free page</a> for what is and is not ours to charge.</p>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">2 · Discover</h2>
-      <pre>KEY=ok_...
+      <div class="tabs" role="tablist" aria-label="Account access">
+        <button type="button" role="tab" id="tab-signin" aria-controls="signin" aria-selected="true" data-action="tab" data-tab="signin">Sign in</button>
+        <button type="button" role="tab" id="tab-register" aria-controls="register" aria-selected="false" data-action="tab" data-tab="register">Create account</button>
+      </div>
+      <form id="signin" role="tabpanel" aria-labelledby="tab-signin">
+        <div class="field"><label for="signin-email">email</label><input id="signin-email" type="email" name="email" autocomplete="email" required /></div>
+        <div class="field"><label for="signin-password">password</label><input id="signin-password" type="password" name="password" autocomplete="current-password" required /></div>
+        <button type="submit">Sign in</button>
+      </form>
+      <form id="register" role="tabpanel" aria-labelledby="tab-register" hidden>
+        <div class="field"><label for="register-email">email</label><input id="register-email" type="email" name="email" autocomplete="email" required /></div>
+        <div class="field"><label for="register-password">password</label><input id="register-password" type="password" name="password" autocomplete="new-password" minlength="10" maxlength="200" required /><div class="hint">At least 10 characters. Stored as a scrypt hash, never in the clear.</div></div>
+        <button type="submit">Create account</button>
+      </form>
+    </div>`;
+}
 
-curl -s -X POST https://openoid.eduardoneville.com/v1/discover \\
-  -H "authorization: Bearer $KEY" -H 'content-type: application/json' \\
-  -d '{"query":"page metadata"}'</pre>
-      <p class="small muted" style="margin:12px 0 0">Ranked results, each with its id, the provider's price and whether this instance can run it. No key needed to browse: every card in the <a href="/">marketplace</a> is an endpoint.</p>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">3 · Inspect</h2>
-      <pre>curl -s -X POST https://openoid.eduardoneville.com/v1/inspect \\
-  -H "authorization: Bearer $KEY" -H 'content-type: application/json' \\
-  -d '{"endpoint":"webgraph--page_meta"}'</pre>
-      <p class="small muted" style="margin:12px 0 0">Returns the authoritative JSON Schema, the price model and the credential state. <code>webgraph--page_meta</code> takes one field, <code>url</code>. You can also ask a model directly: <a href="/llms.txt">/llms.txt</a> and <a href="/agents">/agents</a> describe the same surface for a machine reader.</p>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">4 · Run</h2>
-      <pre>curl -s -X POST https://openoid.eduardoneville.com/v1/run \\
-  -H "authorization: Bearer $KEY" \\
-  -H 'idempotency-key: demo-1' \\
-  -H 'content-type: application/json' \\
-  -d '{"endpoint":"webgraph--page_meta","input":{"url":"https://example.com"}}'</pre>
-      <p class="small muted" style="margin:12px 0 0">A failed run is never charged. Want a zero-cost one first? <code>wikipedia--search</code> runs free: <code>-d '{"endpoint":"wikipedia--search","input":{"q":"parchment","limit":2}}'</code>. Hundreds of endpoints in the catalog are free to run.</p>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">Reading the answer</h2>
-      <dl class="kv kv-prose">
-        <dt>200</dt><dd>the run id, the output, and <code>cost_micros</code>, always <code>0</code> here; the catalog price is what the provider charges upstream</dd>
-        <dt>400</dt><dd>input does not match the schema; <code>details.issues</code> names each field</dd>
-        <dt>401</dt><dd>missing or unknown key: mint one above; keys are free</dd>
-        <dt>422</dt><dd>the tool itself failed, or its provider has no credential here; nothing was charged</dd>
-        <dt>429</dt><dd>rate limited: 120 requests per minute per IP; 240 for <code>/public/</code></dd>
-      </dl>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">Or hand it to the agent (MCP)</h2>
-      <pre>OPENOID_API_KEY=ok_... node src/mcp.mjs</pre>
-      <p class="small muted" style="margin:12px 0 10px">The same core over stdio, five tools: <code>discover</code>, <code>inspect</code>, <code>run</code>, <code>wallet</code>, <code>runs</code>. In a harness config:</p>
-      <pre>{
-  "mcpServers": {
-    "openoid": {
-      "command": "node",
-      "args": ["/path/to/openoid/src/mcp.mjs"],
-      "env": { "OPENOID_API_KEY": "ok_..." }
-    }
+async function viewAccount() {
+  const me = await loadMe();
+  if (!me) {
+    setStatus('signed out');
+    return signedOutAccount();
   }
-}</pre>
-    </div>
-    <nav class="landing-links" aria-label="Read more">
-      <a href="/docs">Docs</a>
-      <a href="/agents">For agents</a>
-      <a href="/free">Free</a>
-      <a href="/mcp">MCP directory</a>
-    </nav>`;
+  setStatus('signed in');
+  const { items } = await api('/v1/me/submissions');
+  const rows = (Array.isArray(items) ? items : []).map((s) => `<tr>
+      <td class="mono" data-label="submission">${esc(s.id)}</td>
+      <td data-label="server">${esc(s.name)}</td>
+      <td data-label="status">${esc(s.status)}</td>
+      <td data-label="submitted">${esc(String(s.created_at || '').slice(0, 10))}</td>
+    </tr>`).join('');
+  return `<header class="page-head">
+      <div class="eyebrow">Account / signed in</div>
+      <h1 class="page-title">Your account</h1>
+      <p class="lede">Publishing is the only thing an account is for: the catalog and the MCP server never ask for one.</p>
+    </header>
+    ${NEW_KEY ? `<div class="panel">
+      <h2 class="panel-title">Your API key, shown once</h2>
+      <p class="small muted" style="margin:0 0 10px">This is the only time the key is shown. Store it now: it is kept only as a hash and cannot be read back.</p>
+      <pre class="small">${esc(NEW_KEY)}</pre>
+      <div class="row" style="margin-top:10px"><button class="ghost" type="button" data-action="copy" data-value="${esc(NEW_KEY)}">Copy key</button></div>
+    </div>` : ''}
+    <div class="split" style="margin-top:18px">
+      <div class="panel">
+        <h2 class="panel-title">Identity</h2>
+        <dl class="kv">
+          <dt>email</dt><dd>${esc(me.email)}</dd>
+          <dt>account id</dt><dd>${esc(me.account_id)}</dd>
+          <dt>key prefix</dt><dd>${esc(me.key_prefix || '-')}</dd>
+        </dl>
+        <form id="publisherform" style="margin-top:18px">
+          <div class="field"><label for="publisher-name">publisher name</label><input id="publisher-name" type="text" name="publisher_name" maxlength="80" value="${esc(me.publisher_name || '')}" /><div class="hint">Shown next to the servers you submit, 1 to 80 characters.</div></div>
+          <div class="row"><button type="submit">Save</button><button class="ghost" type="button" data-action="signout">Sign out</button></div>
+        </form>
+        <div id="accountmsg" aria-live="polite"></div>
+      </div>
+      <div class="panel">
+        <h2 class="panel-title">Submissions</h2>
+        ${rows ? `<table class="table-stack">
+          <thead><tr><th scope="col">submission</th><th scope="col">server</th><th scope="col">status</th><th scope="col">submitted</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>` : '<p class="small muted" style="margin:0">No submissions yet. <a href="/publish">Publish a server</a>.</p>'}
+      </div>
+    </div>`;
 }
 
 // ------------------------------------------------------------------ router
 // One title and description per route: a shared link should say what the page
-// is without the crawler having to run the router.
+// is without the crawler having to run the router. The canonical is absolute.
 const PAGES = {
-  '/': ['Openoid · an open-source marketplace for MCP servers, hosted for you', 'Publish your MCP server and we host it. One key for every tool in the catalog, free to use, BYOK only where a provider needs its own account.'],
-  '/free': ['Free · what Openoid costs (nothing)', 'Openoid is free: no subscription, no seat, no card, no markup. Some providers need your own key; you pay them directly, never us.'],
-  '/publish': ['Publish your MCP server · Openoid', 'Open a pull request or an issue with your MCP server entry. We review it, we host it, and your tools become one key away. Publishing is free.'],
+  '/': ['Openoid · the open-source marketplace for MCP servers', 'Publish your MCP server and we host it. One key for every tool in the catalog, free to use, bring-your-own-key only where a provider needs its own account.'],
+  '/docs': ['Docs · discover, inspect, run over REST or MCP', 'One free key and three calls: discover, inspect and run the catalog over REST, or as four MCP tools in any harness.'],
+  '/publish': ['Publish your MCP server · Openoid', 'Submit your MCP server: name, repository, transport and tools. A login is only needed to publish, and publishing is free.'],
+  '/about': ['About · who runs the open-source MCP marketplace', 'Who runs Openoid, why it is free to use, the MIT license, and the five security choices behind it.'],
   '/agents': ['Openoid for agents · MCP server and REST for web-data tools', 'What Openoid is, when an agent should call it instead of writing its own fetcher, the MCP config block, and the REST endpoints.'],
-  '/docs': ['Docs · discover, inspect, run over REST or MCP', 'Three calls, one key: discover, inspect and run the Openoid catalog over REST, or as five MCP tools in any harness.'],
-  '/mcp': ['MCP servers · the Openoid directory', 'MCP servers hosted by Openoid, each one key away. Publish your server with a pull request or an issue.'],
-  '/about': ['About · why an open-source MCP marketplace', 'Why Openoid is an open marketplace, why we host it, who publishes, and the MIT license it ships under.'],
-  '/quickstart': ['Quickstart · key, discover, inspect, run', 'Mint a key, discover a tool, inspect its schema and run it. No SDK, no build step, nothing to pay.'],
+  '/account': ['Account · sign in to publish · Openoid', 'Sign in or create an account to publish an MCP server. Browsing the catalog and calling the MCP server need no account.'],
 };
+const NOT_FOUND = ['Not found · Openoid', 'No such page on Openoid. Browse the catalog, read the docs, or publish a server.'];
 
-function applyMeta(path) {
-  const page = PAGES[path === '/pricing' ? '/free' : path] || PAGES['/'];
+function applyMeta(page, path) {
   document.title = page[0];
   const meta = document.querySelector('meta[name="description"]');
   if (meta) meta.setAttribute('content', page[1]);
+  const link = document.querySelector('link[rel="canonical"]');
+  if (link) link.setAttribute('href', PUBLIC_URL + path);
 }
+
+const notFoundView = () => `<div class="empty page-empty">
+    <div class="eyebrow">Error / 404</div>
+    <h1 class="empty-title">Not in the index.</h1>
+    <p class="small muted">No such page. Browse the catalog, read the manual, or publish a server.</p>
+    <div class="row">
+      <a class="ghost-btn" href="/">Catalog</a>
+      <a class="ghost-btn" href="/docs">Docs</a>
+      <a class="ghost-btn" href="/publish">Publish</a>
+    </div>
+  </div>`;
 
 async function render() {
   const seq = ++renderSeq;
   const params = new URLSearchParams(location.search);
   const path = location.pathname.replace(/\/+$/, '') || '/';
+  if (path !== '/account') NEW_KEY = null;
   const m = /^\/([epc])\/(.+)$/.exec(path);
   try {
     let html;
+    let page = PAGES[path];
     if (m) {
       const id = decodeURIComponent(m[2]);
-      if (m[1] === 'e') { nav('home'); html = await viewEndpoint(id); }
-      else if (m[1] === 'p') { nav('home'); html = await viewBrowse('provider', id, params); }
-      else { nav('home'); html = await viewBrowse('category', id, params); }
+      nav('catalog');
+      html = m[1] === 'e'
+        ? await viewEndpoint(id)
+        : await viewBrowse(m[1] === 'p' ? 'provider' : 'category', id, params);
+      page = PAGES['/'];
     } else if (path === '/') {
-      nav('home');
+      nav('catalog');
       html = await viewBrowse('marketplace', '', params);
-    } else if (path === '/mcp') {
-      nav('mcp');
-      html = await viewMcp();
-    } else if (path === '/runs') {
-      nav('runs');
-      html = await viewRuns();
-    } else if (path === '/dashboard') {
-      nav('dashboard');
-      html = await viewDashboard();
     } else if (path === '/docs') {
       nav('docs');
       html = await viewDocs();
-    } else if (path === '/free' || path === '/pricing') {
-      nav('free');
-      html = await viewFree();
     } else if (path === '/publish') {
       nav('publish');
       html = await viewPublish();
-    } else if (path === '/agents') {
-      nav('agents');
-      html = await viewAgents();
     } else if (path === '/about') {
       nav('about');
       html = await viewAbout();
-    } else if (path === '/quickstart') {
-      nav('docs');
-      html = await viewQuickstart();
+    } else if (path === '/agents') {
+      nav('');
+      html = await viewAgents();
+    } else if (path === '/account') {
+      nav('');
+      html = await viewAccount();
     } else {
       nav('');
       setStatus('not found', 'error');
-      html = `<div class="empty page-empty">
-        <div class="eyebrow">Error / 404</div>
-        <h1 class="empty-title">Not in the index.</h1>
-        <p class="small muted">No such page. Search the marketplace, open the MCP directory, or read the manual.</p>
-        <div class="row">
-          <a class="ghost-btn" href="/">Back to the marketplace</a>
-          <a class="ghost-btn" href="/mcp">MCP directory</a>
-          <a class="ghost-btn" href="/docs">Docs</a>
-        </div>
-      </div>`;
+      page = NOT_FOUND;
+      html = notFoundView();
     }
     if (seq !== renderSeq) return;
-    applyMeta(path);
+    applyMeta(page, path);
     app.innerHTML = html;
     // A #section jump also fires popstate; leave the browser's scroll position alone.
     if (!location.hash) window.scrollTo(0, 0);
   } catch (err) {
     if (seq !== renderSeq) return;
     setStatus('error', 'error');
-    app.innerHTML = `<div class="notice bad"><strong>${esc(err.status || 'error')}</strong> · ${esc(err.message)}${err.status === 404 ? ', <a href="/">back to the marketplace</a>' : ''}</div>`;
+    app.innerHTML = `<div class="notice bad"><strong>${esc(err.status || 'error')}</strong> · ${esc(err.message)}${err.status === 404 ? ', <a href="/">back to the catalog</a>' : ''}</div>`;
   }
 }
 
@@ -1346,10 +977,23 @@ function flashError(err) {
 async function doAction(btn) {
   const action = btn.dataset.action;
   try {
-    if (action === 'forget') {
-      localStorage.removeItem('openoid_key');
-      KEY = null;
-      render();
+    if (action === 'tab') {
+      for (const tab of app.querySelectorAll('[role="tab"]')) tab.setAttribute('aria-selected', String(tab === btn));
+      for (const panel of app.querySelectorAll('[role="tabpanel"]')) panel.hidden = panel.id !== btn.dataset.tab;
+      document.getElementById(`${btn.dataset.tab}-email`)?.focus();
+    } else if (action === 'copy') {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.value || '');
+        btn.textContent = 'Copied';
+      } catch {
+        flashError(new Error('Copy failed: select the key and copy it by hand.'));
+      }
+    } else if (action === 'signout') {
+      await api('/v1/sessions', { method: 'DELETE' });
+      meLoaded = false;
+      ME = null;
+      NEW_KEY = null;
+      await render();
     }
   } catch (err) {
     flashError(err);
@@ -1372,16 +1016,7 @@ document.addEventListener('click', (ev) => {
   navigate(a.pathname + a.search);
 });
 
-document.addEventListener('change', (ev) => {
-  if (ev.target.id !== 'provider-filter') return;
-  const u = new URL(location.href);
-  if (ev.target.value) u.searchParams.set('provider', ev.target.value);
-  else u.searchParams.delete('provider');
-  u.searchParams.delete('page');
-  navigate(u.pathname + u.search);
-});
-
-document.addEventListener('submit', (ev) => {
+document.addEventListener('submit', async (ev) => {
   const f = ev.target;
   if (!(f instanceof HTMLFormElement)) return;
   if (f.id === 'search') {
@@ -1407,8 +1042,10 @@ document.addEventListener('submit', (ev) => {
       localStorage.setItem('openoid_key', created.api_key);
       KEY = created.api_key;
       const box = document.getElementById('minted');
-      if (box) box.innerHTML = `<div class="notice"><strong class="mono">${esc(created.api_key)}</strong><br/>stored in this browser.</div>`;
-      setStatus('your account');
+      if (box) box.innerHTML = `<div class="notice"><strong class="mono">${esc(created.api_key)}</strong>
+        <div class="small" style="margin-top:6px">Shown once and kept in this browser. Copy it now; it cannot be read back.</div>
+        <div class="row" style="margin-top:8px"><button class="ghost" type="button" data-action="copy" data-value="${esc(created.api_key)}">Copy key</button></div>
+      </div>`;
     }).catch((err) => {
       const box = document.getElementById('minted');
       if (box) box.innerHTML = `<div class="notice bad">${esc(err.data?.error?.message || err.message)}</div>`;
@@ -1416,9 +1053,64 @@ document.addEventListener('submit', (ev) => {
   } else if (f.id === 'runform') {
     ev.preventDefault();
     runForm(f);
+  } else if (f.id === 'signin' || f.id === 'register') {
+    ev.preventDefault();
+    const fd = new FormData(f);
+    const button = f.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const body = { email: String(fd.get('email') || '').trim(), password: String(fd.get('password') || '') };
+      if (f.id === 'signin') await api('/v1/sessions', { method: 'POST', body });
+      else NEW_KEY = (await api('/v1/accounts', { method: 'POST', body })).api_key;
+      meLoaded = false;
+      await loadMe();
+      render();
+    } catch (err) {
+      flashError(err);
+    } finally {
+      button.disabled = false;
+    }
+  } else if (f.id === 'publisherform') {
+    ev.preventDefault();
+    const publisher_name = String(new FormData(f).get('publisher_name') || '').trim();
+    const msg = document.getElementById('accountmsg');
+    try {
+      const updated = await api('/v1/me', { method: 'PATCH', body: { publisher_name } });
+      ME = { ...ME, ...updated };
+      if (msg) msg.innerHTML = '<div class="notice">Publisher name saved.</div>';
+    } catch (err) {
+      if (msg) msg.innerHTML = `<div class="notice bad">${esc(err.data?.error?.message || err.message)}</div>`;
+    }
+  } else if (f.id === 'publishform') {
+    ev.preventDefault();
+    const out = document.getElementById('publishout');
+    const fd = new FormData(f);
+    const button = f.querySelector('button[type="submit"]');
+    const body = {
+      name: String(fd.get('name') || '').trim(),
+      repo_url: String(fd.get('repo_url') || '').trim(),
+      transport: String(fd.get('transport') || 'stdio'),
+      tools: String(fd.get('tools') || '').split('\n').map((t) => t.trim()).filter(Boolean),
+      needs_provider_key: fd.get('needs_provider_key') !== null,
+      license: String(fd.get('license') || '').trim(),
+    };
+    const homepage = String(fd.get('homepage_url') || '').trim();
+    if (homepage) body.homepage_url = homepage;
+    const notes = String(fd.get('notes') || '').trim();
+    if (notes) body.notes = notes;
+    button.disabled = true;
+    try {
+      const created = await api('/v1/publish', { method: 'POST', body });
+      if (out) out.innerHTML = `<div class="notice"><strong>Submission ${esc(created.submission_id)}</strong> received, status ${esc(created.status)}. A maintainer reviews it and we reply on the repository.</div>`;
+      f.reset();
+    } catch (err) {
+      const signIn = err.status === 401 ? ' <a href="/account">Sign in again</a>.' : '';
+      if (out) out.innerHTML = `<div class="notice bad">${esc(err.data?.error?.message || err.message)}${signIn}</div>`;
+    } finally {
+      button.disabled = false;
+    }
   }
 });
 
 window.addEventListener('popstate', render);
-document.getElementById('foot').textContent = location.host;
 render();
