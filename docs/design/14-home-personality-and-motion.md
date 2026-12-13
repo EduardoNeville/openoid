@@ -225,6 +225,12 @@ OpenRouter ships the same mechanism with the wiring broken (measured `paused` wi
 endpoint page in place — the same object, transformed, which is the printed-page metaphor made
 literal (a card is set into a page).
 
+Shipped detail that cost a measurement: the tag is only set when the outgoing page has **no**
+`.page-title` of its own. Two elements sharing one name in the old snapshot does not degrade to a
+crossfade — Chrome skips the transition entirely, so `/c/:id` and `/p/:id` were silently losing the
+220 ms they had before P4. With the guard, those routes morph their own title into the endpoint's
+(measured: 5 `page-title` pseudo-animations plus the root group, no console error).
+
 Timing: 220 ms total, `--ease-house`; skipped entirely under reduce; never on `popstate` scroll
 restoration. It *does* run on the first paint — implementation changed the draft's rule because the
 shell→app swap is otherwise a hard cut at ~500 ms (measured) that both hides the shell's FAQ block and

@@ -1077,6 +1077,19 @@ async function doAction(btn) {
   }
 }
 
+// Continuity, phase 4: the card being left behind lends its title to the page it
+// becomes. On #app so it runs before the document router below; the click abandons
+// the list, so one name at most. Meanwhile a category or provider page already names
+// its own .page-title, and the duplicate is dropped: those clicks keep the crossfade.
+app.addEventListener('click', (ev) => {
+  const card = ev.target.closest('.card');
+  if (!card || !ev.target.closest('a[href^="/e/"]')) return;
+  // A category or provider page already names its h1; two elements with one name in the
+  // outgoing snapshot makes the browser skip the whole transition, crossfade included.
+  if (document.querySelector('.page-title')) return;
+  card.querySelector('h3')?.style.setProperty('view-transition-name', 'page-title');
+});
+
 document.addEventListener('click', (ev) => {
   const navEl = ev.target.closest('[data-href]');
   if (navEl) { ev.preventDefault(); navigate(navEl.dataset.href); return; }

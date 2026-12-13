@@ -642,6 +642,9 @@ footer::before { content: ""; position: absolute; top: 4px; left: 0; right: 0; h
     animation-timing-function: var(--ease-house, cubic-bezier(.22, 1, .36, 1));
     mix-blend-mode: normal;
   }
+  /* A named element leaves the root crossfade and animates to its counterpart, so a
+     card's title becomes the endpoint's h1 in place. No counterpart: a plain fade. */
+  .page-title { view-transition-name: page-title; }
 }
 /* Typesetting: arrival only, one clock, five rungs; gated so the SPA's
    re-render cannot replay it. `backwards` fills only before the delay, so a

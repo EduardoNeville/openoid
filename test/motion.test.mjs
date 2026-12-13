@@ -327,6 +327,51 @@ for (const prop of ['transform', 'opacity', 'background', 'width', 'height', 'fi
 const cssGz = gzipSync(readFileSync(join(ROOT, 'public/style.css')), { level: 9 }).length;
 assert.ok(cssGz < 9200, `public/style.css gzips to ${cssGz} B, under the 9200 B P1 cap`);
 
+// ---------------------------------------- P4: one title travels from card to page
+// P4 is the shared element: at the click the card's own <h3> takes the page title's
+// view-transition-name, so the two snapshots morph in place instead of crossfading.
+// Source-level, like P0-P3.
+
+// 1. One name, declared once, on the selector that carries it on every route. The
+// name is the contract with the JS below: two spellings morph nothing, silently.
+const p4Decl = rules.filter((r) => /view-transition-name\s*:/.test(r.body));
+assert.equal(p4Decl.length, 1, `style.css has one rule declaring view-transition-name, found ${p4Decl.length}: a second selector names a second element for the same move`);
+assert.match(p4Decl[0].selector, /\.page-title$/, `the shared element is .page-title, got ${JSON.stringify(p4Decl[0].selector)}`);
+const p4CssName = /view-transition-name:\s*([\w-]+)\s*;/.exec(p4Decl[0].body);
+assert.ok(p4CssName, '.page-title declares view-transition-name: <name>; with a semicolon');
+assert.equal((css.match(/view-transition-name/g) || []).length, 1, `style.css names view-transition-name once in the whole file, found ${(css.match(/view-transition-name/g) || []).length}`);
+gateNoPref(css, p4Decl[0].start, 'style.css .page-title');
+
+// 2. The tag is set at click time by the one listener, never shipped on every card:
+// a name on 40 cards at once would morph whichever the browser picked.
+const p4Count = (needle) => app.split(needle).length - 1;
+assert.equal(p4Count("closest('.card')"), 1, `app.js calls closest('.card') once, found ${p4Count("closest('.card')")}`);
+assert.equal(p4Count(`closest('a[href^="/e/"]')`), 1, `app.js calls closest('a[href^="/e/"]') once, found ${p4Count(`closest('a[href^="/e/"]')`)}: only the endpoint link starts the morph, not the provider or open links`);
+assert.equal(p4Count('view-transition-name'), 1, `app.js names view-transition-name once, found ${p4Count('view-transition-name')}`);
+const p4Click = at(app, "app.addEventListener('click'", 0, 'app.js');
+const p4Body = callArgs(app, at(app, '(', p4Click, "app.js P4 click listener"), 'app.js P4 click listener');
+const p4Set = /querySelector\(\s*['"]h3['"]\s*\)[\s\S]{0,12}?setProperty\(\s*['"]view-transition-name['"]\s*,\s*['"]([\w-]+)['"]/.exec(p4Body);
+assert.ok(p4Set, "the listener sets the name with setProperty( on the card's own querySelector('h3'), so the tagged element is the title and not the card box");
+assert.equal(p4Set[1], p4CssName[1], `app.js tags ${JSON.stringify(p4Set[1])} but style.css names ${JSON.stringify(p4CssName[1])}: the two spellings must match or nothing morphs`);
+const p4CardFn = at(app, 'function card(', 0, 'app.js');
+const p4CardBody = app.slice(p4CardFn, at(app, '\nfunction ', p4CardFn, 'app.js the function after card()'));
+assert.doesNotMatch(p4CardBody, /view-transition-name/, "card()'s template ships no view-transition-name: the name is set on click, not on every rendered card");
+
+// 3. On #app, not on document: the event bubbles through #app before the router
+// below reads it, so the tag exists before navigate() starts the transition.
+assert.equal(p4Count("app.addEventListener('click'"), 1, `app.js registers one app-scoped click listener, found ${p4Count("app.addEventListener('click'")}`);
+const p4Line = app.slice(app.lastIndexOf('\n', p4Click) + 1, at(app, '\n', p4Click, 'app.js P4 click listener line'));
+assert.match(p4Line, /^\s*app\.addEventListener\('click'/, `the listener is registered on app, got ${JSON.stringify(p4Line.trim())}`);
+assert.doesNotMatch(p4Line, /document\./, 'the tagging listener is not registered on document: nothing else may tag a card title');
+assert.equal(p4Count("document.addEventListener('click'"), 1, 'the document click router stays as it was, one registration');
+assert.ok(p4Click < at(app, "document.addEventListener('click'", 0, 'app.js'), 'the #app listener is registered before the document router, so it runs first');
+
+// Budget: P4 spends one CSS declaration and one listener; the caps still hold.
+const appGz = gzipSync(readFileSync(join(ROOT, 'public/app.js')), { level: 9 }).length;
+assert.ok(cssGz < 9200, `public/style.css gzips to ${cssGz} B after P4, under the 9200 B cap`);
+assert.ok(appGz < 20000, `public/app.js gzips to ${appGz} B after P4, under the 20000 B cap`);
+console.log(`p4 gz: css ${cssGz} B, app ${appGz} B`);
+
 // shortcut: source-level assertions only, upgrade to a headless click-through when a browser is guaranteed in CI
 const check = spawnSync(process.execPath, ['--check', 'public/app.js'], { cwd: ROOT, encoding: 'utf8' });
 assert.equal(check.status, 0, `node --check public/app.js parses: ${check.stderr || check.error?.message || `status ${check.status}`}`);
