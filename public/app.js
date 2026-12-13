@@ -94,6 +94,8 @@ let ME = null;
 let meLoaded = false;
 let NEW_KEY = null; // the one-time key shown right after registration
 let renderSeq = 0;
+// The last rendered catalog total, so only a real change earns the count tick.
+let lastTotal = null;
 // The last path that rendered, so only a real route change earns the transition.
 let lastPath = null;
 
@@ -475,10 +477,19 @@ async function viewBrowse(mode, id, params) {
   }
 
   const clearHref = href({ q: undefined, page: undefined });
+  // The tick is on the number only, and only when it differs from the previous
+  // render: the first paint and a page-2 navigation stay still.
+  const tick = lastTotal !== null && lastTotal !== total ? ' data-tick=""' : '';
   const resultsHead = `<div class="results-head">
-    <div class="mono small">${total ? `${num(start)}–${num(end)} of <strong>${num(total)}</strong>` : '0 results'}${q ? ` for <span class="query">“${esc(q)}”</span>` : ''}${q ? ` · <a href="${esc(clearHref)}" data-href="${esc(clearHref)}">clear</a>` : ''}</div>
+    <div class="mono small">${total ? `${num(start)}–${num(end)} of <strong${tick}>${num(total)}</strong>` : `<strong${tick}>0</strong> results`}${q ? ` for <span class="query">“${esc(q)}”</span>` : ''}${q ? ` · <a href="${esc(clearHref)}" data-href="${esc(clearHref)}">clear</a>` : ''}</div>
     <div class="small muted">${pages > 1 ? `page ${num(page)} / ${num(pages)}` : ''}</div>
   </div>`;
+
+  // The wire: the registry's own provider names, twice, so the drift loop seams.
+  // aria-hidden because the second track is a duplicate and nothing here is focusable.
+  const wire = mode === 'marketplace' && provItems.length > 1
+    ? `<div class="wire" aria-hidden="true"><div class="wire-inner">${[0, 1].map(() => `<div class="wire-track">${provItems.slice(0, 40).map((p) => `<span>${esc(p.name)}</span>`).join('')}</div>`).join('')}</div></div>`
+    : '';
 
   const prev = page > 1 ? href({ page: page - 1 }) : null;
   const next = page < pages ? href({ page: page + 1 }) : null;
@@ -503,11 +514,14 @@ async function viewBrowse(mode, id, params) {
   // The dot is the registry's health, so a filtered view says how many it found
   // rather than claiming the catalog just shrank to zero.
   setStatus(q || category || provider ? `${num(total)} found` : `${num(total)} endpoints`);
+  // After the string is built, so this render's tick compares against the previous one.
+  lastTotal = total;
 
   return `${header}
     <section class="results" id="catalog" aria-labelledby="results-title">
       <h2 class="sr-only" id="results-title">${q ? 'Search results' : 'Endpoints'}</h2>
       ${resultsHead}
+      ${wire}
       ${total ? `<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
     </section>
     ${pagerBottom}`;

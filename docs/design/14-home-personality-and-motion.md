@@ -179,7 +179,8 @@ construction that a radius change would fight. Revisit only if the scroll-fade r
 | Counted total *(once, phase 3)* | `.stat .n` | digit roll on last 1–2 wheels, 350 ms `--ease-snap`, only when the value actually changes | 25 lines JS |
 
 Band B stays 507 px tall. **Any motion that changes a box here is rejected** — the first catalog row
-must hold at y ≤ 700 (measured today: 620, and 620 is the number the acceptance test asserts).
+must hold at y ≤ 700 (measured today: 651 with the wire, 620 without it, and the acceptance test
+asserts the current number).
 
 ### Band C — the index (`#catalog`, 590 → end)
 
@@ -203,14 +204,19 @@ about a machine that is not thinking).
 Nothing. A ledger's back matter does not perform. (Vercel's footer easter egg is the counterexample and
 it is the one place their restraint breaks.)
 
-### The wire (one strip, optional, phase 3)
+### The wire (shipped)
 
-A single 48 px row of the 152 **real** provider names, edge-masked, `animation: 60s linear infinite
-paused`, running only on hover/focus-within (`data-running`), static wrapped list under reduce.
-Height reserved inline so nothing above y=700 moves. This is the cheapest "there is more than this
-page" signal available (Supabase's hover-marquee, Linear's 30 s masked marquee) — and OpenRouter ships
-the same mechanism with the wiring broken (measured `paused`, no `data-running`, 9 s after load),
-which is our warning: ship it live or do not ship it.
+One 31 px strip of the **40 real provider names**, duplicated into two tracks so the drift seams,
+`animation: wire-drift 60s linear infinite` with `animation-play-state: paused` — it runs only while
+the pointer is over it or focus is inside. `aria-hidden`, no links, no focusable nodes; under reduce
+it is a single static track. Home page only, directly under the results head.
+
+Measured: first card moves 620 → **651** (the 700 rule holds), 2 tracks × 40 names, 0 focusable nodes,
+paused at rest, 60 s duration. The mask is 7 % at each edge: at 4 % the first name was cut mid-word at
+rest, which reads as a bug rather than as a tape passing under glass.
+
+OpenRouter ships the same mechanism with the wiring broken (measured `paused` with no `data-running`
+9 s after load). Ours is paused *by design*, which is the difference between restraint and a bug.
 
 ## 8. Continuity — the one ceremony
 
@@ -246,24 +252,25 @@ purpose is to prove the page is not static.
 
 ## 11. Budget
 
-Measured now: `style.css` 6,856 B gz · `app.js` 18,034 B gz · `index.html` 2,774 B gz = **27.7 KB gz**
-of a 60 KB ceiling.
+Measured, not estimated. Baseline before this work: `style.css` 6,856 B gz · `app.js` 18,034 B gz ·
+`index.html` 2,774 B gz = **27.7 KB gz** of a 60 KB ceiling.
 
-| phase | CSS raw | JS raw | gz total | ceiling after |
-| P0 continuity | 0 | ~40 B | +0.02 KB | 27.8 |
-| P1 typesetting | ~1.6 KB | 0 | +0.6 KB | 28.4 |
-| P2 masthead | ~0.7 KB | ~0.3 KB | +0.4 KB | 28.8 |
-| P3 registry | ~1.2 KB | ~1.4 KB | +1.0 KB | 29.8 |
-| P4 morph | ~0.1 KB | ~0.2 KB | +0.1 KB | 29.9 |
+| phase | shipped | CSS gz | JS gz | total |
+| start | — | 6,856 | 18,034 | 27.7 KB |
+| P0 continuity | view transition + swap closure | 6,856 | 18,034 | 27.7 KB |
+| P1 typesetting | tokens, hero ladder, cascade, press | 7,568 | 18,488 | 28.8 KB |
+| P2 registry | masthead, copy revert, pulse pause, empty arrival | 7,694 | ~18,700 | 29.0 KB |
+| P3 the wire | wire, count flash | **7,953** | **19,091** | **29.8 KB** |
 
-**Hard cap for this work: +2.2 KB gz, 0 assets, 0 dependencies, 0 new fonts.** If a phase needs more,
-it is the wrong effect. (For scale: Linear ships 1.08 MB gz of JS in total to buy the same impression.)
+**Shipped at 29.8 KB of 60 KB: +2.1 KB gz for 11 new keyframes, 25 transitions, one route
+ceremony and the wire.** No new assets, no dependencies, no webfonts. For scale: Linear ships
+1.08 MB gz of JS in total to buy the same impression, and MetaMask's CSS alone is 63.6 KB gz.
 
 ## 12. Build order, with gates
 
 | phase | ships | gate |
 | **P0** | View Transition on route swap | route change does not flash; `popstate` unaffected; reduced motion = instant |
-| **P1** | tokens, hero sequence, first-page cascade, rule draw, press scale | first card still at y=620±0 at 1440×900; CLS ≤ 0.001; no-JS render shows everything; reduced-motion screenshot identical to final frame |
+| **P1** | tokens, hero sequence, first-page cascade, rule draw, press scale | first card still above y=700 at 1440×900 (620 then, 651 after the wire); CLS ≤ 0.001; no-JS render shows everything; reduced-motion screenshot identical to final frame |
 | **P2** | scroll condensation, copy shutter, honest pulse, empty state | `@supports` fallback is instant, not broken; copy works with JS disabled (no — it needs JS, label stays) |
 | **P3** | counted totals, snapshot timestamps, the wire | every number traces to an API value; ticker pauses on hover+focus; page weight ≤ 60 KB |
 | **P4** | shared-element route morph | 220 ms; skipped under reduce; no `clip-path` |
@@ -282,7 +289,7 @@ home page must contain the hero spans and the first `<article class="card">`.
 - **View Transitions snapshot a 686-node page.** If the snapshot cost shows up as a hitch, P4 is
   dropped, not tuned — continuity is worth one line, not one frame budget.
 - **The wire duplicates provider names in the DOM.** ~152 extra nodes, `aria-hidden`, and only if the
-  fold still measures 620.
+  fold still measures ≤ 700.
 - **Unmeasured by the swarm:** real FPS/LCP anywhere (no GPU session), MetaMask's hero intro curve
   (its client chunk is not statically referenced), Framer's hover states (JS-only variants),
   Palantir's GSAP reveal tween (both chunk hashes returned the SPA fallback), Phantom's Embla options

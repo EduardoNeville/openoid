@@ -659,11 +659,13 @@ footer::before { content: ""; position: absolute; top: 4px; left: 0; right: 0; h
   .grid > .card { animation: card-in var(--t-base) var(--ease-enter) backwards; animation-delay: calc(var(--i, 0) * 12ms); }
   .empty { animation: hero-in var(--t-base) var(--ease-enter) backwards; }
   .ghost[data-copied] { animation: copy-flash 200ms var(--ease-enter); }
+  .results-head strong[data-tick] { animation: count-tick var(--t-base) var(--ease-enter); }
 }
 /* No `to` block: the last frame is the element's own style. */
 @keyframes hero-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes card-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes copy-flash { from { opacity: .35 } }
+@keyframes count-tick { from { color: var(--accent) } }
 @media print {
   header.top, footer, .desk, .subjects, .pager, .theme-toggle { display: none; }
   body { background: #fff; }
@@ -718,6 +720,17 @@ footer::before { content: ""; position: absolute; top: 4px; left: 0; right: 0; h
 }
 .landing-links a { border-bottom: 1px solid transparent; padding-bottom: 1px; }
 .landing-links a:hover { border-bottom-color: currentColor; text-decoration: none; }
+
+/* ------------------------------------------------------------------ wire */
+/* No no-preference gate: the strip rests static, so the gate is the pause itself. */
+.wire { overflow: hidden; padding: 8px 0; border-bottom: 1px solid var(--line); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+.wire-inner { display: flex; width: max-content; animation: wire-drift 60s linear infinite; animation-play-state: paused; }
+.wire-track { display: flex; }
+.wire-track span { font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.wire-track span::after { content: "·"; margin: 0 12px; color: var(--line-strong); }
+.wire:hover .wire-inner, .wire:focus-within .wire-inner { animation-play-state: running; }
+@keyframes wire-drift { to { transform: translateX(-50%) } }
+@media (prefers-reduced-motion: reduce) { .wire-inner { animation: none } .wire-track + .wire-track { display: none } }
 
 @media (max-width: 760px) {
   .landing { padding-top: 28px; }

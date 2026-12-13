@@ -242,6 +242,87 @@ const copiedAnimation = copiedRules.filter((r) => /animation\s*:/.test(r.body));
 assert.equal(copiedAnimation.length, 1, `one .ghost[data-copied] rule animates the shutter, found ${copiedAnimation.length}`);
 gateNoPref(css, copiedAnimation[0].start, 'style.css .ghost[data-copied]');
 
+// -------------------------------------------- P3: the wire and the count answer
+// P3 is the registry speaking: one strip of real provider names, and a total that
+// ticks only when the number it counts actually changed. Source-level, like P0-P2.
+const REDUCE = '@media (prefers-reduced-motion: reduce)';
+
+// 1. One strip, home only, duplicated in the template rather than in the render
+// path: two tracks of the same 40 names, so -50% lands on the same glyphs.
+const wireDecl = at(app, 'const wire =', 0, 'app.js');
+const wireStart = at(app, '<div class="wire"', wireDecl, 'app.js builds the wire');
+// Nested templates end at `: '';`, not at the first backtick: pull the whole literal.
+const wireEnd = at(app, ": '';", wireStart, 'app.js closes the wire with the empty fallback');
+const wireBody = app.slice(wireStart, wireEnd);
+const wireSrc = app.slice(wireDecl, wireEnd);
+assert.equal((wireSrc.match(/aria-hidden="true"/g) || []).length, 1, `the wire is aria-hidden exactly once (found ${(wireSrc.match(/aria-hidden="true"/g) || []).length}): a hidden copy plus an announced copy reads the names twice`);
+assert.equal((wireSrc.match(/\[0, 1\]\.map\(/g) || []).length, 1, 'the two tracks come from one [0, 1].map( over the same names');
+assert.equal((wireBody.match(/class="wire-track"/g) || []).length, 1, `the mapped body is one .wire-track in source (found ${(wireBody.match(/class="wire-track"/g) || []).length}), cloned into two by [0, 1]`);
+assert.match(wireSrc, /slice\(0, 40\)/, 'the strip slices the provider list (slice(0, 40)) instead of shipping all 152 names');
+assert.match(wireSrc, /mode === 'marketplace'/, 'the wire is home-only: the mode === \'marketplace\' guard sits in the same expression');
+assert.ok(at(app, "mode === 'marketplace'", wireDecl, 'app.js') < wireStart, 'the home-only guard is decided before the template it guards');
+assert.doesNotMatch(wireSrc, /;/, 'guard, slice and template are one expression, so neither can be dropped alone');
+
+// 2. Nothing in the strip can take focus: aria-hidden content that is keyboard
+// reachable is a trap, and the duplicate track would double every stop.
+assert.doesNotMatch(wireBody, /<a |<button/, 'the wire templates text only: no <a and no <button inside aria-hidden="true"');
+
+// 3. The count answer: one writer of lastTotal, one emitter of the tick, and the
+// write ordered after the string it compares against.
+assert.equal((app.match(/\blet lastTotal\b/g) || []).length, 1, 'app.js declares lastTotal once (a second declaration is a second writer)');
+// The brief guessed two `data-tick` references; the shipped code emits it from the
+// single ternary below, so one is the correct count. A second is a second flash.
+const tickRefs = app.match(/data-tick/g) || [];
+assert.equal(tickRefs.length, 1, `app.js names data-tick once (the one ternary that emits it), found ${tickRefs.length}`);
+const tickAssign = at(app, 'const tick =', 0, 'app.js');
+assert.match(app.slice(tickAssign, at(app, ';', tickAssign, 'app.js tick ternary')), /lastTotal !== null && lastTotal !== total/, 'the tick fires only when the total actually changed: not on first paint, not on a page turn');
+const headTpl = at(app, 'const resultsHead =', 0, 'app.js');
+const totalWrite = at(app, 'lastTotal = total', headTpl, 'app.js records lastTotal = total after the resultsHead template');
+assert.equal((app.match(/lastTotal = total/g) || []).length, 1, 'app.js assigns lastTotal = total once');
+assert.ok(headTpl < totalWrite, `lastTotal = total (offset ${totalWrite}) runs after the resultsHead template (offset ${headTpl}): a flash decided before the string is built would be off by one render`);
+
+// 4. The wire's CSS: one paused clock, one running rule, transform-only keyframes,
+// and a reduce branch that removes the motion and the duplicate rather than hiding it.
+// Scoped to .wire-inner: P2's hidden-tab pulse declares paused too, and that one
+// is a different clock.
+const wireRules = rules.filter((r) => /\.wire-inner\b/.test(r.selector));
+const pausedWire = wireRules.filter((r) => /animation-play-state:\s*paused/.test(r.body));
+assert.equal(pausedWire.length, 1, `one .wire-inner rule declares animation-play-state: paused, found ${pausedWire.length}`);
+assert.equal(pausedWire[0].selector, '.wire-inner', `the paused clock is .wire-inner, got ${JSON.stringify(pausedWire[0].selector)}`);
+const runningWire = wireRules.filter((r) => /animation-play-state:\s*running/.test(r.body));
+assert.equal(runningWire.length, 1, `exactly one later rule sets animation-play-state: running, found ${runningWire.length}: a second one drifts at the wrong moment`);
+assert.ok(runningWire[0].start > pausedWire[0].start, 'the running rule comes after the paused one, so it wins the cascade');
+assert.match(runningWire[0].selector, /:hover/, 'the wire runs on :hover');
+assert.match(runningWire[0].selector, /:focus-within/, 'the wire also runs on :focus-within: the keyboard gets the same affordance as the pointer');
+
+const driftAt = at(css, '@keyframes wire-drift', 0, 'style.css');
+const driftBody = braced(css, at(css, '{', driftAt, 'style.css @keyframes wire-drift'), 'style.css @keyframes wire-drift');
+assert.match(driftBody, /transform/, '@keyframes wire-drift drifts with transform');
+for (const prop of ['left', 'margin', 'width']) {
+  assert.ok(!driftBody.includes(prop), `@keyframes wire-drift never animates ${prop}: a box property on the strip reflows the catalog below it`);
+}
+
+const dedupe = at(css, '.wire-track + .wire-track', 0, 'style.css hides the duplicate track under reduce');
+const wireGateOpen = css.lastIndexOf('@media', dedupe);
+const wireGate = gateAt(css, dedupe, 'style.css .wire-track + .wire-track');
+assert.equal(wireGate.prelude, REDUCE, `the wire's static branch is the ${REDUCE} gate, not the no-preference one; got ${JSON.stringify(wireGate.prelude)}`);
+assert.ok(dedupe < wireGate.close, 'the duplicate-track rule sits inside that gate');
+const wireReduceRules = rules.filter((r) => r.start > wireGateOpen && r.end <= wireGate.close);
+const stopped = wireReduceRules.filter((r) => r.selector === '.wire-inner' && /animation:\s*none/.test(r.body));
+assert.equal(stopped.length, 1, `reduce sets .wire-inner { animation: none } once, found ${stopped.length}`);
+assert.equal(wireReduceRules.filter((r) => /\.wire-track \+ \.wire-track/.test(r.selector) && /display:\s*none/.test(r.body)).length, 1, 'reduce hides the duplicate track with .wire-track + .wire-track { display: none }');
+
+// 5. The count flash is colour only, and only when motion is welcome.
+const tickRule = rules.filter((r) => /strong\[data-tick\]/.test(r.selector) && /animation\s*:/.test(r.body));
+assert.equal(tickRule.length, 1, `one rule flashes strong[data-tick], found ${tickRule.length}`);
+gateNoPref(css, tickRule[0].start, 'style.css strong[data-tick]');
+const countAt = at(css, '@keyframes count-tick', 0, 'style.css');
+const countBody = braced(css, at(css, '{', countAt, 'style.css @keyframes count-tick'), 'style.css @keyframes count-tick');
+assert.match(countBody, /color/, '@keyframes count-tick ticks the ink');
+for (const prop of ['transform', 'opacity', 'background', 'width', 'height', 'filter']) {
+  assert.ok(!countBody.includes(prop), `@keyframes count-tick animates colour only, never ${prop}: the number must not move while it is being read`);
+}
+
 // Budget: P1 costs ~0.6 KB gz; the cap leaves room for P2-P3 before the 60 KB ceiling.
 const cssGz = gzipSync(readFileSync(join(ROOT, 'public/style.css')), { level: 9 }).length;
 assert.ok(cssGz < 9200, `public/style.css gzips to ${cssGz} B, under the 9200 B P1 cap`);
