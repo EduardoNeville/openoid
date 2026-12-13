@@ -47,7 +47,7 @@ async function ensureDemoAccount() {
     created = createAccount(db, { email: 'demo@local', balanceMicros: 1_000_000, prefix: 'ok' });
   }
   demoKey = created.key;
-  await writeFile(DEMO_FILE, created.key + '\n', { mode: 0o600 });
+  await writeFile(DEMO_FILE, created.key + '\n', { mode: 0o600 }).catch(() => {});
   await chmod(DEMO_FILE, 0o600).catch(() => {});
   return demoKey;
 }

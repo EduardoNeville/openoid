@@ -1,7 +1,9 @@
 // The MCP directory and the curated MobyRick provider. Offline except for one
 // local server process: no upstream calls, fetch is stubbed for URL-shape tests.
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
@@ -230,8 +232,10 @@ try {
 // ---------------------------------------------------------------- 5. demo key recovery
 // A DB that already holds demo@local plus a stale key file must still boot:
 // the server rotates the key instead of failing on the unique email.
-const DEMO_DB = `/tmp/openoid-demo-${process.pid}.db`;
-const DEMO_KEY = '/tmp/demo-key.txt';
+// Its own directory, not /tmp/demo-key.txt: shared /tmp is not ours to clean.
+const DEMO_DIR = mkdtempSync(join(tmpdir(), `openoid-demo-${process.pid}-`));
+const DEMO_DB = join(DEMO_DIR, 'demo.db');
+const DEMO_KEY = join(DEMO_DIR, 'demo-key.txt');
 clean(DEMO_DB);
 rmSync(DEMO_KEY, { force: true });
 const demoDb = open(DEMO_DB);
@@ -266,7 +270,7 @@ try {
     await Promise.race([once(demoChild, 'exit'), new Promise((r) => setTimeout(r, 3000))]);
   }
   clean(DEMO_DB);
-  rmSync(DEMO_KEY, { force: true });
+  rmSync(DEMO_DIR, { recursive: true, force: true });
 }
 
 console.log(`mcp ok — ${servers.length} public server (MobyRick), 7 MobyRick endpoints, URL shapes and HTTP routes verified`);
