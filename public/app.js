@@ -397,6 +397,13 @@ async function viewBrowse(mode, id, params) {
   const cat = catItems.find((c) => c.id === category) || null;
   const prov = provItems.find((p) => p.id === provider) || null;
 
+  // Same strings entityMeta() renders server-side for /p/:id and /c/:id.
+  if (mode === 'provider' && prov) {
+    loadedPage = [clipped(`${prov.name} · Openoid`, 60), clipped(prov.description || `${prov.endpoint_count ?? total} endpoints from ${prov.name} in the Openoid catalog.`, 155)];
+  } else if (mode === 'category' && cat) {
+    loadedPage = [clipped(`${cat.name} · Openoid`, 60), clipped(cat.description || `${cat.endpoint_count ?? total} endpoints in ${cat.name}.`, 155)];
+  }
+
   const base = mode === 'category' ? `/c/${enc(id)}` : mode === 'provider' ? `/p/${enc(provider)}` : '/';
   const href = (over) => makeHref(base, { q, ...over });
 
@@ -499,6 +506,8 @@ async function viewEndpoint(id) {
     cached('/public/v1/providers').catch(() => null),
   ]);
   const prov = Array.isArray(provs?.items) ? provs.items.find((p) => p.id === e.provider_id) : null;
+  // Same string entityMeta() renders server-side for /e/:id.
+  loadedPage = [clipped(`${e.name} · ${e.provider_id} · Openoid`, 60), clipped(e.description, 155)];
   const providerName = prov?.name || e.provider?.name || e.provider_id;
   const configured = prov?.configured;
   const schema = e.input_schema && typeof e.input_schema === 'object' ? e.input_schema : {};
@@ -876,19 +885,30 @@ async function viewAccount() {
 }
 
 // ------------------------------------------------------------------ router
-// One title and description per route: a shared link should say what the page
-// is without the crawler having to run the router. The canonical is absolute.
+// One title and description per route, copied verbatim from ROUTES in
+// src/server.mjs so hydration does not overwrite what the server rendered.
+// The canonical is absolute.
 const PAGES = {
-  '/': ['Openoid · the open-source marketplace for MCP servers', 'Publish your MCP server and we host it. One key for every tool in the catalog, free to use, bring-your-own-key only where a provider needs its own account.'],
-  '/docs': ['Docs · discover, inspect, run over REST or MCP', 'One free key and three calls: discover, inspect and run the catalog over REST, or as four MCP tools in any harness.'],
-  '/publish': ['Publish your MCP server · Openoid', 'Submit your MCP server: name, repository, transport and tools. A login is only needed to publish, and publishing is free.'],
-  '/about': ['About · who runs the open-source MCP marketplace', 'Who runs Openoid, why it is free to use, the MIT license, and the five security choices behind it.'],
-  '/agents': ['Openoid for agents · MCP server and REST for web-data tools', 'What Openoid is, when an agent should call it instead of writing its own fetcher, the MCP config block, and the REST endpoints.'],
-  '/account': ['Account · sign in to publish · Openoid', 'Sign in or create an account to publish an MCP server. Browsing the catalog and calling the MCP server need no account.'],
+  '/': ['Openoid: the open-source marketplace for MCP servers', 'An open-source catalog of tools for agents, hosted for you. Browse without a login, run free endpoints without a key, and wire the MCP server into any harness.'],
+  '/docs': ['Openoid docs: get a key, then discover, inspect and run', 'Mint a free anonymous key, search the catalog, inspect an endpoint schema, run it over REST or MCP, and read the status codes. No login and no card at any step.'],
+  '/publish': ['Publish your MCP server on Openoid', 'One submission form, one review, then we host the server and list its tools in the catalog. Publishing needs an account; the catalog never does.'],
+  '/about': ['About Openoid', 'Who runs Openoid, what free means here, why the code is MIT, and the five things we do to keep the gateway safe.'],
+  '/agents': ['Openoid for agents', 'The machine-readable entry point: llms.txt, llms-full.txt, SKILL.md, the OpenAPI document and the MCP connection details.'],
+  '/account': ['Your Openoid account', 'Sign in or register to publish a server. Your identity and submissions live here; browsing the catalog and the MCP server never need an account.'],
 };
-const NOT_FOUND = ['Not found · Openoid', 'No such page on Openoid. Browse the catalog, read the docs, or publish a server.'];
+const NOT_FOUND = ['Not found', 'There is no page at this address.'];
+// Same clipping as the server, so an entity title the server rendered and the
+// one the client writes after loading the record are the same string.
+const clipped = (s, n) => {
+  const t = String(s ?? '').replace(/\s+/g, ' ').trim();
+  return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
+};
+// Set by the entity views once the record is in hand. Null leaves the title the
+// server rendered in place instead of stamping the landing copy onto a detail page.
+let loadedPage = null;
 
 function applyMeta(page, path) {
+  if (!page) return;
   document.title = page[0];
   const meta = document.querySelector('meta[name="description"]');
   if (meta) meta.setAttribute('content', page[1]);
@@ -912,6 +932,7 @@ async function render() {
   const params = new URLSearchParams(location.search);
   const path = location.pathname.replace(/\/+$/, '') || '/';
   if (path !== '/account') NEW_KEY = null;
+  loadedPage = null;
   const m = /^\/([epc])\/(.+)$/.exec(path);
   try {
     let html;
@@ -922,7 +943,7 @@ async function render() {
       html = m[1] === 'e'
         ? await viewEndpoint(id)
         : await viewBrowse(m[1] === 'p' ? 'provider' : 'category', id, params);
-      page = PAGES['/'];
+      page = loadedPage;
     } else if (path === '/') {
       nav('catalog');
       html = await viewBrowse('marketplace', '', params);
@@ -966,11 +987,12 @@ function navigate(href) {
   render();
 }
 
-function flashError(err) {
+function flashError(err, host = app) {
   const box = document.createElement('div');
   box.className = 'notice bad';
-  box.textContent = err?.data?.error?.message || err?.message || 'request failed';
-  app.prepend(box);
+  const d = err?.data?.error || {};
+  box.textContent = [d.code, d.message || err?.message].filter(Boolean).join(' · ') || 'request failed';
+  host.prepend(box);
 }
 
 async function doAction(btn) {
@@ -1065,7 +1087,7 @@ document.addEventListener('submit', async (ev) => {
       await loadMe();
       render();
     } catch (err) {
-      flashError(err);
+      flashError(err, f.closest('.panel') || app);
     } finally {
       button.disabled = false;
     }
