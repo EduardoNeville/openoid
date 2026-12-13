@@ -1078,6 +1078,7 @@ GET  ${esc(o)}/public/v1/stats</pre>
       <h2 class="panel-title">Machine-readable surface</h2>
       <ul class="page-list">
         <li><a href="/llms.txt">/llms.txt</a> — the catalog summary written for a model reader.</li>
+        <li><a href="/llms-full.txt">/llms-full.txt</a> — everything in one file: the summary, the skill, the FAQ.</li>
         <li><a href="/SKILL.md">/SKILL.md</a> — the skill file: when to call, which tools, what the answers look like.</li>
         <li><a href="/openapi.json">/openapi.json</a> — the REST surface as OpenAPI.</li>
         <li><a href="/docs">/docs</a> — the same calls for a human reader.</li>
@@ -1295,13 +1296,13 @@ async function render() {
       nav('docs');
       html = await viewDocs();
     } else if (path === '/free' || path === '/pricing') {
-      nav('pricing'); // the header nav still calls this slot Pricing
+      nav('free');
       html = await viewFree();
     } else if (path === '/publish') {
-      nav('');
+      nav('publish');
       html = await viewPublish();
     } else if (path === '/agents') {
-      nav('');
+      nav('agents');
       html = await viewAgents();
     } else if (path === '/about') {
       nav('about');

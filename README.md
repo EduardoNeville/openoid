@@ -55,10 +55,10 @@ REST:
 # browse with no key
 curl -s 'https://openoid.eduardoneville.com/public/v1/endpoints?q=page+metadata'
 
-# run a free endpoint with no key
+# run a free endpoint with no key (anonymous runs are limited to native $0 tools)
 curl -s -X POST https://openoid.eduardoneville.com/v1/run \
   -H 'content-type: application/json' \
-  -d '{"endpoint":"jina--reader","input":{"url":"https://example.com"}}'
+  -d '{"endpoint":"wikipedia--search","input":{"q":"parchment","limit":2}}'
 
 # mint a key, then use the full catalog
 KEY=$(curl -s -X POST https://openoid.eduardoneville.com/v1/keys \

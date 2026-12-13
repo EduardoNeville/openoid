@@ -84,7 +84,7 @@ export function llmsTxt(db) {
     'Run a free endpoint without a key:',
     '',
     '```bash',
-    `curl -s -X POST ${origin}/v1/run -H 'content-type: application/json' -d '{"endpoint":"jina--reader","input":{"url":"https://example.com"}}'`,
+    `curl -s -X POST ${origin}/v1/run -H 'content-type: application/json' -d '{"endpoint":"wikipedia--search","input":{"q":"parchment","limit":2}}'`,
     '```',
     '',
     'Mint a key, then discover and run anything:',
