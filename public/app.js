@@ -94,6 +94,8 @@ let ME = null;
 let meLoaded = false;
 let NEW_KEY = null; // the one-time key shown right after registration
 let renderSeq = 0;
+// The last path that rendered, so only a real route change earns the transition.
+let lastPath = null;
 
 async function api(path, { method = 'GET', body, key, idem } = {}) {
   const headers = {};
@@ -984,10 +986,20 @@ async function render() {
     }
     if (seq !== renderSeq) return;
     applyMeta(page, path);
-    app.innerHTML = html;
-    paintAccountLink();
-    // A #section jump also fires popstate; leave the browser's scroll position alone.
-    if (!location.hash) window.scrollTo(0, 0);
+    // Continuity is one 220 ms crossfade, and only on a real route change: never on
+    // the first paint, never for pagination, search or a tab re-render of this path.
+    const swap = () => {
+      app.innerHTML = html;
+      paintAccountLink();
+      // A #section jump also fires popstate; leave the browser's scroll position alone.
+      if (!location.hash) window.scrollTo(0, 0);
+      lastPath = path;
+    };
+    const animate = lastPath !== null && path !== lastPath
+      && typeof document.startViewTransition === 'function'
+      && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!animate) swap();
+    else try { document.startViewTransition(swap); } catch { swap(); }
   } catch (err) {
     if (seq !== renderSeq) return;
     setStatus('error', 'error');

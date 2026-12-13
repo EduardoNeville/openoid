@@ -620,6 +620,15 @@ footer::before { content: ""; position: absolute; top: 4px; left: 0; right: 0; h
     transition-duration: .01ms !important;
   }
 }
+/* The route crossfade has no styles of its own beyond its clock. */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 220ms;
+    animation-timing-function: var(--ease-house, cubic-bezier(.22, 1, .36, 1));
+    mix-blend-mode: normal;
+  }
+}
 @media print {
   header.top, footer, .desk, .subjects, .pager, .theme-toggle { display: none; }
   body { background: #fff; }
