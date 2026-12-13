@@ -3,7 +3,7 @@
 A copy-paste checklist for distribution. The canonical positioning is one sentence:
 **Openoid is the open-source marketplace for MCP servers: publish yours, we host it,
 one key, free to use.** Keep every listing on that line: no headline about running it yourself, no
-price tables, no "metered gateway".
+price tables, no gateway jargon.
 
 Everything below uses the same block. If a form asks for fewer fields, drop fields;
 do not rewrite them.
@@ -22,11 +22,13 @@ do not rewrite them.
     Docs:        https://openoid.eduardoneville.com/docs
     For agents:  https://openoid.eduardoneville.com/llms.txt
     OpenAPI:     https://openoid.eduardoneville.com/openapi.json
+    Sign-in:     Not required to browse the catalog or to call the MCP server; an
+                 account is needed only to publish a tool.
     License:     MIT
 
 One-line pitch for LLM-facing listings (directories that feed agent prompts):
 
-    Openoid: the open-source marketplace for MCP servers. Publish yours, we host it; one key, free to use.
+    Openoid: the open-source marketplace for MCP servers. Publish yours, we host it; one key, free to use, no account.
 
 ## 1. GitHub repository
 
@@ -65,8 +67,8 @@ Status: **to do** (repo exists, description/topics still carry the old positioni
 Status: **to do**. The registry is the upstream list other directories read from, so do
 this one first.
 
-- Add a `server.json` for the stdio server (`node src/mcp.mjs`, run from the repo) plus
-  the hosted endpoint. Follow the current schema in the registry repository:
+- Add a `server.json` for the stdio server (`node src/mcp.mjs`, run from the repo).
+  Follow the current schema in the registry repository:
   <https://github.com/modelcontextprotocol/registry>, its README has the exact
   `server.json` fields and the publish command. Do not copy a stale example from a blog.
 - Name/namespace: `com.openoid/openoid` (the registry requires a domain you control;
@@ -87,7 +89,7 @@ Status: **to do**.
 
       node src/mcp.mjs
 
-  with `OPENOID_API_KEY` set to a key from <https://openoid.eduardoneville.com/dashboard>.
+  with `OPENOID_API_KEY` set to a free anonymous key from <https://openoid.eduardoneville.com/docs>.
 - Category: Developer Tools / Search & Data.
 - Tags: `mcp`, `marketplace`, `open-source`, `agents`, `openapi`.
 
@@ -108,8 +110,7 @@ Status: **to do**.
 
 - Submit at <https://glama.ai/mcp/servers> → "Add MCP server".
 - Repository URL: `https://github.com/EduardoNeville/openoid`
-- Glama indexes from the repo, so the README must carry the new positioning first
-  (another change, tracked separately, this doc does not own README.md).
+- Glama indexes from the repo, so the README carries the positioning; it does now.
 - Claim the listing once it appears and set the homepage to
   `https://openoid.eduardoneville.com/`.
 
@@ -132,8 +133,8 @@ Status: **done** (in this change).
 - `https://openoid.eduardoneville.com/robots.txt` allows everything and names GPTBot,
   OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-Web, anthropic-ai, PerplexityBot,
   Google-Extended, Applebot-Extended, CCBot, cohere-ai, meta-externalagent.
-- `https://openoid.eduardoneville.com/sitemap.xml` lists `/`, `/free`, `/publish`,
-  `/agents`, `/quickstart`, `/docs`, `/mcp`, `/about`.
+- `https://openoid.eduardoneville.com/sitemap.xml` lists `/`, `/docs`, `/publish`,
+  `/about`, `/agents`, `/account`.
 - The shell carries title/description/OG/Twitter/JSON-LD statically, so a crawler that
   never runs JS still sees the positioning.
 - Verify after deploy:
