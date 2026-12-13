@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { timingSafeEqual } from 'node:crypto';
-import { tx, nowIso, hashKey } from './db.mjs';
+import { randomUUID, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { tx, nowIso, hashKey, createAccount } from './db.mjs';
 import { PROVIDERS, ENDPOINTS, CATEGORIES } from './catalog.mjs';
 import { HANDLERS, ToolError } from './tools.mjs';
 // Credential-free endpoints ship their own handlers; a catalog row is native for
@@ -191,22 +190,102 @@ export function accountForKey(db, presented) {
   return { id: row.id, email: row.email, key_prefix: row.key_prefix };
 }
 
-export function wallet(db, accountId) {
-  const acct = db.prepare('select id, email, key_prefix, balance_micros, created_at from accounts where id = ?').get(accountId);
-  if (!acct) return null;
-  const held = db.prepare("select coalesce(sum(cost_micros),0) as h from runs where account_id = ? and status = 'running'").get(accountId).h;
-  const spent = db.prepare('select coalesce(sum(-delta_micros),0) as s from ledger where account_id = ? and delta_micros < 0').get(accountId).s;
-  return {
-    account_id: acct.id,
-    key_prefix: acct.key_prefix,
-    balance_micros: acct.balance_micros,
-    balance_usd: acct.balance_micros / 1e6,
-    held_micros: held,
-    held_usd: held / 1e6,
-    spent_micros: spent,
-    spent_usd: spent / 1e6,
-    available_micros: acct.balance_micros - held,
-  };
+// ------------------------------------------------------------------ publishers
+// A key stays anonymous. Publishing needs an identifiable account: scrypt with
+// the cost parameters written into the stored string, so old hashes keep
+// verifying if the parameters move.
+const SCRYPT = { N: 16384, r: 8, p: 1 };
+const PASSWORD_MIN = 10;
+const PASSWORD_MAX = 200;
+const SESSION_MS = 30 * 86_400_000;
+
+export const validPassword = (pw) => typeof pw === 'string' && pw.length >= PASSWORD_MIN && pw.length <= PASSWORD_MAX;
+
+export function normalizeEmail(raw) {
+  if (typeof raw !== 'string') return null;
+  const email = raw.trim().toLowerCase();
+  if (!email || email.length > 200) return null;
+  const at = email.indexOf('@');
+  return at > 0 && at === email.lastIndexOf('@') && at < email.length - 1 ? email : null;
+}
+
+export function hashPassword(password) {
+  const salt = randomBytes(16);
+  const hash = scryptSync(password, salt, 32, SCRYPT);
+  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64')}$${hash.toString('base64')}`;
+}
+
+export function verifyPassword(password, stored) {
+  if (typeof password !== 'string' || typeof stored !== 'string') return false;
+  const [kind, N, r, p, salt, hash] = stored.split('$');
+  if (kind !== 'scrypt' || !salt || !hash) return false;
+  const want = Buffer.from(hash, 'base64');
+  const got = scryptSync(password, Buffer.from(salt, 'base64'), want.length, { N: Number(N), r: Number(r), p: Number(p) });
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+export function accountByEmail(db, email) {
+  return db.prepare('select * from accounts where email = ?').get(email) || null;
+}
+
+export function createPublisherAccount(db, { email, password }) {
+  const { id, key } = createAccount(db, { email, passwordHash: hashPassword(password) });
+  return { id, key };
+}
+
+export function setPublisherName(db, accountId, name) {
+  db.prepare('update accounts set publisher_name = ? where id = ?').run(name, accountId);
+  return { account_id: accountId, publisher_name: name };
+}
+
+// The token exists in the client cookie only: the row keeps its sha256.
+export function createSession(db, accountId) {
+  const token = randomBytes(32).toString('base64url');
+  const now = Date.now();
+  const iso = new Date(now).toISOString();
+  db.prepare('insert into sessions (id, account_id, token_hash, created_at, expires_at, last_seen_at) values (?,?,?,?,?,?)')
+    .run(`ses_${randomUUID().slice(0, 12)}`, accountId, hashKey(token), iso, new Date(now + SESSION_MS).toISOString(), iso);
+  return token;
+}
+
+export function lookupSession(db, token) {
+  if (!token || typeof token !== 'string' || token.length > 200) return null;
+  const row = db.prepare('select id, account_id, expires_at from sessions where token_hash = ?').get(hashKey(token));
+  if (!row) return null;
+  if (Date.parse(row.expires_at) <= Date.now()) {
+    db.prepare('delete from sessions where id = ?').run(row.id);
+    return null;
+  }
+  return row;
+}
+
+export function touchSession(db, sessionId) {
+  db.prepare('update sessions set last_seen_at = ? where id = ?').run(nowIso(), sessionId);
+}
+
+export function revokeSession(db, token) {
+  if (!token || typeof token !== 'string') return false;
+  return db.prepare('delete from sessions where token_hash = ?').run(hashKey(token)).changes > 0;
+}
+
+// ------------------------------------------------------------------ submissions
+export function createSubmission(db, accountId, fields) {
+  const pending = db.prepare("select id from submissions where account_id = ? and repo_url = ? and status = 'pending'")
+    .get(accountId, fields.repo_url);
+  if (pending) throw new RunError(409, 'already_pending', 'this repo already has a pending submission for this account');
+  const id = `sub_${randomUUID().slice(0, 12)}`;
+  db.prepare(`insert into submissions (id, account_id, name, repo_url, homepage_url, transport, tools_json, needs_provider_key, license, notes, status, created_at)
+    values (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    id, accountId, fields.name, fields.repo_url, fields.homepage_url || null, fields.transport,
+    JSON.stringify(fields.tools), fields.needs_provider_key ? 1 : 0, fields.license, fields.notes || null,
+    'pending', nowIso(),
+  );
+  return { submission_id: id, status: 'pending' };
+}
+
+export function submissionsFor(db, accountId, limit = 100) {
+  return db.prepare('select id, name, status, created_at from submissions where account_id = ? order by created_at desc, rowid desc limit ?')
+    .all(accountId, Math.min(200, limit));
 }
 
 export function runsFor(db, accountId, limit = 25) {

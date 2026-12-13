@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // stdio MCP server. Point any harness at: node src/mcp.mjs
 import { createInterface } from 'node:readline';
-import { readFileSync } from 'node:fs';
 import { open } from './db.mjs';
 import * as core from './core.mjs';
 import { ingestLocal } from './ingest.mjs';
@@ -11,11 +10,9 @@ core.seed(db);
 ingestLocal(db);
 
 function resolveAccount() {
-  const presented = process.env.OPENOID_API_KEY
-    || (() => { try { return readFileSync('data/demo-key.txt', 'utf8').trim(); } catch { return null; } })();
-  const acct = core.accountForKey(db, presented);
+  const acct = core.accountForKey(db, process.env.OPENOID_API_KEY);
   if (!acct) {
-    process.stderr.write('[openoid-mcp] no usable API key: set OPENOID_API_KEY or run the HTTP server once to create the demo key\n');
+    process.stderr.write('[openoid-mcp] no usable API key: set OPENOID_API_KEY (POST https://openoid.eduardoneville.com/v1/keys mints one for free)\n');
     return { id: null, email: null };
   }
   return acct;
@@ -26,7 +23,7 @@ const account = resolveAccount();
 const TOOLS = [
   {
     name: 'discover',
-    description: 'Search the Openoid marketplace for endpoints by need. Returns ranked cards with price and tags.',
+    description: 'Search the Openoid catalog by need. Returns ranked entries with provider, tags and price.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -46,7 +43,7 @@ const TOOLS = [
   },
   {
     name: 'run',
-    description: 'Execute an endpoint and meter it. Pass idempotency_key to avoid double billing on retry.',
+    description: 'Execute an endpoint. Calls are free; pass idempotency_key so a retry returns the recorded run instead of running twice.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -56,11 +53,6 @@ const TOOLS = [
       },
       required: ['endpoint'],
     },
-  },
-  {
-    name: 'wallet',
-    description: 'Balance, held and spent for the configured account.',
-    inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'runs',
@@ -88,8 +80,6 @@ async function callTool(name, args = {}) {
     }
     case 'run':
       return core.run(db, { accountId: account.id, endpointId: args.endpoint, input: args.input ?? {}, idemKey: args.idempotency_key || null });
-    case 'wallet':
-      return core.wallet(db, account.id);
     case 'runs':
       return { items: core.runsFor(db, account.id, args.limit || 10) };
     default:
@@ -108,7 +98,7 @@ async function handle(msg) {
         protocolVersion: params?.protocolVersion || '2025-06-18',
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'openoid', version: '0.1.0' },
-        instructions: 'Self-hosted tool marketplace. Flow: discover -> inspect -> run. Every run is metered; a failed run is refunded.',
+        instructions: 'Openoid is a free, hosted catalog of tools for agents. Flow: discover then inspect then run. A call costs nothing; where a tool needs the provider own account, store your provider key first. Get a free anonymous key with POST /v1/keys, then export OPENOID_API_KEY.',
       },
     });
   }

@@ -20,9 +20,27 @@ for (const [name, text] of Object.entries(docs)) {
 
 assert.equal(openapi().servers[0].url, CANONICAL, 'openapi server url is the canonical origin');
 
+// The removed surface stays out of the machine-readable docs.
+const paths = Object.keys(openapi().paths);
+for (const gone of ['/v1/wallet', '/public/v1/runs', '/public/v1/mcp-servers']) {
+  assert.equal(paths.includes(gone), false, `openapi does not list ${gone}`);
+  assert.equal(docs['llms.txt'].includes(gone), false, `llms.txt does not list ${gone}`);
+}
+for (const path of ['/v1/accounts', '/v1/sessions', '/v1/me', '/v1/me/submissions', '/v1/publish', '/v1/keys']) {
+  assert.ok(paths.includes(path), `openapi documents ${path}`);
+}
+
+// Banned words never reach the agent docs, and publishing is the only thing
+// that asks for an account.
+for (const [name, text] of Object.entries(docs)) {
+  assert.doesNotMatch(text, /self-hosted|metered|billed|refunded|wallet|balance|trial|\u2014/i, `${name} obeys the word bans`);
+}
+assert.match(docs['llms.txt'], /no login/, 'llms.txt says browsing and MCP need no login');
+assert.match(docs['llms.txt'], /Publishing needs an account/, 'llms.txt says publishing needs an account');
+
 const stats = core.stats(db);
 const header = llmsTxt(db).split('\n')[2];
 assert.ok(header.includes(`${core.listEndpoints(db).length} endpoints`), 'header counts the catalog');
 assert.ok(header.includes(`from ${stats.provider_count} providers`), 'header counts providers from the DB, not native handlers');
 
-console.log(`docs ok — ${header.replace(/^# /, '')}`);
+console.log(`docs ok - ${header.replace(/^# /, '')}`);

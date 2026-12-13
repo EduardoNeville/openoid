@@ -1,57 +1,27 @@
 import http from 'node:http';
-import { readFile, writeFile, stat, chmod } from 'node:fs/promises';
-import { createHash, randomUUID } from 'node:crypto';
-import { resolve, extname, dirname, join } from 'node:path';
-import { open, createAccount, topUp, newKey } from './db.mjs';
+import { readFile, stat } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { resolve, extname } from 'node:path';
+import { open, createAccount, hashKey, nowIso } from './db.mjs';
 import * as core from './core.mjs';
 import { PUBLIC_ORIGIN, openapi, llmsTxt, llmsFullTxt, skillMd } from './docs.mjs';
 import { ingestLocal } from './ingest.mjs';
-import { listMcpServers, getMcpServer } from './mcp-directory.mjs';
 import { seal, isConfigured } from './crypto.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
 const DB_PATH = process.env.OPENOID_DB || 'data/openoid.db';
 const PUBLIC_DIR = resolve('public');
-const DEMO_FILE = join(dirname(DB_PATH), 'demo-key.txt');
-const DEMO_CAP_MICROS = 10_000_000;
 const ALLOW_SIGNUP = process.env.OPENOID_ALLOW_SIGNUP !== '0';
-const SIGNUP_TRIAL_MICROS = 0; // a key is free; there is nothing to spend
 const MAX_SIGNUPS_PER_HOUR = 10;
+const SESSION_COOKIE = 'openoid_session';
+const SESSION_MAX_AGE = 2_592_000;
+const MAX_REGISTERS_PER_HOUR = 10;
+const MAX_LOGINS_PER_HOUR = 20;
 
 const db = open(DB_PATH);
 core.seed(db);
 ingestLocal(db);
-
-// ---------------------------------------------------------------- demo account
-let demoKey = null;
-async function ensureDemoAccount() {
-  if (demoKey) return demoKey;
-  let key = null;
-  try { key = (await readFile(DEMO_FILE, 'utf8')).trim(); } catch { /* first boot */ }
-  const known = key ? db.prepare('select id from accounts where key_hash = ?').get(hash(key)) : null;
-  if (known) {
-    demoKey = key;
-    return key;
-  }
-  // A checkout or backup can carry the key without the account (and vice versa):
-  // rotate the deliberately public demo key instead of failing boot on the unique email.
-  const existing = db.prepare('select id from accounts where email = ?').get('demo@local');
-  let created;
-  if (existing) {
-    const rotated = newKey('ok');
-    db.prepare('update accounts set key_hash = ?, key_prefix = ? where id = ?')
-      .run(hash(rotated), rotated.slice(0, 10), existing.id);
-    created = { key: rotated };
-  } else {
-    created = createAccount(db, { email: 'demo@local', balanceMicros: 1_000_000, prefix: 'ok' });
-  }
-  demoKey = created.key;
-  await writeFile(DEMO_FILE, created.key + '\n', { mode: 0o600 }).catch(() => {});
-  await chmod(DEMO_FILE, 0o600).catch(() => {});
-  return demoKey;
-}
-const hash = (k) => createHash('sha256').update(k).digest('hex');
 
 // Anonymous runs: $0 native endpoints are callable without any signup, so a
 // stranger can try the router before minting a key. Their runs are booked to a
@@ -60,23 +30,24 @@ const ANON_ID = 'acct_anon';
 function ensureAnonAccount() {
   if (db.prepare('select id from accounts where id = ?').get(ANON_ID)) return;
   db.prepare('insert into accounts (id, email, key_hash, key_prefix, balance_micros, created_at) values (?,?,?,?,?,?)')
-    .run(ANON_ID, null, hash(`anon-${randomUUID()}`), 'anon', 0, new Date().toISOString());
+    .run(ANON_ID, null, hashKey(`anon-${randomUUID()}`), 'anon', 0, new Date().toISOString());
 }
-const demoAccount = () => db.prepare('select * from accounts where email = ?').get('demo@local');
 
 // ---------------------------------------------------------------- utilities
 const buckets = new Map();
-function rateLimit(ip, max = 120, windowMs = 60_000) {
+function rateLimit(key, max = 120, windowMs = 60_000) {
   const now = Date.now();
-  const b = buckets.get(ip) || { count: 0, resetAt: now + windowMs };
+  const b = buckets.get(key) || { count: 0, resetAt: now + windowMs };
   if (now > b.resetAt) { b.count = 0; b.resetAt = now + windowMs; }
   b.count++;
-  buckets.set(ip, b);
+  buckets.set(key, b);
   return b.count <= max;
 }
 
 function send(res, status, body, headers = {}) {
-  const payload = typeof body === 'string' ? body : JSON.stringify(body, null, 2);
+  const payload = body === null || body === undefined
+    ? ''
+    : typeof body === 'string' ? body : JSON.stringify(body, null, 2);
   res.writeHead(status, {
     'content-type': typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8',
     'cache-control': 'no-store',
@@ -119,6 +90,133 @@ function requireAccount(req, res) {
   const acct = core.accountForKey(db, bearer(req));
   if (!acct) fail(res, 401, 'unauthorized', 'send Authorization: Bearer <api key>; POST /v1/keys to mint one');
   return acct;
+}
+
+// ---------------------------------------------------------------- sessions
+// Secure only when the request itself arrived over https: the tunnel sets
+// x-forwarded-proto, a direct TLS socket sets encrypted.
+const overHttps = (req) => req.socket.encrypted === true
+  || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase() === 'https';
+
+function cookieToken(req) {
+  const header = req.headers.cookie;
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq < 0) continue;
+    if (part.slice(0, eq).trim() === SESSION_COOKIE) return part.slice(eq + 1).trim() || null;
+  }
+  return null;
+}
+
+const sessionCookie = (req, token) =>
+  `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE}${overHttps(req) ? '; Secure' : ''}`;
+
+const clearedCookie = (req) =>
+  `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${overHttps(req) ? '; Secure' : ''}`;
+
+function sessionFor(req) {
+  const token = cookieToken(req);
+  const row = token ? core.lookupSession(db, token) : null;
+  if (!row) return null;
+  core.touchSession(db, row.id);
+  const account = db.prepare('select id, email, key_prefix, publisher_name, created_at from accounts where id = ?').get(row.account_id);
+  return account ? { token, account } : null;
+}
+
+const meView = (account) => ({
+  account_id: account.id,
+  email: account.email,
+  key_prefix: account.key_prefix,
+  created_at: account.created_at,
+  publisher_name: account.publisher_name ?? null,
+  submissions: core.submissionsFor(db, account.id),
+});
+
+// ---------------------------------------------------------------- API: accounts
+async function registerAccount(req, res) {
+  if (!ALLOW_SIGNUP) return fail(res, 403, 'signup_disabled', 'this instance has signup disabled');
+  if (!rateLimit(`register:${clientIp(req)}`, MAX_REGISTERS_PER_HOUR, 3_600_000)) {
+    return fail(res, 429, 'rate_limited', 'too many accounts from this IP; try later');
+  }
+  const body = await readJson(req);
+  const email = core.normalizeEmail(body.email);
+  if (!email) return fail(res, 400, 'invalid_email', 'email must be one address up to 200 characters');
+  if (!core.validPassword(body.password)) return fail(res, 400, 'invalid_password', 'password must be 10 to 200 characters');
+  if (core.accountByEmail(db, email)) return fail(res, 409, 'email_taken', 'that email already has an account; sign in instead');
+  let created;
+  try {
+    created = core.createPublisherAccount(db, { email, password: body.password });
+  } catch {
+    return fail(res, 409, 'email_taken', 'that email already has an account; sign in instead');
+  }
+  const token = core.createSession(db, created.id);
+  return send(res, 201, { account_id: created.id, email, api_key: created.key }, { 'set-cookie': sessionCookie(req, token) });
+}
+
+async function login(req, res) {
+  if (!rateLimit(`login:${clientIp(req)}`, MAX_LOGINS_PER_HOUR, 3_600_000)) {
+    return fail(res, 429, 'rate_limited', 'too many sign-in attempts from this IP; try later');
+  }
+  const body = await readJson(req);
+  const email = core.normalizeEmail(body.email);
+  const account = email ? core.accountByEmail(db, email) : null;
+  if (!account || !core.verifyPassword(body.password, account.password_hash)) {
+    return fail(res, 401, 'bad_credentials', 'email or password is wrong');
+  }
+  const token = core.createSession(db, account.id);
+  return send(res, 200, { account_id: account.id, email: account.email }, { 'set-cookie': sessionCookie(req, token) });
+}
+
+function logout(req, res) {
+  const token = cookieToken(req);
+  if (token) core.revokeSession(db, token);
+  return send(res, 204, null, { 'set-cookie': clearedCookie(req) });
+}
+
+// ---------------------------------------------------------------- API: publishing
+const trimStr = (v) => (typeof v === 'string' ? v.trim() : '');
+
+function validateSubmission(body) {
+  const bad = (field, message) => ({ error: { field, message } });
+  const name = trimStr(body.name);
+  if (!name || name.length > 80) return bad('name', 'name must be 1 to 80 characters');
+  const repo_url = trimStr(body.repo_url);
+  if (repo_url.length > 300 || !/^https:\/\/\S+$/.test(repo_url)) return bad('repo_url', 'repo_url must be an https URL up to 300 characters');
+  const homepage = body.homepage_url === undefined || body.homepage_url === null ? '' : trimStr(body.homepage_url);
+  if (body.homepage_url !== undefined && body.homepage_url !== null && (typeof body.homepage_url !== 'string' || homepage.length > 300 || !/^https?:\/\/\S+$/.test(homepage))) {
+    return bad('homepage_url', 'homepage_url must be an http(s) URL up to 300 characters');
+  }
+  if (!['stdio', 'http'].includes(body.transport)) return bad('transport', 'transport must be stdio or http');
+  if (!Array.isArray(body.tools) || body.tools.length < 1 || body.tools.length > 20) return bad('tools', 'tools must list 1 to 20 names');
+  const tools = body.tools.map(trimStr);
+  if (tools.some((t) => !t || t.length > 80)) return bad('tools', 'each tool name must be 1 to 80 characters');
+  if (typeof body.needs_provider_key !== 'boolean') return bad('needs_provider_key', 'needs_provider_key must be true or false');
+  const license = trimStr(body.license);
+  if (!license || license.length > 40) return bad('license', 'license must be 1 to 40 characters');
+  const notes = body.notes === undefined || body.notes === null ? '' : trimStr(body.notes);
+  if (body.notes !== undefined && body.notes !== null && (typeof body.notes !== 'string' || notes.length > 2000)) {
+    return bad('notes', 'notes must be text up to 2000 characters');
+  }
+  return {
+    value: {
+      name, repo_url, homepage_url: homepage || null, transport: body.transport, tools,
+      needs_provider_key: body.needs_provider_key, license, notes: notes || null,
+    },
+  };
+}
+
+async function publish(req, res, session) {
+  if (!session) return fail(res, 401, 'unauthorized', 'publishing needs an account; POST /v1/accounts to create one');
+  const body = await readJson(req);
+  const checked = validateSubmission(body);
+  if (checked.error) return fail(res, 400, 'invalid_submission', checked.error.message, checked.error);
+  try {
+    return send(res, 201, core.createSubmission(db, session.account.id, checked.value));
+  } catch (err) {
+    if (err instanceof core.RunError && err.code === 'already_pending') return fail(res, 409, 'already_pending', err.message);
+    throw err;
+  }
 }
 
 // ---------------------------------------------------------------- API: public
@@ -169,7 +267,7 @@ function publicProviders() {
 
 // openapi(), llmsTxt() and skillMd() live in docs.mjs so they can be checked off-socket.
 
-// ---------------------------------------------------------------- router
+// ---------------------------------------------------------------- API: router
 async function handleApi(req, res, url) {
   const p = url.pathname;
   const method = req.method;
@@ -179,14 +277,6 @@ async function handleApi(req, res, url) {
   if (p === '/public/v1/providers' && method === 'GET') {
     const items = publicProviders();
     return send(res, 200, { count: items.length, items });
-  }
-  if (p === '/public/v1/mcp-servers' && method === 'GET') {
-    const items = listMcpServers({ q: url.searchParams.get('q') || '' });
-    return send(res, 200, { count: items.length, items });
-  }
-  if (p.startsWith('/public/v1/mcp-servers/') && method === 'GET') {
-    const entry = getMcpServer(decodeURIComponent(p.slice('/public/v1/mcp-servers/'.length)));
-    return entry ? send(res, 200, entry) : fail(res, 404, 'mcp_server_not_found', 'no such MCP server');
   }
   if (p === '/public/v1/categories' && method === 'GET') {
     const rows = db.prepare(`
@@ -200,17 +290,42 @@ async function handleApi(req, res, url) {
     const e = core.inspect(db, decodeURIComponent(p.slice('/public/v1/endpoints/'.length)));
     return e ? send(res, 200, e) : fail(res, 404, 'endpoint_not_found', 'no such endpoint');
   }
-  if (p === '/public/v1/runs' && method === 'GET') return send(res, 200, { items: core.recentRuns(db, Number(url.searchParams.get('limit') || 20)) });
 
   if (p === '/v1/keys' && method === 'POST') {
     if (!ALLOW_SIGNUP) return fail(res, 403, 'signup_disabled', 'this instance has signup disabled; ask the operator for a key');
     if (signups() >= MAX_SIGNUPS_PER_HOUR) return fail(res, 429, 'signup_rate_limited', 'too many keys minted; try later');
     const body = await readJson(req);
     const email = typeof body.email === 'string' && body.email.length <= 200 && body.email.includes('@') ? body.email : null;
-    const created = createAccount(db, { email, balanceMicros: SIGNUP_TRIAL_MICROS });
+    const created = createAccount(db, { email });
     bumpSignups();
-    return send(res, 201, { account_id: created.id, api_key: created.key, trial_micros: SIGNUP_TRIAL_MICROS, note: 'the key is shown once' });
+    return send(res, 201, { account_id: created.id, api_key: created.key, note: 'the key is shown once' });
   }
+
+  // --- accounts and sessions (identity is only needed to publish) ---
+  if (p === '/v1/accounts' && method === 'POST') return await registerAccount(req, res);
+  if (p === '/v1/sessions' && method === 'POST') return await login(req, res);
+  if (p === '/v1/sessions' && method === 'DELETE') return logout(req, res);
+
+  if (p === '/v1/me' && method === 'GET') {
+    const session = sessionFor(req);
+    return session ? send(res, 200, meView(session.account)) : fail(res, 401, 'unauthorized', 'no session; POST /v1/sessions');
+  }
+  if (p === '/v1/me' && method === 'PATCH') {
+    const session = sessionFor(req);
+    if (!session) return fail(res, 401, 'unauthorized', 'no session; POST /v1/sessions');
+    const body = await readJson(req);
+    const name = trimStr(body.publisher_name);
+    if (!name || name.length > 80) return fail(res, 400, 'invalid_publisher_name', 'publisher_name must be 1 to 80 characters');
+    core.setPublisherName(db, session.account.id, name);
+    return send(res, 200, { account_id: session.account.id, email: session.account.email, publisher_name: name });
+  }
+  if (p === '/v1/me/submissions' && method === 'GET') {
+    const session = sessionFor(req);
+    return session
+      ? send(res, 200, { items: core.submissionsFor(db, session.account.id) })
+      : fail(res, 401, 'unauthorized', 'no session; POST /v1/sessions');
+  }
+  if (p === '/v1/publish' && method === 'POST') return await publish(req, res, sessionFor(req));
 
   // Free endpoints, no key required: 60 calls/hour per IP.
   if (p === '/v1/run' && method === 'POST' && !bearer(req)) {
@@ -255,7 +370,7 @@ async function handleApi(req, res, url) {
     const keyLast4 = key.slice(-4);
     db.prepare(
       'insert or replace into provider_keys (account_id, provider_id, sealed, key_last4, created_at) values (?,?,?,?,?)'
-    ).run(acct.id, providerId, sealed, keyLast4, core.nowIso());
+    ).run(acct.id, providerId, sealed, keyLast4, nowIso());
     return send(res, 201, { provider: providerId, key_last4: keyLast4 });
   }
 
@@ -274,7 +389,6 @@ async function handleApi(req, res, url) {
     return send(res, 204, null);
   }
 
-  if (p === '/v1/wallet' && method === 'GET') return send(res, 200, core.wallet(db, acct.id));
   if (p === '/v1/runs' && method === 'GET') return send(res, 200, { items: core.runsFor(db, acct.id, Number(url.searchParams.get('limit') || 25)) });
 
   if (p.startsWith('/v1/runs/') && method === 'GET') {
@@ -323,28 +437,76 @@ let signupWindow = Date.now();
 const signups = () => (Date.now() - signupWindow > 3_600_000 ? ((signupWindow = Date.now()), (signupCount = 0)) : signupCount);
 const bumpSignups = () => signupCount++;
 
-async function handleDemo(req, res, url) {
-  const key = await ensureDemoAccount();
-  if (url.pathname === '/api/demo/key' && req.method === 'GET') {
-    const acct = demoAccount();
-    return send(res, 200, { api_key: key, account_id: acct.id, balance_micros: acct.balance_micros, warning: 'shared demo account for trying the catalog; runs are free' });
-  }
-  if (url.pathname === '/api/demo/topup' && req.method === 'POST') {
-    const acct = demoAccount();
-    if (acct.balance_micros >= DEMO_CAP_MICROS) {
-      return send(res, 409, { error: { code: 'demo_cap_reached', message: `demo balance is capped at $${DEMO_CAP_MICROS / 1e6}` }, balance_micros: acct.balance_micros });
-    }
-    topUp(db, acct.id, 1_000_000, 'demo-topup');
-    return send(res, 200, { balance_micros: demoAccount().balance_micros });
-  }
-  return fail(res, 404, 'not_found', 'no such demo route');
+// ---------------------------------------------------------------- app shell
+// The shell carries {{TITLE}}/{{DESCRIPTION}}/{{CANONICAL}} so one file serves
+// every route; an older public/index.html without them is served untouched.
+const SITE = PUBLIC_ORIGIN;
+const GONE = { status: 410, title: 'Gone', description: 'This page was removed. The catalog, docs and publish pages replace it.' };
+// One map: every route, its SEO fields and what the app answers. A key ending in
+// "/" matches a whole prefix.
+const ROUTES = new Map([
+  ['/', {
+    title: 'Openoid: the open-source marketplace for MCP servers',
+    description: 'An open-source catalog of tools for agents, hosted for you. Browse without a login, run free endpoints without a key, and wire the MCP server into any harness.',
+  }],
+  ['/docs', {
+    title: 'Openoid docs: get a key, then discover, inspect and run',
+    description: 'Mint a free anonymous key, search the catalog, inspect an endpoint schema, run it over REST or MCP, and read the status codes. No login and no card at any step.',
+  }],
+  ['/publish', {
+    title: 'Publish your MCP server on Openoid',
+    description: 'One submission form, one review, then we host the server and list its tools next to the rest of the catalog. Publishing needs an account; using the catalog never does.',
+  }],
+  ['/about', {
+    title: 'About Openoid',
+    description: 'Who runs Openoid, what free means here, why the code is MIT, and the five things we do to keep the gateway safe.',
+  }],
+  ['/agents', {
+    title: 'Openoid for agents',
+    description: 'The machine-readable entry point: llms.txt, llms-full.txt, SKILL.md, the OpenAPI document and the MCP connection details.',
+  }],
+  ['/account', {
+    title: 'Your Openoid account',
+    description: 'Sign in or register to publish a server. Your identity and submissions live here; browsing the catalog and the MCP server never need an account.',
+  }],
+  ['/e/', { title: 'Openoid catalog endpoint', description: 'One endpoint: what it does, its input schema and how to call it.' }],
+  ['/p/', { title: 'Openoid provider', description: 'One provider: its endpoints, its documentation and what it needs to run.' }],
+  ['/c/', { title: 'Openoid category', description: 'Every endpoint in one category of the catalog.' }],
+  ['/free', { redirect: '/' }],
+  ['/pricing', { redirect: '/' }],
+  ['/quickstart', { redirect: '/docs' }],
+  ['/mcp', GONE],
+  ['/mcp/', GONE],
+  ['/runs', GONE],
+  ['/dashboard', GONE],
+]);
+const MISSING_META = { title: 'Not found', description: 'There is no page at this address.' };
+
+const pathname = (url) => (url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname);
+
+function routeMeta(path) {
+  const exact = ROUTES.get(path);
+  if (exact) return exact;
+  for (const [key, meta] of ROUTES) if (key.length > 1 && key.endsWith('/') && path.startsWith(key)) return meta;
+  return null;
+}
+
+async function serveShell(res, status, path, meta) {
+  const raw = await readFile(resolve(PUBLIC_DIR, 'index.html'), 'utf8');
+  const html = raw.includes('{{TITLE}}')
+    ? raw
+      .replaceAll('{{TITLE}}', meta.title)
+      .replaceAll('{{DESCRIPTION}}', meta.description)
+      .replaceAll('{{CANONICAL}}', SITE + path)
+    : raw;
+  res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+  res.end(html);
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
 
-async function serveStatic(res, pathname) {
-  const rel = pathname === '/' || !pathname.includes('.') ? '/index.html' : pathname;
-  const file = resolve(PUBLIC_DIR, '.' + rel);
+async function serveFile(res, path) {
+  const file = resolve(PUBLIC_DIR, '.' + path);
   if (!file.startsWith(PUBLIC_DIR)) return false;
   try {
     const info = await stat(file);
@@ -360,6 +522,7 @@ async function serveStatic(res, pathname) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, PUBLIC_ORIGIN);
+  const path = pathname(url);
   try {
     if (!rateLimit(clientIp(req), url.pathname.startsWith('/public/') ? 240 : 120)) {
       return fail(res, 429, 'rate_limited', 'too many requests');
@@ -369,15 +532,24 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/llms.txt') return send(res, 200, llmsTxt(db));
     if (url.pathname === '/llms-full.txt') return send(res, 200, llmsFullTxt(db));
     if (url.pathname === '/SKILL.md') return send(res, 200, skillMd());
-    if (url.pathname.startsWith('/api/demo/')) return await handleDemo(req, res, url);
-    if (url.pathname.startsWith('/public/') || url.pathname.startsWith('/v1/')) return await handleApi(req, res, url);
-    if (await serveStatic(res, url.pathname)) return;
-    const appRoute = /^\/(?:[epc]\/|runs\/?$|dashboard\/?$|mcp\/?$|docs\/?$)/.test(url.pathname);
-    if (!url.pathname.includes('.') || appRoute) {
-      const shell = await readFile(resolve(PUBLIC_DIR, 'index.html'));
-      res.writeHead(200, { 'content-type': MIME['.html'] });
-      return res.end(shell);
+    if (url.pathname.startsWith('/public/') || url.pathname.startsWith('/v1/')) {
+      // A cookie rides along on every same-origin request, so a cookie-authenticated
+      // write has to prove it is JSON: that is the whole CSRF defence here.
+      if ((req.method === 'POST' || req.method === 'DELETE') && cookieToken(req)
+        && !/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) {
+        return fail(res, 415, 'unsupported_media_type', 'cookie-authenticated writes must send content-type: application/json');
+      }
+      return await handleApi(req, res, url);
     }
+
+    const meta = routeMeta(path);
+    if (meta?.redirect) {
+      res.writeHead(301, { location: meta.redirect, 'cache-control': 'no-store' });
+      return res.end();
+    }
+    if (meta) return await serveShell(res, meta.status || 200, path, meta);
+    if (extname(path) && await serveFile(res, path)) return;
+    if (!extname(path)) return await serveShell(res, 404, path, MISSING_META);
     return fail(res, 404, 'not_found', `no route ${url.pathname}`);
   } catch (err) {
     if (err.status) return fail(res, err.status, err.code || 'bad_request', err.message);
@@ -386,7 +558,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-await ensureDemoAccount();
 ensureAnonAccount();
 server.listen(PORT, HOST, () => {
   console.log(`openoid listening on http://${HOST}:${PORT}  (${core.stats(db).endpoint_count} endpoints)`);

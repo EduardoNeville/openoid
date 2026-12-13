@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Metering and catalog smoke
+      - name: Core smoke (catalog, runs, accounts)
         run: npm test
 
       - name: Catalog QA
@@ -34,8 +34,11 @@ jobs:
       - name: Connector executor
         run: node test/executor.test.mjs
 
-      - name: MCP directory (public servers only)
-        run: node test/mcp-servers.test.mjs
+      - name: MobyRick provider (spec and URL shapes)
+        run: node test/mobyrick.test.mjs
+
+      - name: Accounts, sessions and publishing
+        run: node test/auth.test.mjs
 
       - name: Server boots and serves
         run: node test/boot.test.mjs

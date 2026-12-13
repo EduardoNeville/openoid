@@ -23,7 +23,10 @@ export function openapi() {
     },
     servers: [{ url: PUBLIC_ORIGIN }],
     components: {
-      securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } },
+      securitySchemes: {
+        bearer: { type: 'http', scheme: 'bearer' },
+        session: { type: 'apiKey', in: 'cookie', name: 'openoid_session' },
+      },
       schemas: {
         Error: { type: 'object', properties: { error: { type: 'object', properties: { code: { type: 'string' }, message: { type: 'string' } } } } },
         Endpoint: {
@@ -38,11 +41,22 @@ export function openapi() {
       },
     },
     paths: {
+      '/v1/keys': { post: { summary: 'Mint a free anonymous key', requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { email: { type: 'string' } } } } } }, responses: { 201: { description: 'account_id, api_key, note' } } } },
+      '/v1/accounts': { post: { summary: 'Register a publishing account (session cookie in the response)', requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['email', 'password'], properties: { email: { type: 'string' }, password: { type: 'string', minLength: 10, maxLength: 200 } } } } } }, responses: { 201: { description: 'account_id, email, api_key plus the session cookie' }, 400: { description: 'invalid_email or invalid_password' }, 409: { description: 'email_taken' }, 429: { description: 'rate limited' } } } },
+      '/v1/sessions': {
+        post: { summary: 'Sign in', requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['email', 'password'], properties: { email: { type: 'string' }, password: { type: 'string' } } } } } }, responses: { 200: { description: 'account_id, email plus the session cookie' }, 401: { description: 'bad_credentials' }, 429: { description: 'rate limited' } } },
+        delete: { summary: 'Sign out and revoke the session', responses: { 204: { description: 'session deleted, cookie cleared' } } },
+      },
+      '/v1/me': {
+        get: { summary: 'The signed-in account and its submissions', security: [{ session: [] }], responses: { 200: { description: 'account_id, email, key_prefix, created_at, publisher_name, submissions' }, 401: { description: 'unauthorized' } } },
+        patch: { summary: 'Set the publisher name', security: [{ session: [] }], requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['publisher_name'], properties: { publisher_name: { type: 'string', maxLength: 80 } } } } } }, responses: { 200: { description: 'account_id, email, publisher_name' }, 400: { description: 'invalid_publisher_name' }, 401: { description: 'unauthorized' } } },
+      },
+      '/v1/me/submissions': { get: { summary: 'Submissions for the signed-in account, newest first', security: [{ session: [] }], responses: { 200: { description: 'items' }, 401: { description: 'unauthorized' } } } },
+      '/v1/publish': { post: { summary: 'Submit one MCP server for review', security: [{ session: [] }], requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['name', 'repo_url', 'transport', 'tools', 'needs_provider_key', 'license'], properties: { name: { type: 'string', maxLength: 80 }, repo_url: { type: 'string' }, homepage_url: { type: 'string' }, transport: { type: 'string', enum: ['stdio', 'http'] }, tools: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 }, needs_provider_key: { type: 'boolean' }, license: { type: 'string', maxLength: 40 }, notes: { type: 'string', maxLength: 2000 } } } } } }, responses: { 201: { description: 'submission_id, status pending' }, 400: { description: 'invalid_submission' }, 401: { description: 'unauthorized' }, 409: { description: 'already_pending' } } } },
       '/v1/discover': { post: { summary: 'Search the catalog', security: [{ bearer: [] }], requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { query: { type: 'string' }, category: { type: 'string' }, limit: { type: 'integer' } } } } } }, responses: { 200: { description: 'ranked endpoint cards' } } } },
       '/v1/inspect': { post: { summary: 'Endpoint schema, price and provider', security: [{ bearer: [] }], requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['endpoint'], properties: { endpoint: { type: 'string' } } } } } }, responses: { 200: { description: 'endpoint detail' }, 404: { description: 'unknown endpoint' } } } },
       '/v1/run': { post: { summary: 'Run an endpoint (free; the catalog price is the provider\'s)', security: [{ bearer: [] }], requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['endpoint'], properties: { endpoint: { type: 'string' }, input: { type: 'object' }, idempotency_key: { type: 'string' } } } } } }, responses: { 200: { description: 'run result, cost_micros 0' }, 422: { description: 'tool execution failed' } } } },
       '/v1/runs/{runId}': { get: { summary: 'Get one run', security: [{ bearer: [] }], parameters: [{ name: 'runId', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'run' } } } },
-      '/v1/wallet': { get: { summary: 'Account bookkeeping; runs are free', security: [{ bearer: [] }], responses: { 200: { description: 'wallet' } } } },
       '/public/v1/endpoints': { get: { summary: 'Browse the catalog without a key', parameters: [{ name: 'q', in: 'query', schema: { type: 'string' } }, { name: 'category', in: 'query', schema: { type: 'string' } }], responses: { 200: { description: 'endpoint list' } } } },
       '/public/v1/stats': { get: { summary: 'Aggregate counts', responses: { 200: { description: 'stats' } } } },
     },
@@ -58,11 +72,11 @@ export function llmsTxt(db) {
   const lines = [
     '# Openoid',
     '',
-    `> An open-source marketplace for MCP servers: ${rows.length} endpoints from ${stats.provider_count} providers, hosted for you and free to use; bring your own key only where the provider requires an account.`,
+    `> An open-source marketplace for MCP servers: ${rows.length} endpoints from ${stats.provider_count} providers, hosted for you and free to use. Browsing and MCP need no login, and a key is free and anonymous.`,
     '',
     '## What this is',
     'Openoid is an open-source marketplace for MCP servers. Publishers submit a server, we review it and host it, and people and agents reach every hosted tool through this one origin: discover, inspect, run, with an audit trail per call.',
-    `Free means free: no subscription, no seat, no card, no markup from us. Where a tool needs the provider's own account you bring your own key and pay that provider directly. Code is MIT licensed at https://github.com/EduardoNeville/openoid. MCP-native: works with Claude Code, Cursor and any MCP harness.`,
+    `Free means free: no subscription, no seat, no card, no invoice, no markup from us. Where a tool needs the provider's own account you bring your own key and pay that provider directly. Code is MIT licensed at https://github.com/EduardoNeville/openoid. MCP-native: works with Claude Code, Cursor and any MCP harness.`,
     '',
     '## When to use it',
     'Use Openoid instead of writing your own scraper, maintaining one integration per vendor, or signing up for each provider separately. Reach for it when you need:',
@@ -72,7 +86,7 @@ export function llmsTxt(db) {
     '- finance: SEC filings and ownership, crypto and DeFi, market prices',
     '- people and company enrichment',
     '- gen-AI and media generation',
-    'The catalog is browsable without a key, free endpoints run without one, and the rest take a key minted here. Both MCP (stdio, five tools) and REST (POST /v1/discover, /v1/inspect, /v1/run) are served from this origin.',
+    'The catalog is browsable without a key, free endpoints run without one, and a key is free and anonymous: no email, no password, no login. Both MCP (stdio, four tools) and REST (POST /v1/discover, /v1/inspect, /v1/run) are served from this origin. Publishing a server is the only thing that needs an account.',
     '',
     '## Use it now',
     'Browse without a key:',
@@ -87,14 +101,14 @@ export function llmsTxt(db) {
     `curl -s -X POST ${origin}/v1/run -H 'content-type: application/json' -d '{"endpoint":"wikipedia--search","input":{"q":"parchment","limit":2}}'`,
     '```',
     '',
-    'Mint a key, then discover and run anything:',
+    'Mint a key (free, no email needed), then discover and run anything:',
     '',
     '```bash',
     `KEY=$(curl -s -X POST ${origin}/v1/keys -H 'content-type: application/json' -d '{"email":"you@example.com"}' | jq -r .api_key)`,
     `curl -s -X POST ${origin}/v1/discover -H "Authorization: Bearer $KEY" -H 'content-type: application/json' -d '{"query":"page metadata"}'`,
     '```',
     '',
-    'MCP over stdio with five tools (`discover`, `inspect`, `run`, `wallet`, `runs`):',
+    'MCP over stdio with four tools (`discover`, `inspect`, `run`, `runs`):',,
     '',
     '```json',
     '{ "mcpServers": { "openoid": {',
@@ -105,7 +119,10 @@ export function llmsTxt(db) {
     '## Catalog',
     `- ${stats.endpoint_count} endpoints, ${stats.provider_count} providers, ${stats.category_count} categories, ${stats.free_endpoints} free to run.`,
     `- Browse: ${origin}/public/v1/endpoints   Search: ?q=<term>   One entry: /public/v1/endpoints/<id>`,
-    `- Counts: ${origin}/public/v1/stats   MCP servers: ${origin}/public/v1/mcp-servers`,
+    `- Counts: ${origin}/public/v1/stats`,
+    '',
+    '## Publish',
+    'Publishing needs an account: register with an email and password at ' + origin + '/publish and submit one entry per server. Review is manual and hosting is free.',
     '',
     '## Links',
     '- GitHub (MIT): https://github.com/EduardoNeville/openoid',
@@ -114,7 +131,7 @@ export function llmsTxt(db) {
     `- OpenAPI: ${origin}/openapi.json`,
     `- Skill for agents: ${origin}/SKILL.md`,
     `- Everything in one file: ${origin}/llms-full.txt`,
-    '- Publish your MCP server: https://github.com/EduardoNeville/openoid/blob/main/docs/publish.md',
+    '- Publish your MCP server: ' + origin + '/publish',
     '',
     '## Limits',
     '- Runs are synchronous and bounded by the provider timeout (20 s default): no streaming, no async jobs.',
@@ -154,7 +171,7 @@ that provider directly, never us.
 
 ## Setup
 
-Mint a key (free), or ask the operator for one:
+Mint a key (free and anonymous), or ask the operator for one:
 
 \`\`\`bash
 curl -s -X POST ${origin}/v1/keys -H 'content-type: application/json' -d '{"email":"you@example.com"}'
@@ -173,6 +190,9 @@ curl -s -X POST ${origin}/v1/run -H "Authorization: Bearer $KEY" -H 'content-typ
 
 Free endpoints also answer without a key. Browse the whole catalog with
 \`GET ${origin}/public/v1/endpoints\`.
+
+Browsing and the MCP server never need a login, and a key is free and anonymous.
+Publishing a server is the one step that needs an account: email and password.
 
 ## Rules
 
@@ -200,7 +220,7 @@ export function llmsFullTxt(db) {
     'Yes. No subscription, no seat, no card, no markup from us. Bring your own key only where a provider requires its own account, and pay that provider directly.',
     '',
     '### How do I publish my MCP server?',
-    'Open a pull request adding your server to data/mcp-servers.json (id, name, description, transport, command or remote URL, tools), or open the publish-mcp-server issue and we will do the entry with you. Review is manual; hosting is free. See https://github.com/EduardoNeville/openoid/blob/main/docs/publish.md.',
+    `Publishing needs an account: register with an email and password at ${origin}/publish and submit one entry per server (name, repo, transport, tools, license). Review is manual and hosting is free. Browsing and the MCP server never need an account.`,
     '',
     '### Where is the source?',
     'https://github.com/EduardoNeville/openoid (MIT licensed, Node built-ins only, no build step).',

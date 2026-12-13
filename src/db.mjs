@@ -52,6 +52,33 @@ create table if not exists accounts (
   created_at text not null
 );
 
+create table if not exists sessions (
+  id text primary key,
+  account_id text not null references accounts(id),
+  token_hash text unique not null,
+  created_at text not null,
+  expires_at text not null,
+  last_seen_at text not null
+);
+
+create table if not exists submissions (
+  id text primary key,
+  account_id text not null references accounts(id),
+  name text not null,
+  repo_url text not null,
+  homepage_url text,
+  transport text not null,
+  tools_json text not null,
+  needs_provider_key integer not null default 0,
+  license text not null,
+  notes text,
+  status text not null default 'pending',
+  created_at text not null
+);
+
+create index if not exists sessions_account on sessions(account_id);
+create index if not exists submissions_account on submissions(account_id, created_at desc);
+
 create table if not exists runs (
   id text primary key,
   account_id text not null references accounts(id),
@@ -91,8 +118,11 @@ create index if not exists runs_account on runs(account_id, created_at desc);
 create index if not exists ledger_account on ledger(account_id, id desc);
 `;
 
-// Columns added after v0.1 — applied in place so an existing database upgrades.
+// Columns added after v0.1 - applied in place so an existing database upgrades.
 const MIGRATIONS = [
+  // The production SQLite volume predates publishing: add the columns in place.
+  ['accounts', 'password_hash', 'text'],
+  ['accounts', 'publisher_name', 'text'],
   ['providers', 'base_url', 'text'],
   ['providers', 'auth', 'text'],
   ['endpoints', 'kind', "text not null default 'native'"],
@@ -163,19 +193,11 @@ export function newKey(prefix = 'ok') {
   return `${prefix}_${raw}`;
 }
 
-export function createAccount(db, { email = null, balanceMicros = 0, prefix = 'ok' } = {}) {
+export function createAccount(db, { email = null, balanceMicros = 0, prefix = 'ok', passwordHash = null } = {}) {
   const key = newKey(prefix);
   const id = `acct_${randomUUID().slice(0, 12)}`;
   db.prepare(
-    'insert into accounts (id, email, key_hash, key_prefix, balance_micros, created_at) values (?,?,?,?,?,?)'
-  ).run(id, email, hashKey(key), key.slice(0, 10), balanceMicros, nowIso());
+    'insert into accounts (id, email, key_hash, key_prefix, balance_micros, created_at, password_hash) values (?,?,?,?,?,?,?)'
+  ).run(id, email, hashKey(key), key.slice(0, 10), balanceMicros, nowIso(), passwordHash);
   return { id, key };
-}
-
-export function topUp(db, accountId, micros, reason = 'topup') {
-  tx(db, () => {
-    db.prepare('update accounts set balance_micros = balance_micros + ? where id = ?').run(micros, accountId);
-    db.prepare('insert into ledger (account_id, delta_micros, reason, created_at) values (?,?,?,?)')
-      .run(accountId, micros, reason, nowIso());
-  });
 }

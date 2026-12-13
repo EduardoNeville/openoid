@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { open, createAccount, topUp } from '../src/db.mjs';
+import { open, createAccount } from '../src/db.mjs';
 import * as core from '../src/core.mjs';
 import { ingestCatalog } from '../src/ingest.mjs';
 
@@ -214,9 +214,8 @@ for (const e of inspectSample) {
 }
 assert.equal(inspectSample.length, 200, 'inspect sample is 200 endpoints');
 
-// ---------------------------------------------------------------- 7. metering
-const acct = createAccount(db, { email: 'catalog-qa@test', balanceMicros: 0 });
-topUp(db, acct.id, 10_000_000);
+// ---------------------------------------------------------------- 7. runs
+const acct = createAccount(db, { email: 'catalog-qa@test' });
 
 const candidates = db.prepare(`
   select e.id, e.price_micros, p.auth
@@ -242,7 +241,6 @@ for (const row of candidates) {
 }
 assert.ok(metered, 'no paid connector with an unset credential env var to test the failure path');
 
-const balanceBefore = core.wallet(db, acct.id).balance_micros;
 const runsBefore = db.prepare('select count(*) c from runs where account_id = ?').get(acct.id).c;
 await assert.rejects(
   () => core.run(db, { accountId: acct.id, endpointId: metered.id, input: meteredInput }),
@@ -253,7 +251,6 @@ await assert.rejects(
     return true;
   }
 );
-assert.equal(core.wallet(db, acct.id).balance_micros, balanceBefore, 'failed connector run leaves the balance unchanged');
 assert.equal(db.prepare('select count(*) c from runs where account_id = ?').get(acct.id).c, runsBefore + 1, 'failed run is recorded');
 const failedRun = db.prepare('select status, error, cost_micros from runs where account_id = ? order by created_at desc limit 1').get(acct.id);
 assert.equal(failedRun.status, 'error', 'failed run row is status error');
@@ -270,7 +267,6 @@ await assert.rejects(
     return true;
   }
 );
-assert.equal(core.wallet(db, acct.id).balance_micros, balanceBefore, 'unknown endpoint does not touch the balance');
 assert.equal(db.prepare('select count(*) c from runs where account_id = ?').get(acct.id).c, runsBeforeUnknown, 'unknown endpoint creates no run row');
 
 // ---------------------------------------------------------------- 8. pricing
@@ -291,7 +287,7 @@ assert.equal(dirty.length, 0, `every served description and name is dash-free ($
 
 const s = core.stats(db);
 console.log(
-  `catalog ok — ${s.endpoint_count} endpoints (${httpCount} http, ${nativeCount} native), ` +
+  `catalog ok - ${s.endpoint_count} endpoints (${httpCount} http, ${nativeCount} native), ` +
   `${s.provider_count} providers, ${s.category_count} categories, ` +
   `200 validation samples (${sampledRequired} required, ${requiredFieldsChecked} fields), 5x50 discover pages, 0 duplicate ids, ${zeroPriced} free`
 );

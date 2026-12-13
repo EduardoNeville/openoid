@@ -1,5 +1,5 @@
 /**
- * Assertion-based tests for describe.mjs — no network, no I/O.
+ * Assertion-based tests for describe.mjs - no network, no I/O.
  */
 import { readFileSync } from 'node:fs';
 import {
