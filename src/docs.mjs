@@ -58,6 +58,9 @@ export function openapi() {
       '/v1/run': { post: { summary: 'Run an endpoint (free; the catalog price is the provider\'s)', security: [{ bearer: [] }], requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['endpoint'], properties: { endpoint: { type: 'string' }, input: { type: 'object' }, idempotency_key: { type: 'string' } } } } } }, responses: { 200: { description: 'run result, cost_micros 0' }, 422: { description: 'tool execution failed' } } } },
       '/v1/runs/{runId}': { get: { summary: 'Get one run', security: [{ bearer: [] }], parameters: [{ name: 'runId', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'run' } } } },
       '/public/v1/endpoints': { get: { summary: 'Browse the catalog without a key', parameters: [{ name: 'q', in: 'query', schema: { type: 'string' } }, { name: 'category', in: 'query', schema: { type: 'string' } }], responses: { 200: { description: 'endpoint list' } } } },
+      '/public/v1/endpoints/{id}': { get: { summary: 'One endpoint by id, without a key', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'endpoint detail' }, 404: { description: 'unknown endpoint' } } } },
+      '/public/v1/providers': { get: { summary: 'Providers, their endpoint counts and credential state', responses: { 200: { description: 'provider list' } } } },
+      '/public/v1/categories': { get: { summary: 'Categories with endpoint counts', responses: { 200: { description: 'category list' } } } },
       '/public/v1/stats': { get: { summary: 'Aggregate counts', responses: { 200: { description: 'stats' } } } },
     },
   };
@@ -104,11 +107,13 @@ export function llmsTxt(db) {
     'Mint a key (free, no email needed), then discover and run anything:',
     '',
     '```bash',
-    `KEY=$(curl -s -X POST ${origin}/v1/keys -H 'content-type: application/json' -d '{"email":"you@example.com"}' | jq -r .api_key)`,
+    `KEY=$(curl -s -X POST ${origin}/v1/keys -H 'content-type: application/json' -d '{}' | jq -r .api_key)`,
     `curl -s -X POST ${origin}/v1/discover -H "Authorization: Bearer $KEY" -H 'content-type: application/json' -d '{"query":"page metadata"}'`,
     '```',
     '',
-    'MCP over stdio with four tools (`discover`, `inspect`, `run`, `runs`):',,
+    'MCP over stdio with four tools (`discover`, `inspect`, `run`, `runs`):',
+    '',
+    'The stdio server talks to this origin with your key, so a key minted here works from any harness after a clone of https://github.com/EduardoNeville/openoid.',
     '',
     '```json',
     '{ "mcpServers": { "openoid": {',
@@ -138,7 +143,8 @@ export function llmsTxt(db) {
     '- Rate limits are per process: 120 req/min, 240 on /public/*, and 60 anonymous free runs/hour per IP.',
     '- Endpoints whose provider needs an account stay listed and answer `provider_not_configured` until your key is stored.',
     '- URL-fetching endpoints refuse loopback, private, link-local and cloud-metadata addresses.',
-    '- MCP is stdio from the repository; there is no remote MCP transport yet.',
+    '- MCP is stdio: clone the repository and set OPENOID_API_KEY and OPENOID_ORIGIN. There is no remote MCP transport yet.',
+    '- Publishing needs an account (email and password). Browsing, keys and MCP never do.',
   ];
   return lines.join('\n');
 }
@@ -204,6 +210,7 @@ Publishing a server is the one step that needs an account: email and password.
 }
 
 export function llmsFullTxt(db) {
+  const origin = PUBLIC_ORIGIN;
   return [
     llmsTxt(db),
     '',

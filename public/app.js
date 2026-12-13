@@ -436,7 +436,7 @@ async function viewBrowse(mode, id, params) {
       </details>` : ''}
     </header>`;
   } else {
-    const badges = [configuredBadge(prov?.configured), prov?.docs_url ? external(prov.docs_url, 'provider docs') : ''].filter(Boolean).join(' ');
+    const badges = [configuredBadge(prov?.connector ? prov?.configured : null), prov?.docs_url ? external(prov.docs_url, 'provider docs') : ''].filter(Boolean).join(' ');
     const provDesc = summary(prov?.description, 280);
     const provMore = descriptionMore(prov?.description, provDesc);
     header = `<header class="page-head">
@@ -518,15 +518,14 @@ async function viewEndpoint(id) {
   const sourceLink = external(e.source, 'upstream');
   const source = sourceLink ? ` · ${sourceLink}` : '';
   const req = e.request && typeof e.request === 'object' ? e.request : null;
-  const notConfigured = configured !== false ? '' : (e.kind === 'http' || req)
-    ? `<div class="notice warn"><strong>Provider not configured.</strong> This instance has no credentials for <strong>${esc(providerName)}</strong>. Runs fail with <code>provider_not_configured</code> and return nothing.</div>`
-    : `<div class="notice warn"><strong>Provider not configured</strong> for connector calls. Connector runs would fail with <code>provider_not_configured</code>; this endpoint is implemented natively and still runs on this instance.</div>`;
+  const notConfigured = configured !== false || !(e.kind === 'http' || req) ? ''
+    : `<div class="notice warn"><strong>Provider not configured.</strong> This instance has no credentials for <strong>${esc(providerName)}</strong>. Runs fail with <code>provider_not_configured</code> and return nothing.</div>`;
 
   return `<header class="page-head">
       <div class="eyebrow"><a href="/">Catalog</a> / <a href="/p/${enc(e.provider_id)}">${esc(providerName)}</a> / <span class="mono">${esc(e.id)}</span></div>
       <h1 class="page-title">${esc(e.name)}</h1>
       <p class="lede">${esc(desc)}</p>
-      <div class="badge-row">${kindBadge(e)} ${configuredBadge(configured)} <a class="small" href="/c/${enc(e.category)}">${esc(e.category)}</a>${source}</div>
+      <div class="badge-row">${kindBadge(e)} ${configuredBadge(e.kind === 'http' ? configured : null)} <a class="small" href="/c/${enc(e.category)}">${esc(e.category)}</a>${source}</div>
       <div class="stats compact">
         <div class="stat"><div class="n mono">${priceLabel(e)}</div><div class="l">the provider's price</div></div>
         <div class="stat"><div class="n">${num((Array.isArray(e.tags) ? e.tags : []).length)}</div><div class="l">${(Array.isArray(e.tags) ? e.tags : []).length === 1 ? 'tag' : 'tags'}</div></div>

@@ -15,6 +15,9 @@ services:
       OPENOID_DB: /app/data/openoid.db
       # Read by src/docs.mjs: every generated doc prints this, never the Host header.
       OPENOID_PUBLIC_ORIGIN: ${OPENOID_PUBLIC_ORIGIN:-https://openoid.eduardoneville.com}
+      # The app sits behind traefik and cloudflared, so every socket peer is one
+      # address: take the client from x-forwarded-for for rate limiting.
+      OPENOID_TRUST_PROXY: "1"
     volumes:
       - openoid-data:/app/data
     networks:

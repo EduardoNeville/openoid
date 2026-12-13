@@ -219,9 +219,14 @@ export function verifyPassword(password, stored) {
   if (typeof password !== 'string' || typeof stored !== 'string') return false;
   const [kind, N, r, p, salt, hash] = stored.split('$');
   if (kind !== 'scrypt' || !salt || !hash) return false;
-  const want = Buffer.from(hash, 'base64');
-  const got = scryptSync(password, Buffer.from(salt, 'base64'), want.length, { N: Number(N), r: Number(r), p: Number(p) });
-  return got.length === want.length && timingSafeEqual(got, want);
+  try {
+    const want = Buffer.from(hash, 'base64');
+    const got = scryptSync(password, Buffer.from(salt, 'base64'), want.length, { N: Number(N), r: Number(r), p: Number(p) });
+    return got.length === want.length && timingSafeEqual(got, want);
+  } catch {
+    // A hand-edited or truncated hash must read as a wrong password, not a 500.
+    return false;
+  }
 }
 
 export function accountByEmail(db, email) {
@@ -270,13 +275,17 @@ export function revokeSession(db, token) {
 
 // ------------------------------------------------------------------ submissions
 export function createSubmission(db, accountId, fields) {
+  const repo = String(fields.repo_url || '').replace(/\/+$/, '');
   const pending = db.prepare("select id from submissions where account_id = ? and repo_url = ? and status = 'pending'")
-    .get(accountId, fields.repo_url);
+    .get(accountId, repo);
   if (pending) throw new RunError(409, 'already_pending', 'this repo already has a pending submission for this account');
+  if (db.prepare("select count(*) c from submissions where account_id = ? and status = 'pending'").get(accountId).c >= 20) {
+    throw new RunError(429, 'too_many_pending', 'twenty pending submissions is the cap; wait for a review');
+  }
   const id = `sub_${randomUUID().slice(0, 12)}`;
   db.prepare(`insert into submissions (id, account_id, name, repo_url, homepage_url, transport, tools_json, needs_provider_key, license, notes, status, created_at)
     values (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    id, accountId, fields.name, fields.repo_url, fields.homepage_url || null, fields.transport,
+    id, accountId, fields.name, repo, fields.homepage_url || null, fields.transport,
     JSON.stringify(fields.tools), fields.needs_provider_key ? 1 : 0, fields.license, fields.notes || null,
     'pending', nowIso(),
   );

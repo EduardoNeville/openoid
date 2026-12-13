@@ -76,7 +76,15 @@ async function readJson(req, limit = 256 * 1024) {
   }
 }
 
-const clientIp = (req) => (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+// Behind the tunnel every request arrives from one peer address, so the socket
+// address is useless for rate limiting unless a proxy is trusted to name the client.
+const clientIp = (req) => {
+  if (process.env.OPENOID_TRUST_PROXY === '1') {
+    const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    if (xff) return xff.replace(/^::ffff:/, '');
+  }
+  return (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+};
 
 function bearer(req) {
   const h = req.headers.authorization || '';
@@ -93,10 +101,13 @@ function requireAccount(req, res) {
 }
 
 // ---------------------------------------------------------------- sessions
-// Secure only when the request itself arrived over https: the tunnel sets
-// x-forwarded-proto, a direct TLS socket sets encrypted.
-const overHttps = (req) => req.socket.encrypted === true
-  || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase() === 'https';
+// Secure for every real host on an https origin, without trusting a proxy header
+// that a hop could drop. A loopback host is local development over plain http.
+const overHttps = (req) => {
+  if (!PUBLIC_ORIGIN.startsWith('https:')) return false;
+  const host = String(req.headers.host || '').toLowerCase();
+  return !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
+};
 
 function cookieToken(req) {
   const header = req.headers.cookie;
@@ -104,7 +115,10 @@ function cookieToken(req) {
   for (const part of header.split(';')) {
     const eq = part.indexOf('=');
     if (eq < 0) continue;
-    if (part.slice(0, eq).trim() === SESSION_COOKIE) return part.slice(eq + 1).trim() || null;
+    if (part.slice(0, eq).trim() === SESSION_COOKIE) {
+      const raw = part.slice(eq + 1).trim().replace(/^"|"$/g, '');
+      return raw || null;
+    }
   }
   return null;
 }
@@ -294,9 +308,9 @@ async function handleApi(req, res, url) {
   if (p === '/v1/keys' && method === 'POST') {
     if (!ALLOW_SIGNUP) return fail(res, 403, 'signup_disabled', 'this instance has signup disabled; ask the operator for a key');
     if (signups() >= MAX_SIGNUPS_PER_HOUR) return fail(res, 429, 'signup_rate_limited', 'too many keys minted; try later');
-    const body = await readJson(req);
-    const email = typeof body.email === 'string' && body.email.length <= 200 && body.email.includes('@') ? body.email : null;
-    const created = createAccount(db, { email });
+    // A key is anonymous by contract: storing the optional email would let one
+    // person squat an address that someone else later wants to register.
+    const created = createAccount(db, {});
     bumpSignups();
     return send(res, 201, { account_id: created.id, api_key: created.key, note: 'the key is shown once' });
   }
@@ -332,7 +346,7 @@ async function handleApi(req, res, url) {
     const body = await readJson(req);
     const ep = core.inspect(db, body.endpoint);
     if (!ep) return fail(res, 404, 'endpoint_not_found', `no endpoint ${body.endpoint}`);
-    if (ep.price_micros === 0) {
+    if (ep.free) {
       if (!rateLimit(`anon:${clientIp(req)}`, 60, 3_600_000)) {
         return fail(res, 429, 'anonymous_rate_limited', 'free anonymous calls are 60/hour per IP; POST /v1/keys for a key and higher limits');
       }
@@ -346,6 +360,9 @@ async function handleApi(req, res, url) {
     }
     return fail(res, 401, 'unauthorized', 'anonymous runs are limited to the $0 catalog; POST /v1/keys mints a free key for everything else');
   }
+
+  // An unknown public path is a 404, not a login prompt.
+  if (p.startsWith('/public/')) return fail(res, 404, 'not_found', `no route ${method} ${p}`);
 
   const acct = requireAccount(req, res);
   if (!acct) return;
@@ -441,7 +458,15 @@ const bumpSignups = () => signupCount++;
 // The shell carries {{TITLE}}/{{DESCRIPTION}}/{{CANONICAL}} so one file serves
 // every route; an older public/index.html without them is served untouched.
 const SITE = PUBLIC_ORIGIN;
-const GONE = { status: 410, title: 'Gone', description: 'This page was removed. The catalog, docs and publish pages replace it.' };
+// The static block a crawler or a no-JS reader sees. The landing keeps the copy in
+// index.html; every other route gets its own so five URLs are not one document.
+const body = (eyebrow, h1, lede, links) => `<section class="landing"><p class="eyebrow">${eyebrow}</p><h1>${h1}</h1><p class="landing-statement">${lede}</p><nav class="landing-links" aria-label="Read more">${links}</nav></section>`;
+const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clipped = (s, n) => {
+  const t = String(s ?? '').replace(/\s+/g, ' ').trim();
+  return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
+};
+const GONE = { status: 410, title: 'Gone', description: 'This page was removed. The catalog, docs and publish pages replace it.', robots: 'noindex,follow', body: body('Gone', 'This page was removed', 'The catalog, the docs and the publish form replace it.', '<a href="/">Catalog</a><a href="/docs">Docs</a>') };
 // One map: every route, its SEO fields and what the app answers. A key ending in
 // "/" matches a whole prefix.
 const ROUTES = new Map([
@@ -452,26 +477,37 @@ const ROUTES = new Map([
   ['/docs', {
     title: 'Openoid docs: get a key, then discover, inspect and run',
     description: 'Mint a free anonymous key, search the catalog, inspect an endpoint schema, run it over REST or MCP, and read the status codes. No login and no card at any step.',
+    body: body('Manual / REST + MCP', 'Docs', 'One free key and three calls: discover, inspect, run. The same catalog is also an MCP server for any harness.', '<a href="/">Catalog</a><a href="/llms.txt">llms.txt</a><a href="/openapi.json">OpenAPI</a>'),
   }],
   ['/publish', {
     title: 'Publish your MCP server on Openoid',
-    description: 'One submission form, one review, then we host the server and list its tools next to the rest of the catalog. Publishing needs an account; using the catalog never does.',
+    description: 'One submission form, one review, then we host the server and list its tools in the catalog. Publishing needs an account; the catalog never does.',
+    body: body('Contribute / publish', 'Publish your MCP server', 'Publishers bring the servers; we review them and host them. A login is needed to publish and for nothing else.', '<a href="/account">Sign in</a><a href="/docs">Docs</a>'),
   }],
   ['/about', {
     title: 'About Openoid',
     description: 'Who runs Openoid, what free means here, why the code is MIT, and the five things we do to keep the gateway safe.',
+    body: body('Colophon / about', 'An open marketplace, hosted', 'Openoid is an open-source marketplace for MCP servers, free to use, with a login required only to publish.', '<a href="/publish">Publish</a><a href="/docs">Docs</a>'),
   }],
   ['/agents', {
     title: 'Openoid for agents',
     description: 'The machine-readable entry point: llms.txt, llms-full.txt, SKILL.md, the OpenAPI document and the MCP connection details.',
+    body: `<section class="landing"><p class="eyebrow">For agents / machine readers</p><h1>Openoid for agents</h1>
+<p class="landing-statement">An open-source, hosted marketplace for MCP servers. Browsing and calls need no login; a key is free and anonymous. Reach for it when a task needs live web data instead of a fetcher you would have to write and maintain.</p>
+<h2>Use Openoid when</h2><ul><li>The task needs third-party web data you do not hold, and the environment speaks MCP or can POST JSON.</li><li>You would otherwise need several provider accounts and several auth styles for one job.</li><li>You want the input schema and the provider's own price before spending anything.</li></ul>
+<h2>Write your own fetcher when</h2><ul><li>There is one known public URL, no auth and no rate limit.</li><li>You need a binary or a streaming response, or the data must never leave your network.</li></ul>
+<h2>Call it</h2><ul><li>REST: POST /v1/discover, /v1/inspect, /v1/run with a bearer key from POST /v1/keys.</li><li>MCP: the stdio server ships in the repository (src/mcp.mjs, tools discover, inspect, run, runs).</li><li>No key needed: GET /public/v1/endpoints, /public/v1/endpoints/:id, /public/v1/providers, /public/v1/categories, /public/v1/stats.</li></ul>
+<nav class="landing-links" aria-label="Read more"><a href="/llms.txt">llms.txt</a><a href="/llms-full.txt">llms-full.txt</a><a href="/SKILL.md">SKILL.md</a><a href="/openapi.json">OpenAPI</a></nav></section>`,
   }],
   ['/account', {
     title: 'Your Openoid account',
     description: 'Sign in or register to publish a server. Your identity and submissions live here; browsing the catalog and the MCP server never need an account.',
+    robots: 'noindex,follow',
+    body: body('Account / sign in', 'Sign in to publish', 'Browsing the catalog and calling the MCP server never needs an account. Publishing does, because it identifies who submitted a server.', '<a href="/publish">Publish</a><a href="/docs">Docs</a>'),
   }],
-  ['/e/', { title: 'Openoid catalog endpoint', description: 'One endpoint: what it does, its input schema and how to call it.' }],
-  ['/p/', { title: 'Openoid provider', description: 'One provider: its endpoints, its documentation and what it needs to run.' }],
-  ['/c/', { title: 'Openoid category', description: 'Every endpoint in one category of the catalog.' }],
+  ['/e/', { prefix: 'endpoint' }],
+  ['/p/', { prefix: 'provider' }],
+  ['/c/', { prefix: 'category' }],
   ['/free', { redirect: '/' }],
   ['/pricing', { redirect: '/' }],
   ['/quickstart', { redirect: '/docs' }],
@@ -480,25 +516,75 @@ const ROUTES = new Map([
   ['/runs', GONE],
   ['/dashboard', GONE],
 ]);
-const MISSING_META = { title: 'Not found', description: 'There is no page at this address.' };
+const MISSING_META = { title: 'Not found', description: 'There is no page at this address.', robots: 'noindex,follow', body: body('Error / 404', 'Not found', 'There is no page at this address.', '<a href="/">Catalog</a><a href="/docs">Docs</a>') };
 
 const pathname = (url) => (url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname);
 
 function routeMeta(path) {
+  // Prefix routes are resolved against the database: a real record gets its own
+  // title, description and static body, an unknown id gets a 404 instead of a
+  // 200 duplicate of a generic page.
+  if (/^\/[epc]\//.test(path)) return entityMeta(path);
   const exact = ROUTES.get(path);
-  if (exact) return exact;
-  for (const [key, meta] of ROUTES) if (key.length > 1 && key.endsWith('/') && path.startsWith(key)) return meta;
+  if (exact) return exact.title || exact.redirect ? exact : null;
+  for (const [key, meta] of ROUTES) if (key.length > 1 && key.endsWith('/') && meta.title && path.startsWith(key)) return meta;
   return null;
+}
+
+function entityMeta(path) {
+  const m = /^\/(e|p|c)\/([^/]+)$/.exec(path);
+  if (!m) return null;
+  let id;
+  try { id = decodeURIComponent(m[2]); } catch { return null; }
+  if (!id) return null;
+  if (m[1] === 'e') {
+    const e = core.inspect(db, id);
+    if (!e) return null;
+    const desc = clipped(e.description, 155);
+    const label = `${e.name} · ${e.provider_id} · Openoid`;
+    return {
+      title: clipped(label, 60),
+      description: desc,
+      body: body('Catalog / endpoint', escHtml(e.name), escHtml(clipped(e.description, 260)),
+        `<a href="/c/${encodeURIComponent(e.category)}">${escHtml(e.category)}</a><a href="/p/${encodeURIComponent(e.provider_id)}">${escHtml(e.provider_id)}</a><a href="/docs">Docs</a>`),
+    };
+  }
+  if (m[1] === 'p') {
+    const prov = core.providerMap(db)[id];
+    if (!prov) return null;
+    const count = db.prepare('select count(*) c from endpoints where provider_id = ?').get(id).c;
+    return {
+      title: clipped(`${prov.name} · Openoid`, 60),
+      description: clipped(prov.description || `${count} endpoints from ${prov.name} in the Openoid catalog.`, 155),
+      body: body('Catalog / provider', escHtml(prov.name), escHtml(clipped(prov.description || '', 260) || `${count} endpoints in the catalog.`),
+        '<a href="/">Catalog</a><a href="/docs">Docs</a>'),
+    };
+  }
+  const cat = db.prepare('select id, name, description from categories where id = ?').get(id);
+  if (!cat) return null;
+  const count = db.prepare('select count(*) c from endpoints where category = ?').get(id).c;
+  return {
+    title: clipped(`${cat.name} · Openoid`, 60),
+    description: clipped(cat.description || `${count} endpoints in ${cat.name}.`, 155),
+    body: body('Catalog / category', escHtml(cat.name), escHtml(clipped(cat.description || '', 260) || `${count} endpoints in the catalog.`),
+      '<a href="/">Catalog</a><a href="/docs">Docs</a>'),
+  };
 }
 
 async function serveShell(res, status, path, meta) {
   const raw = await readFile(resolve(PUBLIC_DIR, 'index.html'), 'utf8');
-  const html = raw.includes('{{TITLE}}')
-    ? raw
+  let html = raw;
+  if (raw.includes('{{TITLE}}')) {
+    html = raw
       .replaceAll('{{TITLE}}', meta.title)
       .replaceAll('{{DESCRIPTION}}', meta.description)
       .replaceAll('{{CANONICAL}}', SITE + path)
-    : raw;
+      .replaceAll('{{ROBOTS}}', meta.robots || 'index,follow');
+  }
+  // A crawler that runs no JavaScript must not read the landing copy on five URLs.
+  if (meta.body) {
+    html = html.replace(/<!--shell-body-->[\s\S]*?<!--\/shell-body-->/, () => `<!--shell-body-->${meta.body}<!--/shell-body-->`);
+  }
   res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
   res.end(html);
 }
@@ -533,9 +619,10 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/llms-full.txt') return send(res, 200, llmsFullTxt(db));
     if (url.pathname === '/SKILL.md') return send(res, 200, skillMd());
     if (url.pathname.startsWith('/public/') || url.pathname.startsWith('/v1/')) {
-      // A cookie rides along on every same-origin request, so a cookie-authenticated
-      // write has to prove it is JSON: that is the whole CSRF defence here.
-      if ((req.method === 'POST' || req.method === 'DELETE') && cookieToken(req)
+      // A cookie rides along on every same-origin request, so any cookie-authenticated
+      // write has to prove it is JSON. SameSite=Lax is the real boundary; this is the
+      // second lock, and it covers DELETE and PATCH as well as POST.
+      if (req.method !== 'GET' && req.method !== 'HEAD' && cookieToken(req)
         && !/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) {
         return fail(res, 415, 'unsupported_media_type', 'cookie-authenticated writes must send content-type: application/json');
       }
