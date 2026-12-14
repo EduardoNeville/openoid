@@ -620,10 +620,12 @@ footer::before { content: none; }
 .megamenu-subjects a span { flex: none; color: var(--ink-muted); font-family: var(--mono); font-size: var(--t1); font-variant-numeric: tabular-nums; text-align: right; }
 .megamenu-all { grid-column: 1 / -1; font-size: var(--t2); }
 
-/* 256px with a 40px count column and a 4px gap, measured against the longest name in
-   the taxonomy: "Company Search & Enrichment" needs 179px and gets 184. At 248/44/6 it
-   had 169 and was silently ellipsised - the widest label in the rail was being cut. */
-.catalog-layout { display: grid; grid-template-columns: 256px minmax(0, 1fr); gap: var(--s6); align-items: start; }
+/* 264px: 8px of it is the right padding the highlighted row needs so its count is not
+   flush against the --subtle background (and its 4px radius), and the other 256 is the
+   40px count column plus a 4px gap sized against the longest name in the taxonomy:
+   "Company Search & Enrichment" needs 179px and gets 184. At 248/44/6 it had 169 and
+   was silently ellipsised - the widest label in the rail was being cut. */
+.catalog-layout { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: var(--s6); align-items: start; }
 .catalog-main { min-width: 0; }
 /* padding-right, not just the border: without it the counts sat flush against the
    rail's right rule, which read as text about to fall off the edge. */
@@ -638,7 +640,7 @@ footer::before { content: none; }
   align-items: baseline; font-size: var(--t2); line-height: 18px; color: var(--ink-muted);
 }
 .rail-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rail-group summary { position: sticky; top: 0; z-index: 1; background: var(--page); list-style: none; padding: 7px 0 7px 16px; font-weight: 500; cursor: pointer; }
+.rail-group summary { position: sticky; top: 0; z-index: 1; background: var(--page); list-style: none; padding: 7px 8px 7px 16px; font-weight: 500; cursor: pointer; }
 .rail-group summary::-webkit-details-marker { display: none; }
 .rail-group summary::before {
   content: ""; position: absolute; left: 4px; top: 50%; margin-top: -3px;
@@ -647,7 +649,7 @@ footer::before { content: none; }
 }
 .rail-group[open] summary::before { transform: rotate(90deg); }
 .rail-count { font: 400 var(--t1)/16px var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
-.rail-group a { padding: 6px 0 6px 14px; border-left: 2px solid transparent; border-radius: var(--r1); }
+.rail-group a { padding: 6px 8px 6px 14px; border-left: 2px solid transparent; border-radius: var(--r1); }
 .rail-group a:hover { color: var(--ink); text-decoration: none; }
 .rail-group a.on { color: var(--ink); border-left-color: var(--accent); background: var(--subtle); }
 .rail-chips { display: none; }
