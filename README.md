@@ -159,10 +159,17 @@ an inbox.
 | `GET /v1/me/submissions` | your submissions, newest first |
 | `POST /v1/provider-keys`, `GET /v1/provider-keys`, `DELETE /v1/provider-keys/{provider}` | bring-your-own-key storage |
 | `GET /public/v1/{stats,endpoints,endpoints/{id},providers,categories}` | the read-only catalog, no key |
+| `GET /public/v1/content/{blog,docs}[/{slug}]` | the blog and the manual as JSON, no key |
+| `GET /blog`, `/blog/{slug}`, `/blog/feed.xml` | the blog, RSS, and every post also as `/blog/{slug}.md` |
+| `GET /docs`, `/docs/{slug}`, `/docs/llms.txt` | the manual: quickstart, API, MCP, publishing, self-hosting |
+| `GET /categories` | every subject with its endpoint count, price floor and providers |
+| `GET /brand` | the mark, the palette and the type scale |
+| `GET /.well-known/{agent-skills/index.json,api-catalog}` | the skill manifest (with its digest) and the API catalog |
 | `GET /openapi.json`, `/llms.txt`, `/llms-full.txt`, `/SKILL.md` | generated machine-readable docs |
 | `GET /health` | liveness |
 
-Pages: `/` catalog, `/docs`, `/publish`, `/about`, `/agents`, `/account`, plus the
+Pages: `/` catalog, `/categories`, `/docs/*`, `/blog/*`, `/brand`, `/publish`, `/about`,
+`/agents`, `/account`, plus the
 detail templates `/e/{id}`, `/p/{id}`, `/c/{id}`.
 
 ## Tests

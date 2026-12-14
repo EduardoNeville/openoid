@@ -1,12 +1,15 @@
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { resolve, extname } from 'node:path';
 import { open, createAccount, hashKey, nowIso } from './db.mjs';
 import * as core from './core.mjs';
 import { PUBLIC_ORIGIN, openapi, llmsTxt, llmsFullTxt, skillMd } from './docs.mjs';
 import { ingestLocal } from './ingest.mjs';
 import { seal, isConfigured } from './crypto.mjs';
+import * as content from './content.mjs';
+// The same views public/app.js draws, so a page is one markup however it arrives.
+import { viewCategories, viewBlogIndex, viewPost, viewDocsIndex, viewDoc, viewBrand } from '../public/views-content.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -302,11 +305,10 @@ async function handleApi(req, res, url) {
     return send(res, 200, { count: items.length, items });
   }
   if (p === '/public/v1/categories' && method === 'GET') {
-    const rows = db.prepare(`
-      select c.id, c.name, c.description, count(e.id) as endpoint_count,
-             min(nullif(e.price_micros, 0)) as from_micros
-      from categories c left join endpoints e on e.category = c.id and coalesce(e.retired, 0) = 0
-      group by c.id having endpoint_count > 0 order by endpoint_count desc`).all();
+    // Same rows the server-rendered /categories uses, so the browser and the crawler
+    // see one table. `providers` is additive: three names per subject, or none.
+    // Retired rows are excluded in CATEGORY_SQL, not here.
+    const rows = categoryPageRows();
     return send(res, 200, { count: rows.length, items: rows });
   }
   if (p.startsWith('/public/v1/endpoints/') && method === 'GET') {
@@ -315,6 +317,21 @@ async function handleApi(req, res, url) {
     // in run history and the page templates, not here.
     if (!e || e.retired) return fail(res, 404, 'endpoint_not_found', 'no such endpoint');
     return send(res, 200, e);
+  }
+
+  // The browser cannot import src/content.mjs, so the blog and the docs also travel
+  // as JSON. Same entries, same html, no auth.
+  if (p.startsWith('/public/v1/content/') && method === 'GET') {
+    const [kind, rawSlug] = p.slice('/public/v1/content/'.length).split('/');
+    if (kind !== 'blog' && kind !== 'docs') return fail(res, 404, 'not_found', `no content kind ${kind}`);
+    if (rawSlug === undefined) {
+      const items = content.list(kind);
+      return send(res, 200, { count: items.length, items });
+    }
+    let slug;
+    try { slug = decodeURIComponent(rawSlug); } catch { return fail(res, 404, 'not_found', 'no such entry'); }
+    const entry = content.get(kind, slug);
+    return entry ? send(res, 200, entry) : fail(res, 404, 'not_found', `no ${kind} entry ${slug}`);
   }
 
   if (p === '/v1/keys' && method === 'POST') {
@@ -487,11 +504,6 @@ const ROUTES = new Map([
     title: 'Openoid: the open-source marketplace for MCP servers',
     description: 'An open-source catalog of tools for agents, hosted for you. Browse without a login, run free endpoints without a key, and reach it over REST or MCP.',
   }],
-  ['/docs', {
-    title: 'Openoid docs: get a key, then discover, inspect and run',
-    description: 'Mint a free anonymous key, search the catalog, inspect a schema, run it over REST or MCP, and read the status codes. No login and no card at any step.',
-    body: body('Manual / REST + MCP', 'Docs', 'One free key and three calls: discover, inspect, run. The same catalog is also an MCP server for any harness.', '<a href="/">Catalog</a><a href="/llms.txt">llms.txt</a><a href="/openapi.json">OpenAPI</a>'),
-  }],
   ['/publish', {
     title: 'Publish your MCP server on Openoid',
     description: 'One submission form, one review, then we host the server and list its tools in the catalog. Publishing needs an account; the catalog never does.',
@@ -534,6 +546,204 @@ const ROUTES = new Map([
 ]);
 const MISSING_META = { title: 'Not found', description: 'There is no page at this address.', robots: 'noindex,follow', body: body('Error / 404', 'Not found', 'There is no page at this address.', '<a href="/">Catalog</a><a href="/docs">Docs</a>') };
 
+// ---------------------------------------------------------------- content surfaces
+// Categories, blog, docs and brand render the shared views into the shell, so the
+// crawler that runs no JavaScript reads the same markup the app would draw.
+// Retired rows are not in the catalog anyone can call, so they count toward neither a
+// subject's total nor its price floor. The same filter guards the endpoint list.
+const CATEGORY_SQL = `
+  select c.id, c.name, c.description, count(e.id) as endpoint_count,
+         min(nullif(e.price_micros, 0)) as from_micros
+  from categories c left join endpoints e on e.category = c.id and coalesce(e.retired, 0) = 0
+  group by c.id having endpoint_count > 0 order by endpoint_count desc`;
+
+function categoryRows() {
+  return db.prepare(CATEGORY_SQL).all();
+}
+
+// The provider column is the top three names per subject, or nothing: an invented
+// name would be worse than an empty cell.
+function categoryPageRows() {
+  const names = core.providerMap(db);
+  const top = new Map();
+  // Same retired filter as CATEGORY_SQL: the providers named under a subject must be
+  // the ones that actually run there.
+  for (const row of db.prepare('select category, provider_id, count(*) c from endpoints where coalesce(retired, 0) = 0 group by category, provider_id order by c desc').all()) {
+    const list = top.get(row.category) || [];
+    if (list.length < 3) list.push(names[row.provider_id]?.name.replace(/\s*\u2014\s*/g, ', ') ?? row.provider_id);
+    top.set(row.category, list);
+  }
+  return categoryRows().map((row) => ({ ...row, providers: top.get(row.id) || [] }));
+}
+
+function neighbours(entries, slug) {
+  const i = entries.findIndex((e) => e.slug === slug);
+  return { prev: i > 0 ? entries[i - 1] : null, next: i >= 0 && i + 1 < entries.length ? entries[i + 1] : null };
+}
+
+function contentPageMeta(path) {
+  if (path === '/categories') {
+    const categories = categoryPageRows();
+    const total = categories.reduce((n, c) => n + Number(c.endpoint_count || 0), 0);
+    return {
+      title: 'Browse MCP tools by subject · Openoid',
+      description: clipped(`${categories.length} subjects across ${total.toLocaleString('en-US')} endpoints: counts, the price floor and the providers behind each one.`, 155),
+      body: viewCategories({ categories }),
+    };
+  }
+  if (path === '/blog') {
+    return {
+      title: 'Notes from the index · Openoid',
+      description: 'What the catalog measures, how it is built, and what a tool marketplace owes the people reading it.',
+      body: viewBlogIndex({ posts: content.list('blog') }),
+    };
+  }
+  if (path === '/docs') {
+    return {
+      title: 'Openoid docs: get a key, then discover, inspect and run',
+      description: 'Mint a free anonymous key, search the catalog, inspect a schema, run it over REST or MCP, and read the status codes. No login and no card at any step.',
+      body: viewDocsIndex({ docs: content.list('docs') }),
+    };
+  }
+  if (path === '/brand') {
+    return {
+      title: 'Brand: the mark, palette and type · Openoid',
+      description: 'The Openoid mark, its palette and type scale, with the hex values and the voice the site writes in.',
+      body: viewBrand(),
+    };
+  }
+  const m = /^\/(blog|docs)\/([^/]+)$/.exec(path);
+  if (!m) return null;
+  const kind = m[1];
+  let slug;
+  try { slug = decodeURIComponent(m[2]); } catch { return null; }
+  const entries = content.list(kind);
+  const entry = content.get(kind, slug);
+  if (!entry) {
+    return {
+      status: 404,
+      robots: 'noindex,follow',
+      title: `No such ${kind === 'blog' ? 'post' : 'page'} · Openoid`,
+      description: 'There is no content at this address.',
+      body: kind === 'blog' ? viewPost({ post: null }) : viewDoc({ doc: null, docs: entries }),
+    };
+  }
+  const { prev, next } = neighbours(entries, slug);
+  return {
+    title: clipped(`${entry.title} · Openoid`, 60),
+    description: clipped(entry.description || entry.title, 155),
+    body: kind === 'blog' ? viewPost({ post: entry, prev, next }) : viewDoc({ doc: entry, docs: entries, prev, next }),
+  };
+}
+
+const MARKDOWN = 'text/markdown; charset=utf-8';
+
+// The skill's own frontmatter is the description of record; nothing here retypes it.
+function skillDescription(md) {
+  const front = md.split(/^---$/m)[1] || '';
+  const m = front.match(/^description:\s*([\s\S]*)$/m);
+  return m ? m[1].replace(/^>-?/, '').replace(/\s+/g, ' ').trim() : '';
+}
+
+function agentSkillsIndex() {
+  const md = skillMd();
+  return {
+    skills: [{
+      name: 'openoid',
+      description: skillDescription(md),
+      url: `${SITE}/SKILL.md`,
+      sha256: createHash('sha256').update(md).digest('hex'),
+      type: 'skill',
+    }],
+  };
+}
+
+// RFC 9727 linkset. `mcp` is not a registered link relation, so the stdio command
+// travels beside the linkset instead of pretending to be a URL.
+function apiCatalog() {
+  return {
+    linkset: [{
+      anchor: `${SITE}/`,
+      'service-desc': [{ href: `${SITE}/openapi.json`, type: 'application/vnd.oai.openapi+json' }],
+      'service-doc': [{ href: `${SITE}/docs`, type: 'text/html' }],
+      describedby: [{ href: `${SITE}/SKILL.md`, type: 'text/markdown' }],
+      'service-meta': [
+        { href: `${SITE}/llms.txt`, type: 'text/plain' },
+        { href: `${SITE}/.well-known/agent-skills/index.json`, type: 'application/json' },
+      ],
+    }],
+    mcp: { transport: 'stdio', command: 'node', args: ['<openoid-repo>/src/mcp.mjs'] },
+  };
+}
+
+function homeMarkdown() {
+  const s = core.stats(db);
+  const n = (v) => Number(v || 0).toLocaleString('en-US');
+  return `# Openoid
+
+Open-source marketplace for MCP servers: discover, inspect and run hosted tools over REST or MCP, free to use.
+
+- ${n(s.endpoint_count)} endpoints
+- ${n(s.provider_count)} providers
+- ${n(s.free_endpoints)} free to run
+
+## discover → inspect → run
+
+1. Discover: \`GET ${SITE}/public/v1/endpoints\` or \`POST ${SITE}/v1/discover\`.
+2. Inspect: \`GET ${SITE}/public/v1/endpoints/:id\` for the input schema the call is validated against.
+3. Run: \`POST ${SITE}/v1/run\` with a free key from \`POST ${SITE}/v1/keys\`.
+
+## Links
+
+- Docs: ${SITE}/docs
+- SKILL.md: ${SITE}/SKILL.md
+- llms.txt: ${SITE}/llms.txt
+- OpenAPI: ${SITE}/openapi.json
+`;
+}
+
+// public/sitemap.xml cannot know the content slugs, so the sitemap is generated here
+// from the same entries the pages render and served before the static file.
+const SITEMAP_PAGES = [
+  ['/', 'daily', '1.0'],
+  ['/docs', 'monthly', '0.8'],
+  ['/categories', 'weekly', '0.8'],
+  ['/publish', 'monthly', '0.8'],
+  ['/blog', 'weekly', '0.7'],
+  ['/agents', 'monthly', '0.6'],
+  ['/about', 'monthly', '0.6'],
+  ['/brand', 'monthly', '0.5'],
+];
+
+function sitemap() {
+  const url = (loc, changefreq, priority, lastmod) => `  <url><loc>${escHtml(loc)}</loc>${lastmod ? `<lastmod>${escHtml(lastmod)}</lastmod>` : ''}<changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`;
+  const urls = [
+    ...SITEMAP_PAGES.map(([p, changefreq, priority]) => url(`${SITE}${p}`, changefreq, priority)),
+    ...content.list('blog').map((p) => url(`${SITE}/blog/${p.slug}`, 'monthly', '0.6', p.date)),
+    ...content.list('docs').map((d) => url(`${SITE}/docs/${d.slug}`, 'monthly', '0.7')),
+  ];
+  return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', ...urls, '</urlset>', ''].join('\n');
+}
+
+// Pages whose body is not HTML: the .md twins, the feed, the indexes for agents.
+// A missing .md twin is a 404 in its own content type, not an HTML page.
+function contentResponse(path) {
+  if (path === '/sitemap.xml') return { type: 'application/xml; charset=utf-8', body: sitemap() };
+  if (path === '/index.md') return { type: MARKDOWN, body: homeMarkdown() };
+  if (path === '/blog/feed.xml') return { type: 'application/rss+xml; charset=utf-8', body: content.feed(SITE) };
+  if (path === '/docs/llms.txt') return { type: 'text/plain; charset=utf-8', body: content.docsIndex(SITE) };
+  if (path === '/.well-known/agent-skills/index.json') return { type: 'application/json; charset=utf-8', body: agentSkillsIndex() };
+  if (path === '/.well-known/api-catalog') return { type: 'application/linkset+json; charset=utf-8', body: apiCatalog() };
+  const twin = /^\/(blog|docs)\/([^/]+)\.md$/.exec(path);
+  if (!twin) return null;
+  let slug;
+  try { slug = decodeURIComponent(twin[2]); } catch { return null; }
+  const source = content.markdownSource(twin[1], slug);
+  return source === null
+    ? { status: 404, type: 'text/plain; charset=utf-8', body: 'not found\n' }
+    : { type: MARKDOWN, body: source };
+}
+
 const pathname = (url) => (url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname);
 
 function routeMeta(path) {
@@ -541,6 +751,8 @@ function routeMeta(path) {
   // title, description and static body, an unknown id gets a 404 instead of a
   // 200 duplicate of a generic page.
   if (/^\/[epc]\//.test(path)) return entityMeta(path);
+  const page = contentPageMeta(path);
+  if (page) return page;
   const exact = ROUTES.get(path);
   if (exact) return exact.title || exact.redirect ? exact : null;
   for (const [key, meta] of ROUTES) if (key.length > 1 && key.endsWith('/') && meta.title && path.startsWith(key)) return meta;
@@ -614,7 +826,7 @@ async function serveShell(res, status, path, meta) {
   res.end(html);
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
 
 async function serveFile(res, path) {
   const file = resolve(PUBLIC_DIR, '.' + path);
@@ -653,6 +865,9 @@ const server = http.createServer(async (req, res) => {
       }
       return await handleApi(req, res, url);
     }
+
+    const text = contentResponse(path);
+    if (text) return send(res, text.status || 200, text.body, { 'content-type': text.type });
 
     const meta = routeMeta(path);
     if (meta?.redirect) {

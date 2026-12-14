@@ -2,6 +2,10 @@
 // Every list is filtered and paginated on the server: the DOM holds at most
 // PAGE_SIZE cards no matter how large the catalog grows. Nested quotes and
 // API strings always go through esc(); the catalog is untrusted input.
+// The content views are shared with src/server.mjs, so blog, docs, categories and
+// brand render the same markup whether the server or this router delivered it.
+import { viewCategories, viewBlogIndex, viewPost, viewDocsIndex, viewDoc, viewBrand } from './views-content.mjs';
+
 const app = document.getElementById('app');
 const statusText = document.getElementById('status-text');
 const statusEl = document.querySelector('.status');
@@ -146,6 +150,12 @@ function cached(path, ttl = 120000) {
   p.catch(() => cache.delete(path));
   return p;
 }
+
+// The browser cannot read the markdown, so the server ships the entries as JSON,
+// already sorted (blog by date desc, docs by order): prev/next is one index away.
+// No TTL: content only changes on deploy, so one fetch per kind per visit.
+const contentList = (kind) => cached(`/public/v1/content/${kind}`, Infinity)
+  .then((data) => (Array.isArray(data?.items) ? data.items : []));
 
 function nav(active) {
   document.querySelectorAll('[data-nav]').forEach((a) => {
@@ -623,79 +633,6 @@ async function viewEndpoint(id) {
     </div>`;
 }
 
-// ------------------------------------------------------------------ docs
-async function viewDocs() {
-  setStatus('docs');
-  const o = PUBLIC_URL;
-  return `<header class="page-head">
-      <div class="eyebrow">Manual / REST + MCP</div>
-      <h1 class="page-title">Docs</h1>
-      <p class="lede">One free key and three calls: discover, inspect, run. The same catalog is also an MCP server for any harness.</p>
-    </header>
-    <div class="panel">
-      <h2 class="panel-title">1. Get a key</h2>
-      <pre>curl -s -X POST ${esc(o)}/v1/keys -H 'content-type: application/json' -d '{"email":"you@example.com"}'</pre>
-      <p class="small muted" style="margin:12px 0 0">The email is optional and the key is free: no password, no card. It is stored only as a hash, so copy it now, it is shown once.</p>
-      <form id="mint" style="margin-top:14px">
-        <div class="field"><label for="mint-email">email (optional)</label><input id="mint-email" type="email" name="email" autocomplete="email" placeholder="you@example.com" /></div>
-        <button type="submit">Create a key</button>
-      </form>
-      <div id="minted" aria-live="polite"></div>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">2. Discover, inspect, run</h2>
-      <pre>KEY=ok_...
-
-curl -s -X POST ${esc(o)}/v1/discover -H "Authorization: Bearer $KEY" \\
-  -H 'content-type: application/json' -d '{"query":"page metadata"}'
-
-curl -s -X POST ${esc(o)}/v1/inspect -H "Authorization: Bearer $KEY" \\
-  -H 'content-type: application/json' -d '{"endpoint":"webgraph--page_meta"}'
-
-curl -s -X POST ${esc(o)}/v1/run -H "Authorization: Bearer $KEY" \\
-  -H 'idempotency-key: demo-1' -H 'content-type: application/json' \\
-  -d '{"endpoint":"webgraph--page_meta","input":{"url":"https://example.com"}}'</pre>
-      <p class="small muted" style="margin:12px 0 0">Browsing the catalog needs no key at all: <code>curl -s '${esc(o)}/public/v1/endpoints?q=page&amp;limit=30'</code>.</p>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">3. Wire it into a harness (MCP)</h2>
-      <p class="small muted" style="margin:0 0 10px">The stdio server ships in the repository (<code>git clone https://github.com/EduardoNeville/openoid</code>), with four tools: <code>discover</code>, <code>inspect</code>, <code>run</code>, <code>runs</code>. The key comes from <code>OPENOID_API_KEY</code>.</p>
-      <pre>{
-  "mcpServers": {
-    "openoid": {
-      "command": "node",
-      "args": ["/path/to/openoid/src/mcp.mjs"],
-      "env": { "OPENOID_API_KEY": "ok_..." }
-    }
-  }
-}</pre>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">4. Status codes</h2>
-      <table class="table-stack">
-        <thead><tr><th scope="col">code</th><th scope="col">meaning</th></tr></thead>
-        <tbody>
-          <tr><td data-label="code">200</td><td data-label="meaning">the run id, the output and <code>elapsed_ms</code>; the catalog price is what the provider charges upstream</td></tr>
-          <tr><td data-label="code">400</td><td data-label="meaning">the request or the input does not match the schema; <code>details.issues</code> names each field</td></tr>
-          <tr><td data-label="code">401</td><td data-label="meaning">missing or unknown key on a keyed endpoint; mint one above, keys are free</td></tr>
-          <tr><td data-label="code">404</td><td data-label="meaning">no such endpoint or route; browse the catalog for the ids that exist</td></tr>
-          <tr><td data-label="code">410</td><td data-label="meaning">a page or route that has been removed for good; start again from the catalog</td></tr>
-          <tr><td data-label="code">422</td><td data-label="meaning">the tool itself failed, or its provider has no credential on this instance; nothing was returned</td></tr>
-          <tr><td data-label="code">429</td><td data-label="meaning">rate limited: 120 requests per minute per IP, 240 for <code>/public/</code>. Abuse quotas reset every 5 hours: 300 anonymous runs, 30 keys, 20 accounts, 40 sign-ins per IP.</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">5. Machine-readable surface</h2>
-      <ul class="page-list">
-        <li><a href="/llms.txt">/llms.txt</a>, the catalog summary written for a model reader.</li>
-        <li><a href="/llms-full.txt">/llms-full.txt</a>, everything in one file: the summary, the skill, the FAQ.</li>
-        <li><a href="/SKILL.md">/SKILL.md</a>, the skill file: when to call, which tools, what the answers look like.</li>
-        <li><a href="/openapi.json">/openapi.json</a>, the REST surface as OpenAPI.</li>
-      </ul>
-    </div>`;
-}
-
 // ------------------------------------------------------------------ publish
 // One contract with a publisher, and no step here may promise work we do not do.
 function publishForm() {
@@ -942,11 +879,22 @@ async function viewAccount() {
 // The canonical is absolute.
 const PAGES = {
   '/': ['Openoid: the open-source marketplace for MCP servers', 'An open-source catalog of tools for agents, hosted for you. Browse without a login, run free endpoints without a key, and reach it over REST or MCP.'],
-  '/docs': ['Openoid docs: get a key, then discover, inspect and run', 'Mint a free anonymous key, search the catalog, inspect a schema, run it over REST or MCP, and read the status codes. No login and no card at any step.'],
   '/publish': ['Publish your MCP server on Openoid', 'One submission form, one review, then we host the server and list its tools in the catalog. Publishing needs an account; the catalog never does.'],
   '/about': ['About Openoid', 'Who runs Openoid, what free means here, why the code is MIT, and the five things we do to keep the gateway safe.'],
   '/agents': ['Openoid for agents', 'The machine-readable entry point: llms.txt, llms-full.txt, SKILL.md, the OpenAPI document and the MCP connection details.'],
   '/account': ['Your Openoid account', 'Sign in or register to publish a server. Your identity and submissions live here; browsing the catalog and the MCP server never need an account.'],
+};
+// The content routes have no record to read a title from: the four index pages are
+// named here, a post or a page by its own frontmatter. Copied verbatim from
+// contentPageMeta() in src/server.mjs so hydration keeps what the server rendered.
+const CONTENT_META = {
+  categories: (cats) => {
+    const total = cats.reduce((n, c) => n + Number(c.endpoint_count || 0), 0);
+    return ['Browse MCP tools by subject · Openoid', clipped(`${cats.length} subjects across ${total.toLocaleString('en-US')} endpoints: counts, the price floor and the providers behind each one.`, 155)];
+  },
+  blog: ['Notes from the index · Openoid', 'What the catalog measures, how it is built, and what a tool marketplace owes the people reading it.'],
+  docs: ['Openoid docs: get a key, then discover, inspect and run', 'Mint a free anonymous key, search the catalog, inspect a schema, run it over REST or MCP, and read the status codes. No login and no card at any step.'],
+  brand: ['Brand: the mark, palette and type · Openoid', 'The Openoid mark, its palette and type scale, with the hex values and the voice the site writes in.'],
 };
 const NOT_FOUND = ['Not found', 'There is no page at this address.'];
 // Same clipping as the server, so an entity title the server rendered and the
@@ -986,6 +934,7 @@ async function render() {
   if (path !== '/account' && path !== '/login' && path !== '/signin' && path !== '/signup') NEW_KEY = null;
   loadedPage = null;
   const m = /^\/([epc])\/(.+)$/.exec(path);
+  const cm = /^\/(blog|docs)\/(.+)$/.exec(path);
   try {
     let html;
     let page = PAGES[path];
@@ -999,9 +948,50 @@ async function render() {
     } else if (path === '/') {
       nav('catalog');
       html = await viewBrowse('marketplace', '', params);
+    } else if (path === '/categories') {
+      nav('categories');
+      setStatus('categories');
+      const { items } = await cached('/public/v1/categories');
+      const categories = Array.isArray(items) ? items : [];
+      html = viewCategories({ categories });
+      page = loadedPage = CONTENT_META.categories(categories);
+    } else if (path === '/blog') {
+      nav('blog');
+      setStatus('blog');
+      html = viewBlogIndex({ posts: await contentList('blog') });
+      page = loadedPage = CONTENT_META.blog;
     } else if (path === '/docs') {
       nav('docs');
-      html = await viewDocs();
+      setStatus('docs');
+      html = viewDocsIndex({ docs: await contentList('docs') });
+      page = loadedPage = CONTENT_META.docs;
+    } else if (path === '/brand') {
+      // Brand is a footer page, like /agents and /account: no nav item to light up.
+      nav('');
+      setStatus('brand');
+      html = viewBrand();
+      page = loadedPage = CONTENT_META.brand;
+    } else if (cm) {
+      const kind = cm[1];
+      const slug = decodeURIComponent(cm[2]);
+      nav(kind);
+      setStatus(kind);
+      const items = await contentList(kind);
+      const at = items.findIndex((e) => e.slug === slug);
+      const entry = at < 0 ? null : items[at];
+      const prev = items[at - 1] ?? null;
+      const next = items[at + 1] ?? null;
+      if (entry) loadedPage = [clipped(`${entry.title} · Openoid`, 60), clipped(entry.description || entry.title, 155)];
+      else {
+        setStatus('not found', 'error');
+        // Same strings as contentPageMeta(), which serves the crawler the same page.
+        loadedPage = [`No such ${kind === 'blog' ? 'post' : 'page'} · Openoid`, 'There is no content at this address.'];
+      }
+      // An unknown slug renders the view's own 404 rather than throwing.
+      html = kind === 'blog'
+        ? viewPost({ post: entry, prev, next })
+        : viewDoc({ doc: entry, docs: items, prev, next });
+      page = loadedPage;
     } else if (path === '/publish') {
       nav('publish');
       html = await viewPublish();
@@ -1145,21 +1135,6 @@ document.addEventListener('submit', async (ev) => {
     const u = new URL(location.href);
     if (p > 1) u.searchParams.set('page', String(p)); else u.searchParams.delete('page');
     navigate(u.pathname + u.search);
-  } else if (f.id === 'mint') {
-    ev.preventDefault();
-    const email = String(new FormData(f).get('email') || '').trim() || undefined;
-    api('/v1/keys', { method: 'POST', body: { email } }).then((created) => {
-      localStorage.setItem('openoid_key', created.api_key);
-      KEY = created.api_key;
-      const box = document.getElementById('minted');
-      if (box) box.innerHTML = `<div class="notice"><strong class="mono">${esc(created.api_key)}</strong>
-        <div class="small" style="margin-top:6px">Shown once and kept in this browser. Copy it now; it cannot be read back.</div>
-        <div class="row" style="margin-top:8px"><button class="ghost" type="button" data-action="copy" data-value="${esc(created.api_key)}">Copy key</button></div>
-      </div>`;
-    }).catch((err) => {
-      const box = document.getElementById('minted');
-      if (box) box.innerHTML = `<div class="notice bad">${esc(err.data?.error?.message || err.message)}</div>`;
-    });
   } else if (f.id === 'runform') {
     ev.preventDefault();
     runForm(f);

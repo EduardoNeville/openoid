@@ -169,8 +169,8 @@ ${origin}
 
 Writing your own scraper, keeping one integration per data vendor, or signing up
 for every provider you touch. The catalog is hosted for you and free: one origin,
-one key when an endpoint needs one, discover → inspect → run, audit trail per call.
-MCP-native: works with Claude Code, Cursor and any MCP harness. MIT licensed.
+one key when an endpoint needs one, discover, inspect, run, and an audit trail per
+call. MCP-native: works with Claude Code, Cursor and any MCP harness. MIT licensed.
 
 Reach for it for web metadata and readable text, search and SEO, public social
 data, SEC filings and crypto finance, jobs, people and company enrichment, and
@@ -178,6 +178,29 @@ gen-AI media. Where a provider needs its own account, bring your own key and pay
 that provider directly, never us.
 
 ## Setup
+
+This file sets Openoid up. Pick one way to connect and follow its steps.
+
+### MCP: an MCP client (Claude Code, Cursor, any harness)
+
+The stdio server ships in the repository as \`src/mcp.mjs\`. Add it to the client's MCP config:
+
+\`\`\`json
+{
+  "mcpServers": {
+    "openoid": {
+      "command": "node",
+      "args": ["/path/to/openoid/src/mcp.mjs"],
+      "env": { "OPENOID_API_KEY": "ok_...", "OPENOID_ORIGIN": "${origin}" }
+    }
+  }
+}
+\`\`\`
+
+It exposes four tools: \`discover\`, \`inspect\`, \`run\`, \`runs\`. Mint the key first: the
+next section shows how, and it takes one call.
+
+### REST: shell or HTTP
 
 Mint a key (free and anonymous), or ask the operator for one:
 
@@ -204,13 +227,26 @@ Publishing a server is the one step that needs an account: email and password.
 
 ## Rules
 
-- Always \`inspect\` before \`run\`: the input schema is authoritative.
+- \`discover\` first. Never guess an endpoint id: the catalog is thousands of rows and an id is
+  not derivable from a tool's name.
+- Always \`inspect\` before \`run\`: the input schema is authoritative, and the server validates
+  your input against it before any network call.
 - Send an \`Idempotency-Key\` on retries so one call is not recorded twice.
-- A failed call costs nothing; read the error instead of retrying blind.
-- Inputs are validated against the endpoint's JSON Schema before any network call.
+- A failed call costs nothing. Read \`error.code\` instead of retrying blind: \`422\` means the tool
+  ran and its upstream refused, \`400\` is your input, \`401\` is the key, \`429\` means wait.
+- One empty result from one endpoint does not mean the data does not exist. Try another endpoint
+  that fits before reporting a value as missing.
+- If the caller already holds a key for that provider, use theirs. Openoid adds no markup, so a
+  provider price in the catalog is what that provider charges them, never a fee of ours.
+
+## Links
+
+- Docs: ${origin}/docs, and the agent index at ${origin}/docs/llms.txt
+- Machine-readable: ${origin}/llms.txt, ${origin}/llms-full.txt, ${origin}/openapi.json
+- Skill manifest: ${origin}/.well-known/agent-skills/index.json
+- This file: ${origin}/SKILL.md. Content pages also answer with \`.md\` appended.
 `;
 }
-
 export function llmsFullTxt(db) {
   const origin = PUBLIC_ORIGIN;
   return [

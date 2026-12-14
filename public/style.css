@@ -450,6 +450,78 @@ pre .muted { color: #9aa4af; }
 .step-name { display: block; font-weight: 600; font-size: var(--t2); color: var(--ink); margin: 2px 0 4px; }
 .step-line { display: block; font-size: var(--t2); color: var(--ink-muted); line-height: 1.5; }
 
+/* ------------------------------------------------------- agent surface */
+/* Categories: the shared table rules plus fixed columns, so a row of fourteen
+   provider names truncates instead of pushing the price off the page. */
+.cat-table { table-layout: fixed; }
+.cat-table th:first-child { width: 40%; }
+.cat-table th:nth-child(2), .cat-table th:nth-child(3) { width: 17%; }
+.cat-table th:not(:first-child) { text-align: right; }
+.cat-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.cat-table td:last-child { color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Blog: a ruled list. Below 760 px the date is a line above the title, above it a column. */
+.post-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line-strong); }
+.post-item { padding: var(--s4) 0; border-bottom: 1px solid var(--line); }
+.post-date { display: block; font-size: var(--t1); line-height: 16px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.post-title { display: block; margin: 2px 0 0; font: 600 var(--t4)/26px var(--sans); letter-spacing: -.01em; color: var(--ink); }
+.post-item:hover .post-title { color: var(--accent); }
+.post-excerpt { margin: 4px 0 0; font-size: var(--t2); line-height: 20px; max-height: 40px; overflow: hidden; color: var(--ink-muted); }
+.post-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: var(--t1); line-height: 16px; color: var(--ink-muted); }
+
+/* Docs: one column by default, the sidebar a scroller. 900 px adds the sidebar column,
+   1100 px the TOC. The article reuses .prose; only its heading rhythm is local. */
+.doc-layout { display: grid; gap: var(--s5); }
+.doc-layout > * { min-width: 0; }
+.doc { max-width: 68ch; }
+.doc h2 { margin-top: var(--s6); }
+.doc-meta { font-size: var(--t2); color: var(--ink-muted); margin: var(--s1) 0 0; }
+.doc-side { display: flex; gap: var(--s4); overflow-x: auto; border-bottom: 1px solid var(--line); padding-bottom: var(--s2); }
+.doc-side a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; padding: 4px 0 4px 10px; border-left: 2px solid transparent; font-size: var(--t2); color: var(--ink-muted); }
+.doc-side a:hover { color: var(--ink); }
+.doc-side a.on { color: var(--ink); border-left-color: var(--accent); }
+.doc-toc { display: none; font-size: var(--t1); line-height: 1.5; }
+.doc-toc a { display: block; padding: 2px 0; color: var(--ink-muted); }
+.doc-toc a:hover, .doc-toc a.on { color: var(--ink); }
+.doc-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--line); font-size: var(--t2); }
+.doc-nav > :last-child { text-align: right; }
+.doc-cards { display: grid; gap: var(--s4); }
+.doc-card { display: block; padding: 20px; border: 1px solid var(--line); border-radius: var(--r2); background: var(--raised); color: var(--ink); }
+.doc-card:hover { border-color: var(--line-strong); color: var(--ink); text-decoration: none; }
+.doc-card h2 { font-size: var(--t3); line-height: 22px; margin: 0 0 4px; }
+.doc-card p { margin: 0; font-size: var(--t2); line-height: 1.5; color: var(--ink-muted); }
+
+/* Brand: the lockup, the palette, the scale. The chip is the swatch's first child, so
+   the colour travels inline and the label stays on the page background. */
+.brand-mark { display: flex; align-items: center; gap: var(--s4); padding: 32px; border: 1px solid var(--line); border-radius: var(--r2); background: var(--raised); }
+.brand-mark .mark, .brand-mark svg { width: 64px; height: 64px; }
+.brand-mark .brand-name { font-size: var(--t5); font-weight: 600; letter-spacing: -.02em; }
+.swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin: 0; padding: 0; list-style: none; }
+.swatch { font-size: var(--t1); line-height: 16px; color: var(--ink-muted); }
+.swatch > * { display: block; }
+.swatch > :first-child { height: 56px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: var(--r1); }
+.swatch code { font: 400 var(--t1)/16px var(--mono); }
+.type-scale { margin: var(--s4) 0 0; padding: 0; }
+.type-scale > * { display: grid; grid-template-columns: 88px 64px minmax(0, 1fr); gap: var(--s3); align-items: baseline; padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.type-scale > :first-child { border-top: 1px solid var(--line); }
+.type-scale > * > :nth-child(-n+2) { font: 400 var(--t1)/16px var(--mono); color: var(--ink-muted); }
+.type-scale > * > :last-child { min-width: 0; overflow: hidden; }
+
+@media (min-width: 760px) {
+  .post-item { display: grid; grid-template-columns: 120px minmax(0, 1fr); column-gap: var(--s4); }
+  .post-item > *:not(:first-child) { grid-column: 2; }
+  .doc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 900px) {
+  .doc-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 48px; align-items: start; }
+  .doc-layout > .prose, .doc-layout > .doc-nav { grid-column: 2; }
+  .doc-side { position: sticky; top: 80px; display: block; overflow: visible; border-bottom: 0; padding: 0; }
+}
+@media (min-width: 1100px) {
+  .doc-layout { grid-template-columns: 220px minmax(0, 1fr) 200px; }
+  .doc-toc { display: block; position: sticky; top: 80px; }
+}
+
 footer { border-top: 1px solid var(--line); margin-top: var(--s7); }
 footer::before { content: none; }
 .foot-inner {
@@ -505,7 +577,7 @@ footer::before { content: none; }
   /* The bar keeps the two links that lead somewhere new and drops the two that repeat
      the footer: brand + Catalog + Docs + Sign in + Night is what fits at 390 px. */
   .gh-link { display: none; }
-  header nav a[data-nav="publish"], header nav a[data-nav="about"] { display: none; }
+  header nav a[data-nav="blog"], header nav a[data-nav="publish"], header nav a[data-nav="about"] { display: none; }
   .header-right { gap: var(--s2); }
   .top-inner { gap: var(--s3); }
 }
