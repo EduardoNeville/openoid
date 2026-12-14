@@ -319,7 +319,9 @@ export function stats(db) {
     endpoint_count: endpoints,
     provider_count: providers,
     category_count: db.prepare('select count(*) c from categories').get().c,
-    free_endpoints: db.prepare('select count(*) c from endpoints where price_micros = 0').get().c,
+    // Same rule as rowToEndpoint's `free`, over the live catalog: a $0 row is
+    // free only when it is a fixed zero, not a quote, metered or starting_at.
+    free_endpoints: db.prepare("select count(*) c from endpoints where coalesce(retired, 0) = 0 and price_micros = 0 and coalesce(price_type, 'fixed') = 'fixed'").get().c,
     runs_24h: r.c,
     volume_24h_micros: r.v,
     runs_total: total,
