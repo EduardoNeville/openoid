@@ -26,8 +26,9 @@ async function jsonDoc(url, accept = 'application/json') {
 }
 
 // oEmbed is only trustworthy if the URL belongs to the provider and the payload
-// actually carries a title or thumbnail. TikTok now omits both, so an invented
-// video id produced a byte-identical "success" to a real one.
+// carries something the provider actually served: YouTube and Vimeo send a title
+// and thumbnail, TikTok now sends only an embed html and player id. A payload
+// with none of the three is a deleted video, not a success.
 const numOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
 
 const oembed = async (endpoint, { url }, allowedHosts, providerLabel) => {
@@ -42,8 +43,8 @@ const oembed = async (endpoint, { url }, allowedHosts, providerLabel) => {
     throw new ToolError('invalid_input', `${providerLabel}: ${host} is not a ${providerLabel} host`);
   }
   const d = await jsonDoc(`${endpoint}${encodeURIComponent(trimmed)}&format=json`);
-  if (!d || (!d.title && !d.thumbnail_url)) {
-    throw new ToolError('not_found', `${providerLabel}: no embeddable video at that URL (title and thumbnail are both absent)`);
+  if (!d || (!d.title && !d.thumbnail_url && !d.html)) {
+    throw new ToolError('not_found', `${providerLabel}: no embeddable video at that URL (the payload carries no title, thumbnail or embed html)`);
   }
   return {
     url: trimmed,
@@ -51,6 +52,7 @@ const oembed = async (endpoint, { url }, allowedHosts, providerLabel) => {
     author: d.author_name ?? null,
     author_url: d.author_url ?? null,
     thumbnail: d.thumbnail_url ?? null,
+    html: d.html ?? null,
     width: numOrNull(d.width),
     height: numOrNull(d.height),
     provider: d.provider_name ?? null,
@@ -59,7 +61,7 @@ const oembed = async (endpoint, { url }, allowedHosts, providerLabel) => {
 
 export const SOCIAL_PROVIDERS = [
   { id: 'youtube', name: 'YouTube', description: 'Public video metadata and channel uploads through oEmbed and the channel RSS feed. No key, no quota.', url: 'https://www.youtube.com', docs_url: 'https://oembed.com' },
-  { id: 'tiktok', name: 'TikTok', description: 'Public video metadata through TikTok oEmbed: title, author, thumbnail. No key required.', url: 'https://www.tiktok.com', docs_url: 'https://oembed.com' },
+  { id: 'tiktok', name: 'TikTok', description: 'Public TikTok video embed HTML, dimensions and player id through oEmbed. No key required.', url: 'https://www.tiktok.com', docs_url: 'https://oembed.com' },
   { id: 'vimeo', name: 'Vimeo', description: 'Public video metadata through Vimeo oEmbed. No key required.', url: 'https://vimeo.com', docs_url: 'https://developer.vimeo.com/api/oembed' },
   { id: 'dailymotion', name: 'Dailymotion', description: 'Public video catalogue and search from the Dailymotion open API. No key required.', url: 'https://www.dailymotion.com', docs_url: 'https://developers.dailymotion.com' },
   { id: 'mastodon', name: 'Mastodon', description: 'Public timelines from any Mastodon instance by tag or account. No key required.', url: 'https://joinmastodon.org', docs_url: 'https://docs.joinmastodon.org/methods/timelines/' },
@@ -80,7 +82,7 @@ export const SOCIAL_ENDPOINTS = [
     input: { ...base, type: 'object', required: ['channel_id'], properties: { channel_id: { type: 'string', pattern: '^UC[A-Za-z0-9_-]{20,24}$', example: 'UCBa659QWEk1AI4Tg--mrJ2A', description: 'Channel id beginning with UC' } } },
   },
   {
-    id: 'tiktok--oembed', provider: 'tiktok', name: 'Video Embed', description: 'Title, author and thumbnail for one public TikTok video URL.', price_micros: 0, category: 'social-media', tags: ['free', 'no-markup', 'video'],
+    id: 'tiktok--oembed', provider: 'tiktok', name: 'Video Embed', description: 'Embed HTML and player dimensions for one public TikTok video URL. TikTok no longer returns a title or thumbnail.', price_micros: 0, category: 'social-media', tags: ['free', 'no-markup', 'video'],
     handler: 'tiktok--oembed',
     input: { ...base, type: 'object', required: ['url'], properties: { url: { type: 'string', format: 'uri', example: 'https://www.tiktok.com/@scout2015/video/6718335390845095173', description: 'Public TikTok video URL' } } },
   },
@@ -143,6 +145,16 @@ export const SOCIAL_HANDLERS = {
   },
 
   async 'tiktok--oembed'(input) {
+    // TikTok fabricates a player for any id and returns no title, author or
+    // thumbnail, so the URL is the only existence check: a real video lives at
+    // /@user/video/<17-19 digit snowflake>.
+    const url = String(input.url).trim();
+    if (!/^https?:\/\/(?:www\.)?tiktok\.com\/@[^/?#]+\/video\//.test(url)) {
+      throw new ToolError('invalid_input', 'TikTok: url must be a https://www.tiktok.com/@user/video/<id> URL');
+    }
+    if (!/\/video\/\d{17,19}(?:[?#]|$)/.test(url)) {
+      throw new ToolError('not_found', 'TikTok: no video with that id (TikTok video ids are 17-19 digits)');
+    }
     return oembed('https://www.tiktok.com/oembed?url=', input, ['tiktok.com'], 'TikTok');
   },
 
