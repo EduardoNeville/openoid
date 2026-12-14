@@ -56,7 +56,9 @@ export const PROVIDER_CONFIG = {
     docs_url: 'https://litescrape.com/docs',
     path_rewrite: { add_prefix: '/api' },
   },
-  // 130 endpoints — free hosts never read a key; Pro is pro-api.llama.fi + x-api-key
+  // 130 endpoints — free hosts never read a key; Pro is pro-api.llama.fi + x-api-key.
+  // The catalog carries the Pro paths, so each row's free host and path are
+  // decided per endpoint in data/providers.curation.json.
   defillama: {
     base_url: 'https://api.llama.fi',
     auth: { in: 'none' },
@@ -82,12 +84,10 @@ export const PROVIDER_CONFIG = {
     auth: { in: 'query', name: 'token', env: 'APIFY_TOKEN' },
     docs_url: 'https://docs.apify.com/api/v2',
   },
-  // 57 endpoints — x402 pay-per-call only, no security scheme in its OpenAPI
-  'api.kadec0.xyz': {
-    base_url: 'https://api.kadec0.xyz',
-    auth: { in: 'none' },
-    docs_url: 'https://api.kadec0.xyz/openapi.json',
-  },
+  // api.kadec0.xyz is absent on purpose: all 57 routes answer an x402 payment
+  // challenge, so no route is free and there is no key scheme to configure. Its
+  // catalog rows are retired by data/providers.curation.json and it resolves to
+  // DEFAULT_PROVIDER_CONFIG, which cannot run.
   // 7 curated endpoints — public SEC disclosure API, no credential; the
   // stdio MCP server proxies the same routes (docs/mcp.md in that repo).
   mobyrick: {
