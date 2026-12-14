@@ -1,10 +1,11 @@
 #!/bin/sh
-# Seed the harvested catalog on first boot, then hand off to the app.
+# Load the catalog the image ships with, then hand off to the app.
 #
-# The database lives on the openoid-data volume. If it is missing, empty, or
-# has no live harvested endpoints (for example after an interrupted first
-# boot), load data/catalog.json before starting the server. The ingest is
-# idempotent and never touches the native endpoints.
+# The database lives on the openoid-data volume. The ingest is idempotent and
+# never touches the native endpoints, so it runs on every boot: a new image's
+# catalog (retirements, price and host changes) has to reach an existing volume,
+# not only a fresh one. A failed ingest must not take the site down: serve what
+# the volume already has.
 set -eu
 
 DB="${OPENOID_DB:-data/openoid.db}"
@@ -12,29 +13,9 @@ CATALOG="data/catalog.json"
 
 mkdir -p "$(dirname "$DB")"
 
-harvested=0
-if [ -f "$DB" ]; then
-  harvested="$(node --input-type=module -e '
-import { DatabaseSync } from "node:sqlite";
-let db;
-try {
-  db = new DatabaseSync(process.argv[1]);
-  const row = db.prepare("select count(*) as n from endpoints where source = ? and coalesce(retired, 0) = 0").get("monid-odp");
-  process.stdout.write(String(row?.n ?? 0));
-} catch {
-  process.stdout.write("0");
-} finally {
-  try { db?.close(); } catch {}
-}
-' "$DB" 2>/dev/null || true)"
-  case "$harvested" in
-    ''|*[!0-9]*) harvested=0 ;;
-  esac
-fi
-
-if [ "$harvested" -eq 0 ]; then
-  echo "openoid: no harvested endpoints in $DB, loading $CATALOG"
-  node src/ingest.mjs "$CATALOG"
+if [ -f "$CATALOG" ]; then
+  echo "openoid: loading $CATALOG into $DB"
+  node src/ingest.mjs "$CATALOG" || echo "openoid: ingest failed, serving the catalog already in $DB"
 fi
 
 exec node src/server.mjs
