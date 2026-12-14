@@ -32,6 +32,11 @@ core.seed(seeded);
 const seededStats = core.stats(seeded);
 assert.equal(seededStats.free_endpoints, core.listEndpoints(seeded).filter((e) => e.free).length, 'seeded catalog agrees with its own free flag');
 
+// A provider counts only while it has a live endpoint: a retired-only provider is
+// not a provider you can call, and the listing already drops it.
+assert.equal(core.stats(db).provider_count, 1, 'only the provider with a live endpoint counts');
+assert.equal(core.stats(seeded).provider_count, new Set(core.listEndpoints(seeded).map((e) => e.provider_id)).size, 'seeded provider count agrees with the listing');
+
 console.log(`stats ok - ${live.length} fixture rows, ${free.length} free, seeded catalog ${seededStats.free_endpoints} free of ${seededStats.endpoint_count}`);
 db.close();
 seeded.close();

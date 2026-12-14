@@ -40,6 +40,24 @@ assert.equal(active.length, 74, '74 are served by a free host');
 assert.equal(retired.length, 56, '56 Pro-only or unserved paths are retired');
 assert.equal(core.discover(db, { provider: 'defillama', limit: 1 }).total, 74, 'retired rows are not advertised');
 
+// The split is derived from the curation data, so a re-harvest that adds or drops
+// a DefiLlama path does not turn a correct build red.
+const curated = DEFILLAMA.hosts.reduce((n, h) => n + h.paths.length, 0);
+assert.equal(active.length, curated, 'every curated path is routed');
+assert.equal(retired.length, defillama.length - curated, 'everything else is retired');
+
+// A retired row is a tombstone, not a hidden tool: it still resolves (run history
+// and page links) but it cannot be inspected as a live endpoint or run at all.
+const tombstone = retired[0];
+const inspected = core.inspect(db, tombstone.id);
+assert.equal(inspected.retired, true, 'a retired row is marked retired');
+assert.equal(core.inspect(db, active[0].id).retired, false, 'a live row is not');
+await assert.rejects(
+  () => core.run(db, { accountId: 'nobody', endpointId: tombstone.id, input: {} }),
+  (err) => err instanceof core.RunError && err.status === 404 && err.code === 'endpoint_not_found',
+  'running a retired endpoint is a 404, not a wasted call'
+);
+
 // Every runnable row is $0 fixed and pinned to a free host that serves its path.
 for (const row of active) {
   const spec = JSON.parse(row.spec);

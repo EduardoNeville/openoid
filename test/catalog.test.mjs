@@ -174,13 +174,13 @@ assert.equal(clamped.items.length, 200, 'clamped response carries 200 items');
 assert.equal(clamped.total, total, 'clamped total is unchanged');
 
 // ---------------------------------------------------------------- 5. filters
-const topCategory = db.prepare('select category, count(*) c from endpoints group by category order by c desc limit 1').get();
+const topCategory = db.prepare('select category, count(*) c from endpoints where coalesce(retired,0) = 0 group by category order by c desc limit 1').get();
 const categoryResult = core.discover(db, { category: topCategory.category, limit: 200 });
 assert.ok(categoryResult.items.length > 0, 'category filter returns rows');
 assert.ok(categoryResult.items.every((e) => e.category === topCategory.category), 'category filter leaks another category');
 assert.equal(categoryResult.total, topCategory.c, 'category filter total matches the row count');
 
-const topProvider = db.prepare('select provider_id, count(*) c from endpoints group by provider_id order by c desc limit 1').get();
+const topProvider = db.prepare('select provider_id, count(*) c from endpoints where coalesce(retired,0) = 0 group by provider_id order by c desc limit 1').get();
 const providerResult = core.discover(db, { provider: topProvider.provider_id, limit: 200 });
 assert.ok(providerResult.items.length > 0, 'provider filter returns rows');
 assert.ok(providerResult.items.every((e) => e.provider_id === topProvider.provider_id), 'provider filter leaks another provider');

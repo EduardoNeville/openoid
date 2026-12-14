@@ -281,7 +281,11 @@ function publicProviders() {
       byok_available: byok,
       endpoints: eps.length <= 50 ? eps.map((e) => e.id) : undefined,
     };
-  }).sort((a, b) => b.endpoint_count - a.endpoint_count);
+  })
+    // A provider whose every endpoint is retired is not a provider you can call:
+    // listing it with endpoint_count 0 advertises a catalog that is not there.
+    .filter((p) => p.endpoint_count > 0)
+    .sort((a, b) => b.endpoint_count - a.endpoint_count);
 }
 
 // openapi(), llmsTxt() and skillMd() live in docs.mjs so they can be checked off-socket.
@@ -301,13 +305,16 @@ async function handleApi(req, res, url) {
     const rows = db.prepare(`
       select c.id, c.name, c.description, count(e.id) as endpoint_count,
              min(nullif(e.price_micros, 0)) as from_micros
-      from categories c left join endpoints e on e.category = c.id
+      from categories c left join endpoints e on e.category = c.id and coalesce(e.retired, 0) = 0
       group by c.id having endpoint_count > 0 order by endpoint_count desc`).all();
     return send(res, 200, { count: rows.length, items: rows });
   }
   if (p.startsWith('/public/v1/endpoints/') && method === 'GET') {
     const e = core.inspect(db, decodeURIComponent(p.slice('/public/v1/endpoints/'.length)));
-    return e ? send(res, 200, e) : fail(res, 404, 'endpoint_not_found', 'no such endpoint');
+    // A retired row is not in the catalog anyone can call; the id still resolves
+    // in run history and the page templates, not here.
+    if (!e || e.retired) return fail(res, 404, 'endpoint_not_found', 'no such endpoint');
+    return send(res, 200, e);
   }
 
   if (p === '/v1/keys' && method === 'POST') {
@@ -436,7 +443,8 @@ async function handleApi(req, res, url) {
   if (p === '/v1/inspect' && method === 'POST') {
     const body = await readJson(req);
     const e = core.inspect(db, body.endpoint);
-    return e ? send(res, 200, e) : fail(res, 404, 'endpoint_not_found', `no endpoint ${body.endpoint}`);
+    if (!e || e.retired) return fail(res, 404, 'endpoint_not_found', `no endpoint ${body.endpoint}`);
+    return send(res, 200, e);
   }
 
   if (p === '/v1/run' && method === 'POST') {
@@ -560,7 +568,7 @@ function entityMeta(path) {
   if (m[1] === 'p') {
     const prov = core.providerMap(db)[id];
     if (!prov) return null;
-    const count = db.prepare('select count(*) c from endpoints where provider_id = ?').get(id).c;
+    const count = db.prepare('select count(*) c from endpoints where provider_id = ? and coalesce(retired,0) = 0').get(id).c;
     return {
       title: clipped(`${prov.name} · Openoid`, 60),
       description: clipped(prov.description || `${count} endpoints from ${prov.name} in the Openoid catalog.`, 155),
@@ -570,7 +578,7 @@ function entityMeta(path) {
   }
   const cat = db.prepare('select id, name, description from categories where id = ?').get(id);
   if (!cat) return null;
-  const count = db.prepare('select count(*) c from endpoints where category = ?').get(id).c;
+  const count = db.prepare('select count(*) c from endpoints where category = ? and coalesce(retired,0) = 0').get(id).c;
   return {
     title: clipped(`${cat.name} · Openoid`, 60),
     description: clipped(cat.description || `${count} endpoints in ${cat.name}.`, 155),
