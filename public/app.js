@@ -529,7 +529,17 @@ async function viewBrowse(mode, id, params) {
   </div>`;
 
   let header;
-  if (mode === 'marketplace') {
+  if (mode === 'marketplace' && q) {
+    // Searching from the home page used to keep the whole marketing hero above the
+    // results, so the first row sat below the fold and the top said nothing about the
+    // search. A query gets a compact head instead: where you are, what you asked, and
+    // the field to change it.
+    header = `<header class="page-head">
+      <div class="eyebrow"><a href="/">Catalog</a> / search <span class="query">“${esc(q)}”</span></div>
+      <h1 class="page-title">${total ? `${num(total)} endpoint${total === 1 ? '' : 's'} for “${esc(q)}”` : `Nothing for “${esc(q)}”`}</h1>
+      ${search}
+    </header>`;
+  } else if (mode === 'marketplace') {
     header = landing(search, {
       endpoints: Number(figures?.endpoint_count) || total,
       providers: Number(figures?.provider_count) || provItems.length,
@@ -542,7 +552,7 @@ async function viewBrowse(mode, id, params) {
     const floor = cat?.from_micros;
     const priceLine = floor ? `from <span class="mono">${money(floor)}</span> per call` : 'free to run';
     header = `<header class="page-head">
-      <div class="eyebrow"><a href="/">Catalog</a> / subject</div>
+      <div class="eyebrow"><a href="/">Catalog</a> / ${groupOf(id) ? `${esc(groupOf(id).name)} / ` : ''}${esc(cat?.name || id)}${q ? ` / <span class="query">“${esc(q)}”</span>` : ''}</div>
       <h1 class="page-title">${esc(cat?.name || id)}</h1>
       ${catDesc ? `<p class="lede">${esc(catDesc)}</p>` : ''}
       <div class="mini-stats">
@@ -558,7 +568,7 @@ async function viewBrowse(mode, id, params) {
     const provDesc = summary(prov?.description, 280);
     const provMore = descriptionMore(prov?.description, provDesc);
     header = `<header class="page-head">
-      <div class="eyebrow"><a href="/">Catalog</a> / provider</div>
+      <div class="eyebrow"><a href="/">Catalog</a> / ${esc(prov?.name || provider)}${q ? ` / <span class="query">“${esc(q)}”</span>` : ''}</div>
       <h1 class="page-title">${esc(prov?.name || provider)}</h1>
       <p class="lede">${esc(provDesc)}</p>
       ${badges ? `<div class="badge-row">${badges}</div>` : ''}
