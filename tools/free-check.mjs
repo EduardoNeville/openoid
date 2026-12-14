@@ -1,4 +1,5 @@
 import { ALL_FREE_ENDPOINTS as FREE_ENDPOINTS, ALL_FREE_HANDLERS as FREE_HANDLERS } from '../src/free-registry.mjs';
+import { validateInput } from '../src/core.mjs';
 
 async function runCheck() {
   const results = [];
@@ -14,15 +15,23 @@ async function runCheck() {
       continue;
     }
 
-    // Build minimal valid input based on schema
-    const input = buildTestInput(ep.input);
+    // Build minimal input, then run it through the same validator the gateway
+    // uses: input the API would reject never proves the endpoint works.
+    const validation = validateInput(ep.input_schema, buildTestInput(ep.input));
+    if (!validation.ok) {
+      const error = `invalid test input: ${validation.issues.map((i) => `${i.path} ${i.message}`).join('; ')}`;
+      results.push({ id: ep.id, ok: false, bytes: 0, ms: 0, error });
+      failCount++;
+      continue;
+    }
+
     const start = Date.now();
     let ok = false;
     let bytes = 0;
     let error = '';
 
     try {
-      const result = await handler(input);
+      const result = await handler(validation.value);
       const text = JSON.stringify(result);
       bytes = Buffer.byteLength(text, 'utf8');
       ok = true;
@@ -110,9 +119,15 @@ function buildTestInput(schema) {
           input[key] = 'test';
         }
         break;
-      case 'integer':
-        input[key] = spec.minimum || 1;
+      case 'number':
+      case 'integer': {
+        // A real number inside the declared bounds. A string here is what made
+        // openmeteo--forecast answer 400 upstream.
+        const low = spec.minimum ?? 0;
+        const high = spec.maximum ?? low;
+        input[key] = Math.min(Math.max(0, low), high);
         break;
+      }
       case 'boolean':
         input[key] = true;
         break;
@@ -123,7 +138,11 @@ function buildTestInput(schema) {
   return input;
 }
 
-runCheck().catch(err => {
-  console.error('Fatal error:', err);
-  process.exit(1);
-});
+export { buildTestInput };
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  runCheck().catch(err => {
+    console.error('Fatal error:', err);
+    process.exit(1);
+  });
+}
