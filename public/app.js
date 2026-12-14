@@ -613,8 +613,11 @@ async function viewBrowse(mode, id, params) {
     : '';
 
   const appliedHtml = applied.length ? `<div class="applied" role="group" aria-label="Applied filters">${applied.map(([k, label, h]) => `<button class="applied-chip" type="button" data-clear="${k}" data-href="${esc(h)}">${esc(label)} ×</button>`).join('')}<button class="applied-clear" type="button" data-href="/">Clear all</button></div>` : '';
+  // The group sits in .crumb-mid: on a narrow screen the breadcrumb has ~140px and
+  // truncating from the right would cut the destination, which is the one part worth
+  // keeping. Below 700px the middle goes and the crumb gets its own row.
   const crumb = mode === 'category'
-    ? `<a href="/">Catalog</a> / ${groupOf(id) ? `${esc(groupOf(id).name)} / ` : ''}${esc(cat?.name || id)}${q ? ` / <span class="query">“${esc(q)}”</span>` : ''}`
+    ? `<a href="/">Catalog</a> / ${groupOf(id) ? `<span class="crumb-mid">${esc(groupOf(id).name)} / </span>` : ''}${esc(cat?.name || id)}${q ? ` / <span class="query">“${esc(q)}”</span>` : ''}`
     : mode === 'provider'
     ? `<a href="/">Catalog</a> / ${esc(prov?.name || provider)}${q ? ` / <span class="query">“${esc(q)}”</span>` : ''}`
     : `<a href="/">Catalog</a>${provider ? ` / ${esc(prov?.name || provider)}` : ''}${q ? ` / search <span class="query">“${esc(q)}”</span>` : ''}`;

@@ -140,7 +140,7 @@ html[data-hidden] .pulse { animation-play-state: paused; }
 .gh-link:hover { color: var(--ink); background: var(--subtle); }
 button.palette-open { background: var(--raised); color: var(--ink); border-color: var(--line-strong); padding: 0 10px; }
 button.palette-open:hover { background: var(--subtle); }
-.palette-open kbd { font: 400 11px/1 var(--mono); color: var(--ink-muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+.palette-open kbd { font: 400 11px/16px var(--mono); color: var(--ink-muted); border: 1px solid var(--line); border-radius: 3px; padding: 2px 5px; }
 
 main {
   width: 100%; max-width: var(--w-page); margin: 0 auto;
@@ -239,7 +239,7 @@ button.ghost:hover, .landing-btn:not(.primary):hover { background: var(--subtle)
 .search button { height: 32px; padding: 0 12px; }
 
 /* ------------------------------------------------------------------ filters */
-.chip { height: 28px; padding: 0 8px; font-size: var(--t2); color: var(--ink-muted); background: var(--raised); border: 1px solid var(--line); }
+.chip { height: 28px; padding: 0 10px; font-size: var(--t2); color: var(--ink-muted); background: var(--raised); border: 1px solid var(--line); }
 .chip:hover { color: var(--ink); background: var(--subtle); border-color: var(--line-strong); }
 .chip.on { background: var(--accent); border-color: var(--accent); color: var(--page); }
 .chip .filter-count { color: inherit; opacity: .75; }
@@ -250,13 +250,14 @@ button.ghost:hover, .landing-btn:not(.primary):hover { background: var(--subtle)
   background: var(--page); border-bottom: 1px solid var(--line);
 }
 .crumb { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t1); color: var(--ink-muted); }
+.crumb-mid { display: inline; }
 .crumb a { color: var(--ink-muted); }
 .crumb a:hover { color: var(--ink); }
-.filter-row { display: flex; align-items: center; gap: 6px; flex: none; }
+.filter-row { display: flex; align-items: center; gap: var(--s2); flex: none; }
 .filter-open { display: none; }
 .filter-count { font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
 .filter-menu { position: relative; }
-.filter-menu summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r1); background: var(--raised); color: var(--ink-muted); font-size: var(--t2); white-space: nowrap; cursor: pointer; }
+.filter-menu summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r1); background: var(--raised); color: var(--ink-muted); font-size: var(--t2); white-space: nowrap; cursor: pointer; }
 .filter-menu summary::-webkit-details-marker { display: none; }
 .filter-menu summary::after { content: "▾"; font-size: 10px; }
 .filter-menu[open] summary { color: var(--ink); border-color: var(--line-strong); }
@@ -265,8 +266,8 @@ button.ghost:hover, .landing-btn:not(.primary):hover { background: var(--subtle)
 .filter-opt:hover { background: var(--subtle); }
 .filter-opt input { margin: 0; accent-color: var(--accent); }
 .filter-opt .filter-count { margin-left: auto; text-align: right; }
-.applied { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--s4); overflow-x: auto; }
-.applied-chip, .applied-clear { flex: none; height: 26px; padding: 0 8px; font-size: var(--t1); white-space: nowrap; }
+.applied { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s4); overflow-x: auto; }
+.applied-chip, .applied-clear { flex: none; height: 26px; padding: 0 10px; font-size: var(--t1); white-space: nowrap; }
 .applied-chip { background: var(--raised); color: var(--ink); border: 1px solid var(--line); }
 .applied-chip:hover { background: var(--subtle); }
 .applied-clear { background: transparent; color: var(--accent); }
@@ -305,7 +306,7 @@ button.ghost:hover, .landing-btn:not(.primary):hover { background: var(--subtle)
 .card-prov a:hover { color: var(--ink); text-decoration: none; }
 .card-meta {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);
-  margin-top: 3px; font-size: var(--t1); line-height: 16px; color: var(--ink-muted);
+  margin-top: 5px; font-size: var(--t1); line-height: 16px; color: var(--ink-muted);
 }
 .card-meta .sep { color: var(--line-strong); }
 .card-meta .cat-link { color: var(--ink-muted); }
@@ -319,7 +320,7 @@ button.ghost:hover, .landing-btn:not(.primary):hover { background: var(--subtle)
 .tag::before, .tag::after { content: none; }
 .badge {
   display: inline-block; font-size: 11px; line-height: 15px; font-weight: 500;
-  padding: 1px 6px; border-radius: 3px; background: var(--subtle); color: var(--ink-muted);
+  padding: 2px 6px; border-radius: 3px; background: var(--subtle); color: var(--ink-muted);
 }
 .badge-mono { font-family: var(--mono); }
 .badge.conn { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
@@ -547,6 +548,11 @@ footer::before { content: none; }
   .step + .step { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; }
 }
 @media (max-width: 700px) {
+  /* Two rows: the crumb gets the full width instead of being ellipsised to ~140px, and
+     the group segment drops out so what remains is where you are. */
+  .catalog-bar { height: auto; flex-wrap: wrap; row-gap: 6px; padding-block: 6px; }
+  .crumb { flex: 1 1 100%; }
+  .crumb-mid { display: none; }
     .gh-link { display: none; }
   header nav a[data-nav="blog"], header nav a[data-nav="publish"], header nav a[data-nav="about"] { display: none; }
   .header-right { gap: var(--s1); }
@@ -600,7 +606,7 @@ footer::before { content: none; }
 /* ------------------------------------------------------- catalog navigation */
 /* Nav mega-menu, catalog rail, set-up line and the Cmd+K palette. The names are
    the contract in docs/design/17-catalog-navigation-and-docs.md. */
-.nav-catalog { background: transparent; color: var(--ink-muted); border-color: transparent; padding: 0 8px; }
+.nav-catalog { background: transparent; color: var(--ink-muted); border-color: transparent; padding: 6px 8px; }
 .nav-catalog:hover, .nav-catalog[aria-expanded="true"] { background: var(--subtle); color: var(--ink); }
 .megamenu { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--s4) var(--s5); padding: var(--s5) var(--gutter); background: var(--raised); border-bottom: 1px solid var(--line); max-height: calc(100vh - 56px); overflow-y: auto; }
 .megamenu[hidden], .megamenu:not([data-open]) { display: none; }
@@ -611,23 +617,28 @@ footer::before { content: none; }
 .megamenu-subjects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px var(--s3); align-content: start; }
 .megamenu-subjects a { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); padding: 6px 8px; border-radius: var(--r1); color: var(--ink-muted); font-size: var(--t2); line-height: 18px; }
 .megamenu-subjects a:hover { color: var(--ink); background: var(--subtle); text-decoration: none; }
-.megamenu-subjects a span { color: var(--ink-muted); font-family: var(--mono); font-size: var(--t1); font-variant-numeric: tabular-nums; text-align: right; }
+.megamenu-subjects a span { flex: none; color: var(--ink-muted); font-family: var(--mono); font-size: var(--t1); font-variant-numeric: tabular-nums; text-align: right; }
 .megamenu-all { grid-column: 1 / -1; font-size: var(--t2); }
 
-.catalog-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: var(--s6); align-items: start; }
+/* 256px with a 40px count column and a 4px gap, measured against the longest name in
+   the taxonomy: "Company Search & Enrichment" needs 179px and gets 184. At 248/44/6 it
+   had 169 and was silently ellipsised - the widest label in the rail was being cut. */
+.catalog-layout { display: grid; grid-template-columns: 256px minmax(0, 1fr); gap: var(--s6); align-items: start; }
 .catalog-main { min-width: 0; }
-.rail { position: sticky; top: 100px; max-height: calc(100vh - 108px); overflow-y: auto; border-right: 1px solid var(--line); mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 24px), transparent); -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 24px), transparent); }
+/* padding-right, not just the border: without it the counts sat flush against the
+   rail's right rule, which read as text about to fall off the edge. */
+.rail { position: sticky; top: 100px; max-height: calc(100vh - 108px); overflow-y: auto; padding-right: 12px; border-right: 1px solid var(--line); mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 24px), transparent); -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 24px), transparent); }
 .rail-indicator { position: absolute; left: 0; top: 0; width: 2px; height: 26px; z-index: 3; display: none; background: var(--accent); pointer-events: none; transition: transform var(--t-quick) var(--ease-house); }
 .rail[data-ind] .rail-indicator { display: block; }
 .rail[data-ind] .rail-group a.on { border-left-color: transparent; }
 .rail-group { position: relative; padding: 8px 0; }
 .rail-group::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--line); transform-origin: left; }
 .rail-group summary, .rail-group a {
-  display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 4px;
   align-items: baseline; font-size: var(--t2); line-height: 18px; color: var(--ink-muted);
 }
 .rail-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rail-group summary { position: sticky; top: 0; z-index: 1; background: var(--page); list-style: none; padding: 4px 0 4px 16px; font-weight: 500; cursor: pointer; }
+.rail-group summary { position: sticky; top: 0; z-index: 1; background: var(--page); list-style: none; padding: 7px 0 7px 16px; font-weight: 500; cursor: pointer; }
 .rail-group summary::-webkit-details-marker { display: none; }
 .rail-group summary::before {
   content: ""; position: absolute; left: 4px; top: 50%; margin-top: -3px;
@@ -636,7 +647,7 @@ footer::before { content: none; }
 }
 .rail-group[open] summary::before { transform: rotate(90deg); }
 .rail-count { font: 400 var(--t1)/16px var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
-.rail-group a { padding: 4px 0 4px 14px; border-left: 2px solid transparent; border-radius: var(--r1); }
+.rail-group a { padding: 6px 0 6px 14px; border-left: 2px solid transparent; border-radius: var(--r1); }
 .rail-group a:hover { color: var(--ink); text-decoration: none; }
 .rail-group a.on { color: var(--ink); border-left-color: var(--accent); background: var(--subtle); }
 .rail-chips { display: none; }
@@ -650,6 +661,8 @@ footer::before { content: none; }
   font: 400 var(--t2)/1.4 var(--mono); color: var(--ink);
 }
 .setup-cmd { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Below 640px the command wraps instead of being cut: it is the one string on the page
+   a reader is meant to copy, so half of it is worse than a second line. */
 .setup-line b { color: var(--ink); font-weight: 500; }
 .setup-line button { flex: none; height: 26px; padding: 0 8px; }
 
@@ -695,5 +708,5 @@ dialog.palette::backdrop { background: rgb(0 0 0 / .35); }
 }
 @media (max-width: 639px) {
   .setup-line { flex-direction: column; align-items: flex-start; }
-  .setup-cmd { flex: none; max-width: 100%; }
+  .setup-cmd { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 }
