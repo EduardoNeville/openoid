@@ -37,11 +37,26 @@ flowchart LR
 
 | File | Purpose |
 | --- | --- |
-| `Dockerfile` | `node:24-bookworm-slim`, no build step, runs as `node`, healthcheck on `/` |
+| `Dockerfile` | Multi-stage `node:24-bookworm-slim`: a Node stage builds the Zudoku docs into `docs-site`, the runtime stage copies only `docs-site` (no `node_modules`) and runs as `node`, healthcheck on `/` |
 | `deploy/entrypoint.sh` | Refreshes `/app/data` from `/app/seed` and ingests the catalog on every boot, then `exec`s the server |
 | `deploy/docker-compose.yml` | `openoid` service, `openoid-data` volume, Traefik labels, `proxy-net`, no published ports |
 | `deploy/cloudflare-ingress.sh` | Idempotently inserts the one hostname before the `http_status:404` catch-all |
 | `.github/workflows/deploy.yml` | Builds on every PR/main push, deploys only on main push or manual dispatch |
+
+## Docs build
+
+Docs, blog and changelog are a static Zudoku build from `pages/`, `blog/` and
+`changelog/` (the `docs:build` script, with `openapi.json` generated from
+`src/docs.mjs` pre-build). CI runs `npm ci && npm run docs:build` in the `docs`
+job, verifies the routes and copies `dist` to `docs-site`; the `image` job
+downloads that `docs-site` before `docker build`. The `Dockerfile` also builds
+the docs in its own Node stage and copies only `docs-site` into the runtime
+stage, so a plain `docker build` (as the deploy workflow does) needs no
+host build step and the runtime image keeps no `node_modules`.
+
+The existing Node process serves `/docs`, `/blog` and `/changelog` from
+`/app/docs-site`. No new container, hostname or tunnel rule is required:
+`deploy/docker-compose.yml` and `deploy/cloudflare-ingress.sh` are unchanged.
 
 ## Canonical origin
 

@@ -70,14 +70,62 @@ jobs:
           OPENOID_SECRET: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         run: node test/byok.test.mjs
 
+  docs:
+    # Zudoku 0.94.1 requires Node >=22.22.0, above the app's own >=22.5 floor.
+    runs-on: [self-hosted, linux, x64, phalanx]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.0"
+
+      - name: Install docs toolchain
+        run: npm ci
+
+      - name: Build docs site
+        run: npm run docs:build
+
+      - name: Verify docs output and stage docs-site
+        run: |
+          set -eu
+          for f in \
+            dist/docs/quickstart.html dist/docs/quickstart.md \
+            dist/docs/api.html dist/docs/api.md \
+            dist/docs/api-reference.html \
+            dist/blog/two-redesigns-measured.html dist/blog/two-redesigns-measured.md \
+            dist/blog/rss.xml dist/blog/feed.xml \
+            dist/changelog/agent-surface.html dist/changelog/rss.xml \
+            dist/sitemap.xml dist/pagefind/pagefind.js dist/docs/llms.txt; do
+            test -f "$f" || { echo "missing $f"; exit 1; }
+          done
+          if find dist -name '*.map' | grep -q .; then
+            echo 'source maps were emitted'; exit 1
+          fi
+          rm -rf docs-site && cp -r dist docs-site
+          echo "docs-site: $(find docs-site -type f | wc -l) files, $(du -sh docs-site | cut -f1)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs-site
+          path: docs-site/
+          retention-days: 1
+
   image:
     # The image, not just the sources: build it, run it, and prove it serves.
+    needs: docs
     runs-on: [self-hosted, linux, x64, phalanx]
     timeout-minutes: 15
     env:
       CONTAINER: openoid-ci-${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: docs-site
+          path: docs-site
 
       - name: Build image
         run: docker build -t openoid:ci .
@@ -113,6 +161,11 @@ jobs:
 
       - name: Serves the app shell
         run: curl -fsS http://127.0.0.1:8894/ | grep -q Openoid
+
+      - name: Ships the built docs without node_modules
+        run: |
+          docker exec "$CONTAINER" test -f /app/docs-site/docs/quickstart.html
+          docker exec "$CONTAINER" test ! -d /app/node_modules
 
       - name: Cleanup
         if: always()

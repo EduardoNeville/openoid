@@ -1,7 +1,6 @@
 ---
 title: API
-description: The three POST routes, their request and response shapes, idempotent retries, and the read-only catalog that needs no key.
-order: 2
+description: "The three POST routes, their request and response shapes, idempotent retries, and the read-only catalog that needs no key."
 ---
 
 The REST surface is three JSON calls and no SDK: discover, inspect, run. Each one takes an

@@ -1,7 +1,6 @@
 ---
 title: Publishing
-description: The publisher contract: an account, six fields, one review, and the issue form if a form is not an option.
-order: 4
+description: "The publisher contract: an account, six fields, one review, and the issue form if a form is not an option."
 ---
 
 Openoid is an open-source marketplace for MCP servers. A publisher submits a server, a

@@ -1,7 +1,6 @@
 ---
 title: Self-hosting
-description: Run the API and the UI yourself: environment variables, the seed and ingest steps, one SQLite file, and the limits that come with it.
-order: 5
+description: "Run the API and the UI yourself: environment variables, the seed and ingest steps, one SQLite file, and the limits that come with it."
 ---
 
 The whole thing is Node 22.5 or newer and no runtime dependencies: `src/` is the API and the

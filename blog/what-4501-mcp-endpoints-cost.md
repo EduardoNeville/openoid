@@ -1,6 +1,6 @@
 ---
 title: What 4,501 MCP endpoints actually cost
-description: The catalog's 4,445 harvested rows, priced: 6% free, a $0.0014 median call, $0.032 at p90, and 69% of endpoints behind a provider account.
+description: "The catalog's 4,445 harvested rows, priced: 6% free, a $0.0014 median call, $0.032 at p90, and 69% of endpoints behind a provider account."
 date: 2026-12-10
 ---
 

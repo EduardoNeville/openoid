@@ -2,9 +2,11 @@
 // Every list is filtered and paginated on the server: the DOM holds at most
 // PAGE_SIZE cards no matter how large the catalog grows. Nested quotes and
 // API strings always go through esc(); the catalog is untrusted input.
-// The content views are shared with src/server.mjs, so blog, docs, categories and
-// brand render the same markup whether the server or this router delivered it.
-import { viewCategories, viewBlogIndex, viewPost, viewDocsIndex, viewDoc, viewBrand } from './views-content.mjs';
+// The brand view is shared with src/server.mjs, so it renders the same markup
+// whether the server or this router delivered it.
+import { viewBrand } from './views-content.mjs';
+import { GROUPS, groupOf, withCounts } from './taxonomy.mjs';
+import { initPalette } from './palette-ui.mjs';
 
 const app = document.getElementById('app');
 const statusText = document.getElementById('status-text');
@@ -151,11 +153,69 @@ function cached(path, ttl = 120000) {
   return p;
 }
 
-// The browser cannot read the markdown, so the server ships the entries as JSON,
-// already sorted (blog by date desc, docs by order): prev/next is one index away.
-// No TTL: content only changes on deploy, so one fetch per kind per visit.
-const contentList = (kind) => cached(`/public/v1/content/${kind}`, Infinity)
-  .then((data) => (Array.isArray(data?.items) ? data.items : []));
+// Catalog mega-menu: renders from taxonomy.mjs with live counts; index.html
+// carries the same links statically for no-JS and pre-hydration.
+const megaEl = document.getElementById('megamenu');
+const megaBtn = document.querySelector('.nav-catalog');
+const megaHeader = megaBtn?.closest('header') || null;
+let megaGroups = null;
+let megaActive = GROUPS[0].id;
+
+function megaClose() {
+  if (!megaEl || !megaBtn) return;
+  megaEl.hidden = true;
+  megaEl.removeAttribute('data-open');
+  megaBtn.setAttribute('aria-expanded', 'false');
+}
+function megaOpen() {
+  if (!megaEl || !megaBtn) return;
+  megaEl.hidden = false;
+  megaEl.setAttribute('data-open', '');
+  megaBtn.setAttribute('aria-expanded', 'true');
+}
+const largestSubject = (group) => group.subjects.reduce((a, b) => (b.endpoint_count > a.endpoint_count ? b : a), group.subjects[0]);
+function paintMega(groupId) {
+  if (!megaEl || !megaGroups) return;
+  const group = megaGroups.find((g) => g.id === groupId) || megaGroups[0];
+  megaActive = group.id;
+  for (const a of megaEl.querySelectorAll('.megamenu-groups a')) {
+    if (a.dataset.group === group.id) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+  }
+  const top = largestSubject(group);
+  megaEl.querySelector('.megamenu-subjects').innerHTML = group.subjects.map((s) => `<a href="/c/${enc(s.id)}">${esc(s.name)} <span>${num(s.endpoint_count)}</span></a>`).join('');
+  const all = megaEl.querySelector('.megamenu-all');
+  all.setAttribute('href', `/c/${enc(top.id)}`);
+  all.textContent = `See all ${num(group.endpoint_count)}`;
+}
+function hydrateMega(categories) {
+  if (!megaEl || !Array.isArray(categories)) return;
+  megaGroups = withCounts(categories);
+  megaEl.querySelector('.megamenu-groups').innerHTML = megaGroups.map((g) => {
+    const top = largestSubject(g);
+    return `<a href="/c/${enc(top.id)}" data-group="${esc(g.id)}">${esc(g.name)}</a>`;
+  }).join('');
+  paintMega(megaActive);
+}
+if (megaEl && megaBtn) {
+  megaBtn.addEventListener('click', megaOpen);
+  megaBtn.addEventListener('mouseenter', megaOpen);
+  megaEl.addEventListener('mouseover', (ev) => {
+    const a = ev.target.closest('a[data-group]');
+    if (a && a.dataset.group !== megaActive) paintMega(a.dataset.group);
+  });
+  megaEl.addEventListener('focusin', (ev) => {
+    const a = ev.target.closest('a[data-group]');
+    if (a && a.dataset.group !== megaActive) paintMega(a.dataset.group);
+  });
+  if (megaHeader) megaHeader.addEventListener('focusout', (ev) => {
+    if (!megaEl.hidden && !megaHeader.contains(ev.relatedTarget)) megaClose();
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && !megaEl.hidden) { megaClose(); megaBtn.focus(); }
+  });
+  cached('/public/v1/categories').then((data) => hydrateMega(data.items)).catch(() => {});
+}
 
 function nav(active) {
   document.querySelectorAll('[data-nav]').forEach((a) => {
@@ -401,10 +461,24 @@ const landing = (search, figures = {}) => `<section class="landing" aria-labelle
       <p class="hero-note">Live from <code>/public/v1/stats</code> · no key to browse</p>
     </aside>
   </div>
+  <p class="setup-line"><code>$ set up ${esc(PUBLIC_URL)}/SKILL.md</code><button class="ghost" type="button" data-action="copy" data-value="$ set up ${esc(PUBLIC_URL)}/SKILL.md">Copy</button></p>
   ${search}
 </section>`;
 
 // ------------------------------------------------------------------ browse
+// Catalog rail: 10 groups with their subjects, and a chip row under 900px.
+function railHtml(categories, currentSubject) {
+  const groups = withCounts(categories);
+  const openGroup = currentSubject ? groupOf(currentSubject)?.id : null;
+  const details = groups.map((g) => `<details class="rail-group"${g.id === openGroup ? ' open' : ''}>
+        <summary>${esc(g.name)} <span class="mono">${num(g.endpoint_count)}</span></summary>
+        ${g.subjects.map((s) => `<a href="/c/${enc(s.id)}"${s.id === currentSubject ? ' class="on"' : ''}>${esc(s.name)} <span class="mono">${num(s.endpoint_count)}</span></a>`).join('\n        ')}
+      </details>`).join('');
+  const chips = groups.flatMap((g) => g.subjects).map((s) => `<li><a href="/c/${enc(s.id)}"${s.id === currentSubject ? ' class="on"' : ''}>${esc(s.name)}</a></li>`).join('');
+  return `<aside class="rail" aria-label="Catalog subjects">${details}</aside>
+      <ul class="rail-chips" aria-label="Catalog subjects">${chips}</ul>`;
+}
+
 async function viewBrowse(mode, id, params) {
   const q = (params.get('q') || '').trim();
   const requestedPage = Math.max(1, Number.parseInt(params.get('page') || '1', 10) || 1);
@@ -418,7 +492,7 @@ async function viewBrowse(mode, id, params) {
 
   const [list, cats, provs, figures] = await Promise.all([
     api('/public/v1/endpoints?' + query.toString()),
-    category ? cached('/public/v1/categories').catch(() => null) : Promise.resolve(null),
+    (mode === 'category' || mode === 'marketplace') ? cached('/public/v1/categories').catch(() => null) : Promise.resolve(null),
     cached('/public/v1/providers').catch(() => null),
     mode === 'marketplace' ? cached('/public/v1/stats').catch(() => null) : Promise.resolve(null),
   ]);
@@ -473,8 +547,6 @@ async function viewBrowse(mode, id, params) {
     const count = cat?.endpoint_count ?? total;
     const catDesc = summary(cat?.description, 280);
     const catMore = descriptionMore(cat?.description, catDesc);
-    const chipHref = (catId) => makeHref(catId ? `/c/${enc(catId)}` : '/', { q });
-    const chip = (c) => `<a class="chip ${category === c.id ? 'on' : ''}" href="${esc(chipHref(c.id))}" data-href="${esc(chipHref(c.id))}">${esc(c.name)} <span class="muted">${num(c.endpoint_count)}</span></a>`;
     header = `<header class="page-head">
       <div class="eyebrow"><a href="/">Catalog</a> / subject</div>
       <h1 class="page-title">${esc(cat?.name || id)}</h1>
@@ -486,9 +558,6 @@ async function viewBrowse(mode, id, params) {
       </div>
       ${catMore ? `<details class="desc-more"><summary>Full description</summary><div class="desc-body">${esc(catMore)}</div></details>` : ''}
       ${search}
-      ${catItems.length > 1 ? `<details class="subjects subjects-fold"><summary>Browse other subjects (${num(catItems.length)})</summary>
-        <div class="chips">${catItems.map(chip).join('')}</div>
-      </details>` : ''}
     </header>`;
   } else {
     const badges = [configuredBadge(prov?.connector ? prov?.configured : null), prov?.docs_url ? external(prov.docs_url, 'provider docs') : ''].filter(Boolean).join(' ');
@@ -549,12 +618,24 @@ async function viewBrowse(mode, id, params) {
   lastTotal = total;
 
   return `${header}
-    <section class="results" id="catalog" aria-labelledby="results-title">
-      <h2 class="sr-only" id="results-title">${q ? 'Search results' : 'Endpoints'}</h2>
-      ${resultsHead}
-      ${total ? `<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
-    </section>
-    ${pagerBottom}`;
+    ${mode === 'marketplace' || mode === 'category'
+    ? `<div class="catalog-layout">
+      ${railHtml(catItems, category)}
+      <div class="catalog-main">
+        <section class="results" id="catalog" aria-labelledby="results-title">
+          <h2 class="sr-only" id="results-title">${q ? 'Search results' : 'Endpoints'}</h2>
+          ${resultsHead}
+          ${total ? `<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
+        </section>
+        ${pagerBottom}
+      </div>
+    </div>`
+    : `<section class="results" id="catalog" aria-labelledby="results-title">
+          <h2 class="sr-only" id="results-title">${q ? 'Search results' : 'Endpoints'}</h2>
+          ${resultsHead}
+          ${total ? `<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
+        </section>
+        ${pagerBottom}`}`;
 }
 
 // ------------------------------------------------------------------ endpoint
@@ -884,16 +965,8 @@ const PAGES = {
   '/agents': ['Openoid for agents', 'The machine-readable entry point: llms.txt, llms-full.txt, SKILL.md, the OpenAPI document and the MCP connection details.'],
   '/account': ['Your Openoid account', 'Sign in or register to publish a server. Your identity and submissions live here; browsing the catalog and the MCP server never need an account.'],
 };
-// The content routes have no record to read a title from: the four index pages are
-// named here, a post or a page by its own frontmatter. Copied verbatim from
-// contentPageMeta() in src/server.mjs so hydration keeps what the server rendered.
+// Retired content routes belong to docs-site and the server; brand keeps its meta.
 const CONTENT_META = {
-  categories: (cats) => {
-    const total = cats.reduce((n, c) => n + Number(c.endpoint_count || 0), 0);
-    return ['Browse MCP tools by subject · Openoid', clipped(`${cats.length} subjects across ${total.toLocaleString('en-US')} endpoints: counts, the price floor and the providers behind each one.`, 155)];
-  },
-  blog: ['Notes from the index · Openoid', 'What the catalog measures, how it is built, and what a tool marketplace owes the people reading it.'],
-  docs: ['Openoid docs: get a key, then discover, inspect and run', 'Mint a free anonymous key, search the catalog, inspect a schema, run it over REST or MCP, and read the status codes. No login and no card at any step.'],
   brand: ['Brand: the mark, palette and type · Openoid', 'The Openoid mark, its palette and type scale, with the hex values and the voice the site writes in.'],
 };
 const NOT_FOUND = ['Not found', 'There is no page at this address.'];
@@ -933,8 +1006,8 @@ async function render() {
   const path = location.pathname.replace(/\/+$/, '') || '/';
   if (path !== '/account' && path !== '/login' && path !== '/signin' && path !== '/signup') NEW_KEY = null;
   loadedPage = null;
+  megaClose();
   const m = /^\/([epc])\/(.+)$/.exec(path);
-  const cm = /^\/(blog|docs)\/(.+)$/.exec(path);
   try {
     let html;
     let page = PAGES[path];
@@ -948,50 +1021,12 @@ async function render() {
     } else if (path === '/') {
       nav('catalog');
       html = await viewBrowse('marketplace', '', params);
-    } else if (path === '/categories') {
-      nav('categories');
-      setStatus('categories');
-      const { items } = await cached('/public/v1/categories');
-      const categories = Array.isArray(items) ? items : [];
-      html = viewCategories({ categories });
-      page = loadedPage = CONTENT_META.categories(categories);
-    } else if (path === '/blog') {
-      nav('blog');
-      setStatus('blog');
-      html = viewBlogIndex({ posts: await contentList('blog') });
-      page = loadedPage = CONTENT_META.blog;
-    } else if (path === '/docs') {
-      nav('docs');
-      setStatus('docs');
-      html = viewDocsIndex({ docs: await contentList('docs') });
-      page = loadedPage = CONTENT_META.docs;
     } else if (path === '/brand') {
       // Brand is a footer page, like /agents and /account: no nav item to light up.
       nav('');
       setStatus('brand');
       html = viewBrand();
       page = loadedPage = CONTENT_META.brand;
-    } else if (cm) {
-      const kind = cm[1];
-      const slug = decodeURIComponent(cm[2]);
-      nav(kind);
-      setStatus(kind);
-      const items = await contentList(kind);
-      const at = items.findIndex((e) => e.slug === slug);
-      const entry = at < 0 ? null : items[at];
-      const prev = items[at - 1] ?? null;
-      const next = items[at + 1] ?? null;
-      if (entry) loadedPage = [clipped(`${entry.title} · Openoid`, 60), clipped(entry.description || entry.title, 155)];
-      else {
-        setStatus('not found', 'error');
-        // Same strings as contentPageMeta(), which serves the crawler the same page.
-        loadedPage = [`No such ${kind === 'blog' ? 'post' : 'page'} · Openoid`, 'There is no content at this address.'];
-      }
-      // An unknown slug renders the view's own 404 rather than throwing.
-      html = kind === 'blog'
-        ? viewPost({ post: entry, prev, next })
-        : viewDoc({ doc: entry, docs: items, prev, next });
-      page = loadedPage;
     } else if (path === '/publish') {
       nav('publish');
       html = await viewPublish();
@@ -1101,6 +1136,7 @@ app.addEventListener('click', (ev) => {
 });
 
 document.addEventListener('click', (ev) => {
+  if (megaEl && !megaEl.hidden && !megaEl.contains(ev.target) && !megaBtn?.contains(ev.target)) megaClose();
   const navEl = ev.target.closest('[data-href]');
   if (navEl) { ev.preventDefault(); navigate(navEl.dataset.href); return; }
   const actionEl = ev.target.closest('[data-action]');
@@ -1109,6 +1145,8 @@ document.addEventListener('click', (ev) => {
   if (!a || a.target || a.hasAttribute('download')) return;
   if (a.origin !== location.origin) return;
   if (/^\/(api|v1|public)\//.test(a.pathname)) return;
+  // Docs, blog and changelog are the Zudoku static pages: never intercept them.
+  if (/^\/(docs|blog|changelog)(\/|$)/.test(a.pathname)) return;
   if (/\.(txt|json|md)$/.test(a.pathname)) return;
   // Same-page section links keep native hash navigation; the router would wipe the hash.
   if (a.hash && a.pathname === location.pathname) return;
@@ -1208,4 +1246,5 @@ document.addEventListener('visibilitychange', () => document.documentElement.tog
 // One session read per page load so the header says Account for a signed-in
 // reader on any route, not only after they visit /account.
 loadMe().then(paintAccountLink);
+initPalette({});
 render();

@@ -40,19 +40,39 @@
   <div class="top-inner">
     <a class="brand" href="/"><span class="mark" aria-hidden="true"></span><span class="brand-name">Openoid</span></a>
     <nav aria-label="Primary">
-      <a href="/" data-nav="catalog">Catalog</a>
-      <a href="/categories" data-nav="categories">Categories</a>
+      <button class="nav-catalog" type="button" aria-expanded="false" aria-controls="megamenu">Catalog</button>
       <a href="/docs" data-nav="docs">Docs</a>
       <a href="/blog" data-nav="blog">Blog</a>
       <a href="/publish" data-nav="publish">Publish</a>
       <a href="/about" data-nav="about">About</a>
     </nav>
     <div class="header-right">
+      <button type="button" data-palette-open aria-haspopup="dialog">Search</button>
       <div class="status" id="status" data-state="live"><span class="pulse"></span><span id="status-text" role="status" aria-live="polite">connecting…</span></div>
       <a class="acct-link" href="/account" id="acct-link">Sign in</a>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to night edition">Night</button>
       <a class="gh-link" href="https://github.com/EduardoNeville/openoid" aria-label="Openoid on GitHub" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
     </div>
+  </div>
+  <div id="megamenu" class="megamenu" hidden>
+    <nav class="megamenu-groups" aria-label="Catalog groups">
+      <a href="/c/scrapers" data-group="web-scraping" aria-current="true">Web Scraping &amp; Browser</a>
+      <a href="/c/douyin" data-group="social">Social Platforms</a>
+      <a href="/c/company-enrichment" data-group="company-people">Company, People &amp; Jobs</a>
+      <a href="/c/ecommerce" data-group="commerce">Commerce &amp; Marketplaces</a>
+      <a href="/c/hotels" data-group="travel-maps-auto">Travel, Maps &amp; Cars</a>
+      <a href="/c/crypto" data-group="finance-crypto">Finance &amp; Crypto</a>
+      <a href="/c/ai" data-group="media-ai">Media &amp; Gen-AI</a>
+      <a href="/c/search" data-group="search-ads-research">Search, Ads &amp; Research</a>
+      <a href="/c/agentic-messaging" data-group="agent-comms">Agent &amp; Communication</a>
+      <a href="/c/data" data-group="data-dev">Data &amp; Developer Tools</a>
+    </nav>
+    <div class="megamenu-subjects">
+      <a href="/c/scrapers">Scrapers</a>
+      <a href="/c/browser-automation">Browser Automation</a>
+      <a href="/c/web">Web</a>
+    </div>
+    <a class="megamenu-all" href="/c/scrapers">See all</a>
   </div>
 </header>
 <main id="app" tabindex="-1">
@@ -150,14 +170,199 @@
         <p class="hero-note">Live from <code>/public/v1/stats</code> · no key to browse</p>
       </aside>
     </div>
+    <p class="setup-line"><code>$ set up https://openoid.eduardoneville.com/SKILL.md</code><button class="ghost" type="button" data-action="copy" data-value="$ set up https://openoid.eduardoneville.com/SKILL.md">Copy</button></p>
   </section>
+  <div class="catalog-layout">
+    <aside class="rail" aria-label="Catalog subjects">
+      <details class="rail-group">
+        <summary>Web Scraping &amp; Browser</summary>
+        <a href="/c/scrapers">Scrapers</a>
+        <a href="/c/browser-automation">Browser Automation</a>
+        <a href="/c/web">Web</a>
+      </details>
+      <details class="rail-group">
+        <summary>Social Platforms</summary>
+        <a href="/c/douyin">Douyin</a>
+        <a href="/c/instagram">Instagram</a>
+        <a href="/c/reddit">Reddit</a>
+        <a href="/c/facebook">Facebook</a>
+        <a href="/c/bilibili">Bilibili</a>
+        <a href="/c/kuaishou">Kuaishou</a>
+        <a href="/c/pinterest">Pinterest</a>
+        <a href="/c/pipixia">PiPiXia</a>
+        <a href="/c/lemon8">Lemon8</a>
+        <a href="/c/bluesky">Bluesky</a>
+        <a href="/c/social-media">social media</a>
+        <a href="/c/cosmos">Cosmos</a>
+        <a href="/c/hackernews">Hacker News</a>
+        <a href="/c/link-in-bio">Link in Bio</a>
+        <a href="/c/rumble">Rumble</a>
+        <a href="/c/apple-music">Apple Music</a>
+        <a href="/c/kwai">Kwai</a>
+        <a href="/c/kick">Kick</a>
+        <a href="/c/nextdoor">Nextdoor</a>
+      </details>
+      <details class="rail-group">
+        <summary>Company, People &amp; Jobs</summary>
+        <a href="/c/company-enrichment">Company Search &amp; Enrichment</a>
+        <a href="/c/lead-generation">Lead Gen</a>
+        <a href="/c/company-reviews">Company Reviews</a>
+        <a href="/c/funding-data">Funding &amp; Investors</a>
+        <a href="/c/compensation">Compensation</a>
+        <a href="/c/address-verification">Address Verification</a>
+        <a href="/c/company-news">Company News</a>
+        <a href="/c/demographics">Demographics</a>
+        <a href="/c/jobs">jobs</a>
+      </details>
+      <details class="rail-group">
+        <summary>Commerce &amp; Marketplaces</summary>
+        <a href="/c/ecommerce">E-commerce</a>
+        <a href="/c/amazon">Amazon</a>
+        <a href="/c/ebay">eBay</a>
+        <a href="/c/aliexpress">AliExpress</a>
+        <a href="/c/1688">1688</a>
+        <a href="/c/alibaba-com">Alibaba.com</a>
+        <a href="/c/autozone">AutoZone</a>
+        <a href="/c/cvs">CVS</a>
+      </details>
+      <details class="rail-group">
+        <summary>Travel, Maps &amp; Cars</summary>
+        <a href="/c/hotels">Hotels</a>
+        <a href="/c/maps">Maps &amp; Places</a>
+        <a href="/c/flights">Flights</a>
+        <a href="/c/car-rentals">Car Rentals</a>
+        <a href="/c/geo">Geocoding</a>
+        <a href="/c/weather">Weather</a>
+        <a href="/c/automotive">Automotive</a>
+      </details>
+      <details class="rail-group">
+        <summary>Finance &amp; Crypto</summary>
+        <a href="/c/crypto">Crypto</a>
+        <a href="/c/equities">Stocks &amp; Funds</a>
+        <a href="/c/finance">Finance</a>
+      </details>
+      <details class="rail-group">
+        <summary>Media &amp; Gen-AI</summary>
+        <a href="/c/ai">Gen AI</a>
+        <a href="/c/3d-generation">3D Generation</a>
+        <a href="/c/news">News</a>
+        <a href="/c/agents">Agents</a>
+      </details>
+      <details class="rail-group">
+        <summary>Search, Ads &amp; Research</summary>
+        <a href="/c/search">Search &amp; SEO</a>
+        <a href="/c/ai-search">AI Search</a>
+        <a href="/c/image-search">Image Search</a>
+        <a href="/c/app-stores">App Stores</a>
+        <a href="/c/academic-search">Academic Search</a>
+        <a href="/c/academic-papers">Academic Papers</a>
+        <a href="/c/reference">Reference</a>
+        <a href="/c/patents">Patents</a>
+        <a href="/c/seo">Search &amp; discovery</a>
+        <a href="/c/ads">Ads</a>
+      </details>
+      <details class="rail-group">
+        <summary>Agent &amp; Communication</summary>
+        <a href="/c/agentic-messaging">Agentic Messaging</a>
+        <a href="/c/agentic-email">Agentic Email</a>
+        <a href="/c/agentic-phone">Agentic Phone</a>
+        <a href="/c/phone">Phone &amp; Messaging</a>
+        <a href="/c/email">Email &amp; Communication</a>
+      </details>
+      <details class="rail-group">
+        <summary>Data &amp; Developer Tools</summary>
+        <a href="/c/data">Data</a>
+        <a href="/c/uncategorized">uncategorized</a>
+        <a href="/c/compute">Compute</a>
+        <a href="/c/dev">Developer</a>
+        <a href="/c/infrastructure">Infrastructure</a>
+        <a href="/c/debug">Debug</a>
+      </details>
+    </aside>
+    <ul class="rail-chips" aria-label="Catalog subjects">
+      <li><a href="/c/scrapers">Scrapers</a></li>
+      <li><a href="/c/browser-automation">Browser Automation</a></li>
+      <li><a href="/c/web">Web</a></li>
+      <li><a href="/c/douyin">Douyin</a></li>
+      <li><a href="/c/instagram">Instagram</a></li>
+      <li><a href="/c/reddit">Reddit</a></li>
+      <li><a href="/c/facebook">Facebook</a></li>
+      <li><a href="/c/bilibili">Bilibili</a></li>
+      <li><a href="/c/kuaishou">Kuaishou</a></li>
+      <li><a href="/c/pinterest">Pinterest</a></li>
+      <li><a href="/c/pipixia">PiPiXia</a></li>
+      <li><a href="/c/lemon8">Lemon8</a></li>
+      <li><a href="/c/bluesky">Bluesky</a></li>
+      <li><a href="/c/social-media">social media</a></li>
+      <li><a href="/c/cosmos">Cosmos</a></li>
+      <li><a href="/c/hackernews">Hacker News</a></li>
+      <li><a href="/c/link-in-bio">Link in Bio</a></li>
+      <li><a href="/c/rumble">Rumble</a></li>
+      <li><a href="/c/apple-music">Apple Music</a></li>
+      <li><a href="/c/kwai">Kwai</a></li>
+      <li><a href="/c/kick">Kick</a></li>
+      <li><a href="/c/nextdoor">Nextdoor</a></li>
+      <li><a href="/c/company-enrichment">Company Search &amp; Enrichment</a></li>
+      <li><a href="/c/lead-generation">Lead Gen</a></li>
+      <li><a href="/c/company-reviews">Company Reviews</a></li>
+      <li><a href="/c/funding-data">Funding &amp; Investors</a></li>
+      <li><a href="/c/compensation">Compensation</a></li>
+      <li><a href="/c/address-verification">Address Verification</a></li>
+      <li><a href="/c/company-news">Company News</a></li>
+      <li><a href="/c/demographics">Demographics</a></li>
+      <li><a href="/c/jobs">jobs</a></li>
+      <li><a href="/c/ecommerce">E-commerce</a></li>
+      <li><a href="/c/amazon">Amazon</a></li>
+      <li><a href="/c/ebay">eBay</a></li>
+      <li><a href="/c/aliexpress">AliExpress</a></li>
+      <li><a href="/c/1688">1688</a></li>
+      <li><a href="/c/alibaba-com">Alibaba.com</a></li>
+      <li><a href="/c/autozone">AutoZone</a></li>
+      <li><a href="/c/cvs">CVS</a></li>
+      <li><a href="/c/hotels">Hotels</a></li>
+      <li><a href="/c/maps">Maps &amp; Places</a></li>
+      <li><a href="/c/flights">Flights</a></li>
+      <li><a href="/c/car-rentals">Car Rentals</a></li>
+      <li><a href="/c/geo">Geocoding</a></li>
+      <li><a href="/c/weather">Weather</a></li>
+      <li><a href="/c/automotive">Automotive</a></li>
+      <li><a href="/c/crypto">Crypto</a></li>
+      <li><a href="/c/equities">Stocks &amp; Funds</a></li>
+      <li><a href="/c/finance">Finance</a></li>
+      <li><a href="/c/ai">Gen AI</a></li>
+      <li><a href="/c/3d-generation">3D Generation</a></li>
+      <li><a href="/c/news">News</a></li>
+      <li><a href="/c/agents">Agents</a></li>
+      <li><a href="/c/search">Search &amp; SEO</a></li>
+      <li><a href="/c/ai-search">AI Search</a></li>
+      <li><a href="/c/image-search">Image Search</a></li>
+      <li><a href="/c/app-stores">App Stores</a></li>
+      <li><a href="/c/academic-search">Academic Search</a></li>
+      <li><a href="/c/academic-papers">Academic Papers</a></li>
+      <li><a href="/c/reference">Reference</a></li>
+      <li><a href="/c/patents">Patents</a></li>
+      <li><a href="/c/seo">Search &amp; discovery</a></li>
+      <li><a href="/c/ads">Ads</a></li>
+      <li><a href="/c/agentic-messaging">Agentic Messaging</a></li>
+      <li><a href="/c/agentic-email">Agentic Email</a></li>
+      <li><a href="/c/agentic-phone">Agentic Phone</a></li>
+      <li><a href="/c/phone">Phone &amp; Messaging</a></li>
+      <li><a href="/c/email">Email &amp; Communication</a></li>
+      <li><a href="/c/data">Data</a></li>
+      <li><a href="/c/uncategorized">uncategorized</a></li>
+      <li><a href="/c/compute">Compute</a></li>
+      <li><a href="/c/dev">Developer</a></li>
+      <li><a href="/c/infrastructure">Infrastructure</a></li>
+      <li><a href="/c/debug">Debug</a></li>
+    </ul>
+  </div>
   <noscript><p class="small muted">The live catalog search needs JavaScript. Every link on this page works without it.</p></noscript>
 <!--/shell-body-->
 </main>
 <footer>
   <div class="foot-inner">
     <span>Openoid · the open-source marketplace for MCP servers</span>
-    <span><a href="/agents">Agents</a> · <a href="/account">Sign in</a> · <a href="/blog">Blog</a> · <a href="/categories">Categories</a> · <a href="/brand">Brand</a> · <a href="/llms.txt">llms.txt</a> · <a href="/openapi.json">OpenAPI</a> · <a href="/health">Status</a> · MIT · <a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener">GitHub</a></span>
+    <span><a href="/agents">Agents</a> · <a href="/account">Sign in</a> · <a href="/blog">Blog</a> · <a href="/brand">Brand</a> · <a href="/llms.txt">llms.txt</a> · <a href="/openapi.json">OpenAPI</a> · <a href="/health">Status</a> · MIT · <a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener">GitHub</a></span>
   </div>
 </footer>
 <script type="module" src="/app.js"></script>

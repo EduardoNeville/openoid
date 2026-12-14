@@ -1,7 +1,6 @@
 ---
 title: Quickstart
-description: Mint a free anonymous key, then discover, inspect and run a hosted tool in three calls.
-order: 1
+description: "Mint a free anonymous key, then discover, inspect and run a hosted tool in three calls."
 ---
 
 One free key and three calls: `discover` to search the catalog, `inspect` to read the

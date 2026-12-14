@@ -1,6 +1,6 @@
 ---
 title: Two redesigns, measured
-description: The first design read as a print pastiche for measurable reasons, and the rewrite deleted it: here are the numbers on both sides.
+description: "The first design read as a print pastiche for measurable reasons, and the rewrite deleted it: here are the numbers on both sides."
 date: 2026-12-14
 ---
 

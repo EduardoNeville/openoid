@@ -1,6 +1,6 @@
 ---
 title: Runnability is the column nobody ships
-description: A listing is not a run: 3,097 endpoints need a provider credential, 1,210 have no connector at all, and the catalog reports both states separately.
+description: "A listing is not a run: 3,097 endpoints need a provider credential, 1,210 have no connector at all, and the catalog reports both states separately."
 date: 2026-12-12
 ---
 

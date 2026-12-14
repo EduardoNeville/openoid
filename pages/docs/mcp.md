@@ -1,7 +1,6 @@
 ---
 title: MCP server
-description: The stdio MCP server, its JSON config block for Claude Code and Cursor, and the four tools it exposes.
-order: 3
+description: "The stdio MCP server, its JSON config block for Claude Code and Cursor, and the four tools it exposes."
 ---
 
 The repository ships a stdio MCP server at `src/mcp.mjs`. It is a thin client of the hosted API:
