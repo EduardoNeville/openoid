@@ -7,7 +7,7 @@ one origin, free, with no account.
 Live at **https://openoid.eduardoneville.com** · [GitHub](https://github.com/EduardoNeville/openoid) ·
 MIT licensed · Node 22 built-ins only, no build step, no runtime dependencies.
 
-**4,501 endpoints · 152 providers · 74 subjects · 305 free to run.** Live counts:
+**4,388 endpoints · 151 providers · 74 subjects · 114 free to run.** Live counts:
 [`/public/v1/stats`](https://openoid.eduardoneville.com/public/v1/stats).
 
 ## What it is

@@ -38,7 +38,7 @@ flowchart LR
 | File | Purpose |
 | --- | --- |
 | `Dockerfile` | `node:24-bookworm-slim`, no build step, runs as `node`, healthcheck on `/` |
-| `deploy/entrypoint.sh` | Seeds `data/catalog.json` when the DB has no live harvested endpoints, then `exec`s the server |
+| `deploy/entrypoint.sh` | Refreshes `/app/data` from `/app/seed` and ingests the catalog on every boot, then `exec`s the server |
 | `deploy/docker-compose.yml` | `openoid` service, `openoid-data` volume, Traefik labels, `proxy-net`, no published ports |
 | `deploy/cloudflare-ingress.sh` | Idempotently inserts the one hostname before the `http_status:404` catch-all |
 | `.github/workflows/deploy.yml` | Builds on every PR/main push, deploys only on main push or manual dispatch |
@@ -108,16 +108,17 @@ docker inspect -f '{{.Config.Image}}' openoid   # ghcr.io/eduardoneville/openoid
 OPENOID_TAG=sha-<previous-commit> docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
 ```
 
-## First boot
+## Boot
 
-`deploy/entrypoint.sh` checks the SQLite DB for live rows with
-`source = 'monid-odp'`. If there are none, it runs `node src/ingest.mjs` with
-the bundled catalog (4,445 endpoints), then starts `node src/server.mjs`. The
-server seeds the native endpoints itself. The database and its WAL files live on
-the `openoid-data` volume, not in the image.
-
-The catalog bundled in the image is copied into a fresh volume on first boot.
-An existing volume keeps its database across redeploys.
+`deploy/entrypoint.sh` copies the image's `catalog.json`, `catalog.local.json` and
+`providers.curation.json` from `/app/seed` into `/app/data` on every boot, runs
+`node src/ingest.mjs` (4,388 live endpoints of 4,501 rows; 113 retired), then
+starts `node src/server.mjs`. The ingest is idempotent and never touches the
+native endpoints, so a new image's retirements, prices and curated hosts reach an
+existing volume instead of only a fresh one. If the ingest fails the site still
+starts on the catalog the volume already holds; a failed ingest on an empty
+database exits non-zero. The server seeds the native endpoints itself. The
+database and its WAL files live on the `openoid-data` volume, not in the image.
 
 ## Manual fallback
 

@@ -1,0 +1,114 @@
+{
+  "verified_at": "2026-12-14",
+  "source": "https://api-docs.defillama.com/llms-free.txt + live probe of every catalog path",
+  "providers": {
+    "defillama": {
+      "description": "DeFi analytics from DefiLlama's free API hosts: TVL, protocols, chains, stablecoins, token prices, yields, DEX and perp volumes, fees, open interest, hacks and treasury charts. No key.",
+      "note": "The catalog lists DefiLlama's Pro paths. A path that a free host actually serves (live, 2026-12-14) runs there at $0 with that host's group prefix removed; the docs list 31 of them, the rest are Pro paths the free hosts answer 200 today. Paths no free host serves (402 Pro-only or 404) are retired.",
+      "hosts": [
+        {
+          "strip": "/api",
+          "base_url": "https://api.llama.fi",
+          "paths": [
+            "/hacks",
+            "/overview/dexs",
+            "/overview/dexs/{chain}",
+            "/overview/fees",
+            "/overview/fees/{chain}",
+            "/overview/open-interest",
+            "/overview/options",
+            "/overview/options/{chain}",
+            "/protocol/{protocol}",
+            "/protocols",
+            "/summary/dexs/{protocol}",
+            "/summary/fees/{protocol}",
+            "/summary/options/{protocol}",
+            "/tvl/{protocol}",
+            "/v2/chains",
+            "/v2/chart/fork/protocol-breakdown",
+            "/v2/chart/fork/protocol/{protocol}",
+            "/v2/chart/oracle",
+            "/v2/chart/oracle/chain-breakdown",
+            "/v2/chart/oracle/chain/{chain}",
+            "/v2/chart/oracle/chain/{chain}/protocol-breakdown",
+            "/v2/chart/oracle/protocol-breakdown",
+            "/v2/chart/oracle/protocol/{protocol}",
+            "/v2/chart/oracle/protocol/{protocol}/chain-breakdown",
+            "/v2/chart/treasury/protocol/{protocol}",
+            "/v2/chart/treasury/protocol/{protocol}/chain-breakdown",
+            "/v2/chart/treasury/protocol/{protocol}/token-breakdown",
+            "/v2/chart/tvl/protocol/{protocol}",
+            "/v2/chart/tvl/protocol/{protocol}/chain-breakdown",
+            "/v2/chart/tvl/protocol/{protocol}/token-breakdown",
+            "/v2/chart/{metric}",
+            "/v2/chart/{metric}/category/{category}",
+            "/v2/chart/{metric}/category/{category}/chain-breakdown",
+            "/v2/chart/{metric}/category/{category}/chain/{chain}",
+            "/v2/chart/{metric}/category/{category}/chain/{chain}/protocol-breakdown",
+            "/v2/chart/{metric}/category/{category}/protocol-breakdown",
+            "/v2/chart/{metric}/chain-breakdown",
+            "/v2/chart/{metric}/chain/{chain}",
+            "/v2/chart/{metric}/chain/{chain}/protocol-breakdown",
+            "/v2/chart/{metric}/protocol-breakdown",
+            "/v2/chart/{metric}/protocol/{protocol}",
+            "/v2/chart/{metric}/protocol/{protocol}/chain-breakdown",
+            "/v2/chart/{metric}/protocol/{protocol}/label-breakdown",
+            "/v2/chart/{metric}/protocol/{protocol}/version-breakdown",
+            "/v2/historicalChainTvl",
+            "/v2/historicalChainTvl/{chain}",
+            "/v2/metrics/fork",
+            "/v2/metrics/oracle",
+            "/v2/metrics/treasury/protocol/{protocol}",
+            "/v2/metrics/tvl/protocol/{protocol}",
+            "/v2/metrics/{metric}",
+            "/v2/metrics/{metric}/categories",
+            "/v2/metrics/{metric}/category/{category}",
+            "/v2/metrics/{metric}/category/{category}/chain/{chain}",
+            "/v2/metrics/{metric}/chain/{chain}",
+            "/v2/metrics/{metric}/protocol/{protocol}"
+          ]
+        },
+        {
+          "strip": "/coins",
+          "base_url": "https://coins.llama.fi",
+          "paths": [
+            "/batchHistorical",
+            "/block/{chain}/{timestamp}",
+            "/chart/{coins}",
+            "/percentage/{coins}",
+            "/prices/current/{coins}",
+            "/prices/first/{coins}",
+            "/prices/historical/{timestamp}/{coins}"
+          ]
+        },
+        {
+          "strip": "/stablecoins",
+          "base_url": "https://stablecoins.llama.fi",
+          "paths": [
+            "/stablecoin/{asset}",
+            "/stablecoinchains",
+            "/stablecoincharts/all",
+            "/stablecoincharts/{chain}",
+            "/stablecoindominance/{chain}",
+            "/stablecoinprices",
+            "/stablecoins"
+          ]
+        },
+        {
+          "strip": "/yields/v1",
+          "base_url": "https://yields.llama.fi",
+          "paths": [
+            "/chart/{pool}",
+            "/chartLendBorrow/{pool}",
+            "/pools",
+            "/poolsBorrow"
+          ]
+        }
+      ]
+    },
+    "api.kadec0.xyz": {
+      "note": "x402 pay-per-call only: every route answers a payment challenge, so no route is free and there is no key scheme to configure.",
+      "hosts": []
+    }
+  }
+}

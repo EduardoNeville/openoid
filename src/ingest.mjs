@@ -22,6 +22,34 @@ function rewritePath(path, cfg) {
   return p;
 }
 
+// A curated provider has been checked route by route against its upstream's own
+// docs and live hosts: the catalog path names a path on the *paid* host, so a row
+// runs only when a free host serves the same path once its group prefix is
+// removed. Anything else cannot run without a key and is retired rather than
+// advertised.
+// Code-owned data, read at import so every ingest applies the same curation. The
+// image ships it in /app/seed and the entrypoint refreshes it into the volume; a
+// missing copy must not stop the server from booting (the ingest then runs
+// uncurated rather than not at all).
+const CURATION = (() => {
+  try {
+    return JSON.parse(readFileSync(new URL('../data/providers.curation.json', import.meta.url), 'utf8')).providers;
+  } catch {
+    return {};
+  }
+})();
+
+function curate(providerId, path) {
+  const cur = CURATION[providerId];
+  if (!cur) return null;
+  for (const host of cur.hosts) {
+    if (path !== host.strip && !path.startsWith(`${host.strip}/`)) continue;
+    const rest = path.slice(host.strip.length) || '/';
+    if (host.paths.includes(rest)) return { base_url: host.base_url, path: rest };
+  }
+  return { retired: true };
+}
+
 export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false } = {}) {
   const rawCatalog = JSON.parse(readFileSync(path, 'utf8'));
   const catalog = describeCatalog(rawCatalog);
@@ -36,13 +64,13 @@ export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false 
   const insCategory = db.prepare('insert into categories (id, name, description) values (?,?,?) on conflict(id) do update set name=excluded.name');
   const insEndpoint = db.prepare(`
     insert into endpoints (id, provider_id, name, description, price_micros, category, tags, input_schema, handler, kind, spec, source, upstream_id, retired, price_type)
-    values (?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     on conflict(id) do update set
       provider_id=excluded.provider_id, name=excluded.name, description=excluded.description,
       price_micros=excluded.price_micros, category=excluded.category, tags=excluded.tags,
       input_schema=excluded.input_schema, kind=excluded.kind, spec=excluded.spec,
-      source=excluded.source, upstream_id=excluded.upstream_id, retired=0,
-      price_type=excluded.price_type`);
+      source=excluded.source, upstream_id=excluded.upstream_id,
+      retired=excluded.retired, price_type=excluded.price_type`);
 
   const stats = { providers: 0, categories: 0, inserted: 0, skipped: 0, retired: 0, complete: catalog.complete !== false };
 
@@ -54,15 +82,22 @@ export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false 
 
     for (const p of catalog.providers || []) {
       const cfg = PROVIDER_CONFIG[p.id] || null;
+      // A curated provider with no free host cannot run. The upsert keeps an
+      // earlier base_url/auth on conflict, so clear them explicitly or a
+      // redeploy would keep calling it configured.
+      const unfree = CURATION[p.id] && !CURATION[p.id].hosts.length;
       insProvider.run(
         p.id,
         p.name || p.id,
-        (p.description || '').slice(0, 2000),
+        // The harvest describes the paid upstream; a curated provider says what
+        // it actually serves, or the catalog blurb advertises a Pro API we do not call.
+        (CURATION[p.id]?.description || p.description || '').slice(0, 2000),
         cfg?.base_url || null,
         cfg?.docs_url || null,
-        cfg?.base_url || null,
-        cfg?.auth ? JSON.stringify(cfg.auth) : null
+        unfree ? null : cfg?.base_url || null,
+        unfree || !cfg?.auth ? null : JSON.stringify(cfg.auth)
       );
+      if (unfree) db.prepare('update providers set base_url = null, auth = null where id = ?').run(p.id);
       stats.providers += 1;
     }
 
@@ -73,8 +108,10 @@ export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false 
 
     for (const e of endpoints) {
       if (!e.provider_id) { skipped += 1; continue; }
+      const cfg = PROVIDER_CONFIG[e.provider_id] || null;
       const rawPath = e.path || null;
-      const path = rawPath ? rewritePath(rawPath, PROVIDER_CONFIG[e.provider_id]) : null;
+      const curated = rawPath ? curate(e.provider_id, rawPath) : null;
+      const path = curated && !curated.retired ? curated.path : rawPath ? rewritePath(rawPath, cfg) : null;
       const base = path || e.name || e.upstream_id;
       let id = `${slug(e.provider_id)}--${slug(base)}`;
       if (seen.has(id)) { let n = 2; while (seen.has(`${id}_${n}`)) n += 1; id = `${id}_${n}`; }
@@ -87,6 +124,8 @@ export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false 
       const spec = {
         method,
         path: path || '',
+        // Spec-pinned host: a curated provider's free hosts are separate origins.
+        ...(curated?.base_url ? { base_url: curated.base_url } : {}),
         query: flat ? (method === 'GET' ? Object.keys(schema.properties) : []) : placement.query,
         body: flat ? (method === 'GET' ? [] : Object.keys(schema.properties)) : placement.body,
         pathParams: flat ? [] : placement.path,
@@ -98,7 +137,7 @@ export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false 
         e.provider_id,
         (e.name || e.upstream_id || id).slice(0, 300),
         (e.description || '').slice(0, 4000),
-        Number.isFinite(e.price_micros) ? e.price_micros : 0,
+        curated && !curated.retired ? 0 : Number.isFinite(e.price_micros) ? e.price_micros : 0,
         e.category || 'uncategorized',
         JSON.stringify(Array.isArray(e.tags) ? e.tags.slice(0, 12) : []),
         JSON.stringify(schema),
@@ -107,7 +146,8 @@ export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false 
         JSON.stringify(spec),
         'monid-odp',
         e.upstream_id || null,
-        e.price_type || null
+        curated?.retired ? 1 : 0,
+        curated && !curated.retired ? 'fixed' : e.price_type || null
       );
       stats.inserted += 1;
     }

@@ -47,6 +47,9 @@ const rowToEndpoint = (row) => ({
   // A $0 amount is only "free" when the price is a fixed zero: quote, metered
   // and starting_at rows carry $0 because the amount is unknown or per unit.
   free: row.price_micros === 0 && (row.price_type || 'fixed') === 'fixed',
+  // Retired rows stay in the database so run history resolves, but they are no
+  // longer part of the catalog: not listed, not counted, not runnable.
+  retired: row.retired === 1,
 });
 
 // ------------------------------------------------------------------ validator
@@ -311,7 +314,7 @@ export function recentRuns(db, limit = 20) {
 
 export function stats(db) {
   const endpoints = db.prepare('select count(*) c from endpoints where coalesce(retired,0) = 0').get().c;
-  const providers = db.prepare('select count(*) c from providers').get().c;
+  const providers = db.prepare('select count(distinct provider_id) c from endpoints where coalesce(retired,0) = 0').get().c;
   const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
   const r = db.prepare("select count(*) c, coalesce(sum(cost_micros),0) v from runs where created_at > ? and status = 'ok'").get(dayAgo);
   const total = db.prepare("select count(*) c from runs where status = 'ok'").get().c;
@@ -319,7 +322,9 @@ export function stats(db) {
     endpoint_count: endpoints,
     provider_count: providers,
     category_count: db.prepare('select count(*) c from categories').get().c,
-    free_endpoints: db.prepare('select count(*) c from endpoints where price_micros = 0').get().c,
+    // Same rule as rowToEndpoint's `free`, over the live catalog: a $0 row is
+    // free only when it is a fixed zero, not a quote, metered or starting_at.
+    free_endpoints: db.prepare("select count(*) c from endpoints where coalesce(retired, 0) = 0 and price_micros = 0 and coalesce(price_type, 'fixed') = 'fixed'").get().c,
     runs_24h: r.c,
     volume_24h_micros: r.v,
     runs_total: total,
@@ -341,6 +346,10 @@ export class RunError extends Error {
 export function quote(db, endpointId) {
   const e = inspect(db, endpointId);
   if (!e) throw new RunError(404, 'endpoint_not_found', `no endpoint ${endpointId}`);
+  // A retired row is a tombstone: the provider dropped the route, or it never
+  // answered without a key we do not hold. Running it would spend a caller's
+  // quota on a call the catalog already knows fails.
+  if (e.retired) throw new RunError(404, 'endpoint_not_found', `endpoint ${endpointId} is retired`);
   return e;
 }
 

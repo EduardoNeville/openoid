@@ -1,40 +1,32 @@
 #!/bin/sh
-# Seed the harvested catalog on first boot, then hand off to the app.
+# Refresh the catalog this image ships with, load it, then hand off to the app.
 #
-# The database lives on the openoid-data volume. If it is missing, empty, or
-# has no live harvested endpoints (for example after an interrupted first
-# boot), load data/catalog.json before starting the server. The ingest is
-# idempotent and never touches the native endpoints.
+# The database and its catalog files live on the openoid-data volume, and /app/data
+# is that volume: a file present only in a newer image never reaches a volume that
+# already exists. So the image keeps its copy under /app/seed and this script copies
+# it in on every boot, otherwise a new image's retirements, prices and curated hosts
+# would ship and change nothing. The ingest is idempotent and never touches the
+# native endpoints; a failed ingest must not take the site down.
 set -eu
 
 DB="${OPENOID_DB:-data/openoid.db}"
+SEED="${OPENOID_SEED:-/app/seed}"
 CATALOG="data/catalog.json"
 
 mkdir -p "$(dirname "$DB")"
 
-harvested=0
-if [ -f "$DB" ]; then
-  harvested="$(node --input-type=module -e '
-import { DatabaseSync } from "node:sqlite";
-let db;
-try {
-  db = new DatabaseSync(process.argv[1]);
-  const row = db.prepare("select count(*) as n from endpoints where source = ? and coalesce(retired, 0) = 0").get("monid-odp");
-  process.stdout.write(String(row?.n ?? 0));
-} catch {
-  process.stdout.write("0");
-} finally {
-  try { db?.close(); } catch {}
-}
-' "$DB" 2>/dev/null || true)"
-  case "$harvested" in
-    ''|*[!0-9]*) harvested=0 ;;
-  esac
-fi
+for f in catalog.json catalog.local.json providers.curation.json; do
+  [ -f "$SEED/$f" ] && cp -f "$SEED/$f" "data/$f" 2>/dev/null \
+    || echo "openoid: cannot refresh data/$f from $SEED"
+done
 
-if [ "$harvested" -eq 0 ]; then
-  echo "openoid: no harvested endpoints in $DB, loading $CATALOG"
-  node src/ingest.mjs "$CATALOG"
+if [ -f "$CATALOG" ]; then
+  echo "openoid: loading $CATALOG into $DB"
+  node src/ingest.mjs "$CATALOG" || {
+    echo "openoid: ingest failed, serving the catalog already in $DB"
+    # An empty database and a failed ingest leave nothing to serve.
+    [ -s "$DB" ] || exit 1
+  }
 fi
 
 exec node src/server.mjs

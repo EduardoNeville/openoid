@@ -91,7 +91,7 @@ const nativeCount = endpoints.filter((e) => e.kind === 'native').length;
 assert.ok(endpoints.length > 3000, `expected >3000 endpoints, got ${endpoints.length}`);
 assert.ok(providerCount > 100, `expected >100 providers, got ${providerCount}`);
 assert.ok(categoryCount > 50, `expected >50 categories, got ${categoryCount}`);
-assert.equal(httpCount, catalog.endpoints.length, 'every catalog row is an http connector');
+assert.equal(httpCount, catalog.endpoints.length - first.retired, 'every active catalog row is an http connector');
 assert.equal(nativeCount, seeded.endpoints, 'native rows survive ingest');
 
 for (const e of endpoints) {
@@ -174,13 +174,13 @@ assert.equal(clamped.items.length, 200, 'clamped response carries 200 items');
 assert.equal(clamped.total, total, 'clamped total is unchanged');
 
 // ---------------------------------------------------------------- 5. filters
-const topCategory = db.prepare('select category, count(*) c from endpoints group by category order by c desc limit 1').get();
+const topCategory = db.prepare('select category, count(*) c from endpoints where coalesce(retired,0) = 0 group by category order by c desc limit 1').get();
 const categoryResult = core.discover(db, { category: topCategory.category, limit: 200 });
 assert.ok(categoryResult.items.length > 0, 'category filter returns rows');
 assert.ok(categoryResult.items.every((e) => e.category === topCategory.category), 'category filter leaks another category');
 assert.equal(categoryResult.total, topCategory.c, 'category filter total matches the row count');
 
-const topProvider = db.prepare('select provider_id, count(*) c from endpoints group by provider_id order by c desc limit 1').get();
+const topProvider = db.prepare('select provider_id, count(*) c from endpoints where coalesce(retired,0) = 0 group by provider_id order by c desc limit 1').get();
 const providerResult = core.discover(db, { provider: topProvider.provider_id, limit: 200 });
 assert.ok(providerResult.items.length > 0, 'provider filter returns rows');
 assert.ok(providerResult.items.every((e) => e.provider_id === topProvider.provider_id), 'provider filter leaks another provider');
@@ -270,13 +270,14 @@ await assert.rejects(
 assert.equal(db.prepare('select count(*) c from runs where account_id = ?').get(acct.id).c, runsBeforeUnknown, 'unknown endpoint creates no run row');
 
 // ---------------------------------------------------------------- 8. pricing
-let zeroPriced = 0;
+let freeCount = 0;
 for (const e of endpoints) {
   assert.ok(Number.isInteger(e.price_micros), `price_micros is not an integer on ${e.id}: ${e.price_micros}`);
   assert.ok(e.price_micros >= 0, `negative price_micros on ${e.id}: ${e.price_micros}`);
-  if (e.price_micros === 0) zeroPriced += 1;
+  if (e.free) freeCount += 1;
 }
-assert.equal(zeroPriced, core.stats(db).free_endpoints, '$0 count matches stats.free_endpoints');
+// A $0 amount is not free when the price is a quote, metered or starting_at.
+assert.equal(freeCount, core.stats(db).free_endpoints, 'free count matches stats.free_endpoints');
 
 // ---------------------------------------------------------------- 9. typography
 // Upstream descriptions ship with em dashes; the catalog prints commas.
@@ -289,6 +290,6 @@ const s = core.stats(db);
 console.log(
   `catalog ok - ${s.endpoint_count} endpoints (${httpCount} http, ${nativeCount} native), ` +
   `${s.provider_count} providers, ${s.category_count} categories, ` +
-  `200 validation samples (${sampledRequired} required, ${requiredFieldsChecked} fields), 5x50 discover pages, 0 duplicate ids, ${zeroPriced} free`
+  `200 validation samples (${sampledRequired} required, ${requiredFieldsChecked} fields), 5x50 discover pages, 0 duplicate ids, ${freeCount} free`
 );
 db.close();
