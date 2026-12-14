@@ -11,9 +11,7 @@ ENV NODE_ENV=production \
 COPY package.json ./
 COPY src ./src
 COPY public ./public
-COPY data/catalog.json ./data/catalog.json
-COPY data/catalog.local.json ./data/catalog.local.json
-COPY data/providers.curation.json ./data/providers.curation.json
+COPY data/catalog.json data/catalog.local.json data/providers.curation.json ./seed/
 COPY deploy/entrypoint.sh /usr/local/bin/openoid-entrypoint
 
 # The named volume mounted at /app/data inherits this ownership when it is first created.

@@ -27,7 +27,17 @@ function rewritePath(path, cfg) {
 // runs only when a free host serves the same path once its group prefix is
 // removed. Anything else cannot run without a key and is retired rather than
 // advertised.
-const CURATION = JSON.parse(readFileSync(new URL('../data/providers.curation.json', import.meta.url), 'utf8')).providers;
+// Code-owned data, read at import so every ingest applies the same curation. The
+// image ships it in /app/seed and the entrypoint refreshes it into the volume; a
+// missing copy must not stop the server from booting (the ingest then runs
+// uncurated rather than not at all).
+const CURATION = (() => {
+  try {
+    return JSON.parse(readFileSync(new URL('../data/providers.curation.json', import.meta.url), 'utf8')).providers;
+  } catch {
+    return {};
+  }
+})();
 
 function curate(providerId, path) {
   const cur = CURATION[providerId];
