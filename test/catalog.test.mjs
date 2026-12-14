@@ -270,13 +270,14 @@ await assert.rejects(
 assert.equal(db.prepare('select count(*) c from runs where account_id = ?').get(acct.id).c, runsBeforeUnknown, 'unknown endpoint creates no run row');
 
 // ---------------------------------------------------------------- 8. pricing
-let zeroPriced = 0;
+let freeCount = 0;
 for (const e of endpoints) {
   assert.ok(Number.isInteger(e.price_micros), `price_micros is not an integer on ${e.id}: ${e.price_micros}`);
   assert.ok(e.price_micros >= 0, `negative price_micros on ${e.id}: ${e.price_micros}`);
-  if (e.price_micros === 0) zeroPriced += 1;
+  if (e.free) freeCount += 1;
 }
-assert.equal(zeroPriced, core.stats(db).free_endpoints, '$0 count matches stats.free_endpoints');
+// A $0 amount is not free when the price is a quote, metered or starting_at.
+assert.equal(freeCount, core.stats(db).free_endpoints, 'free count matches stats.free_endpoints');
 
 // ---------------------------------------------------------------- 9. typography
 // Upstream descriptions ship with em dashes; the catalog prints commas.
@@ -289,6 +290,6 @@ const s = core.stats(db);
 console.log(
   `catalog ok - ${s.endpoint_count} endpoints (${httpCount} http, ${nativeCount} native), ` +
   `${s.provider_count} providers, ${s.category_count} categories, ` +
-  `200 validation samples (${sampledRequired} required, ${requiredFieldsChecked} fields), 5x50 discover pages, 0 duplicate ids, ${zeroPriced} free`
+  `200 validation samples (${sampledRequired} required, ${requiredFieldsChecked} fields), 5x50 discover pages, 0 duplicate ids, ${freeCount} free`
 );
 db.close();
