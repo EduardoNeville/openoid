@@ -32,7 +32,7 @@ Not a startup with a product to admire, not a lab with a thesis, not a wallet wi
 institution of record that happens to be free, MIT, and one key away.
 
 | trait | what it means behaviourally | evidence in the product |
-| **Exact** | Every figure is real and dated. No invented metric, ever. | 4,501 endpoints / 152 providers / 305 free, from `/public/v1/stats`; prices are the provider's, never "ours" |
+| **Exact** | Every figure is real and dated. No invented metric, ever. | 4,388 endpoints / 152 providers / 114 free, from `/public/v1/stats`; prices are the provider's, never "ours" |
 | **Quiet** | One accent (ultramarine), one 2 px rule weight, no glow, no gradient mesh | `--accent: #223f8a` is the only chromatic ink on the page |
 | **Legible** | The index *is* the interface; type does the work that imagery would | serif display at `clamp(46px,6.2vw,78px)`, mono micro-labels at 9–10 px with `.1–.18em` tracking |
 | **Aware** | The page answers the pointer, the scroll, and the registry | today: nothing. This document. |
@@ -48,7 +48,7 @@ Written as refusals because they are the decisions that will actually be argued 
 2. **No hero media.** Phantom 4.0 MB film, Mercury 4.8 MB scrub, Framer 2.4 MB mp4, Raycast 2.47 MB
    PNG. Our fold is 507 px of type over a real endpoint row, 27.7 KB gz total.
 3. **No mascot / 3D object.** They have a fox. We have a ledger.
-4. **No hype voice.** "4,501 endpoints. 152 providers. One key." beats "Unlock the power of".
+4. **No hype voice.** "4,388 endpoints. 152 providers. One key." beats "Unlock the power of".
 5. **No fake motion.** Nothing pulses, counts or drifts unless it is wired to something true.
 
 ## 2. Presentation system (what stays, what gets tuned)

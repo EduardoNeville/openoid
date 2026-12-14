@@ -112,14 +112,14 @@ export const FREE_PROVIDERS = [
   {
     id: 'genderize',
     name: 'Genderize.io',
-    description: 'Gender probability predictions for a given name with 1,000 free requests per day.',
+    description: 'Gender probability predictions for a given name on a shared free tier that rate limits callers.',
     url: 'https://genderize.io',
     docs_url: 'https://genderize.io',
   },
   {
     id: 'nationalize',
     name: 'Nationalize.io',
-    description: 'Country probability predictions for a given name with 1,000 free requests per day.',
+    description: 'Country probability predictions for a given name on a shared free tier that rate limits callers.',
     url: 'https://nationalize.io',
     docs_url: 'https://nationalize.io',
   },

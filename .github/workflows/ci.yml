@@ -31,6 +31,21 @@ jobs:
       - name: Catalog QA
         run: node test/catalog.test.mjs
 
+      - name: Free endpoints (catalog contract)
+        run: node test/free.test.mjs
+
+      - name: Free count means one thing
+        run: node test/stats.test.mjs
+
+      - name: Free endpoints answer with real payloads (TikTok oEmbed)
+        run: node test/free-social-tiktok.test.mjs
+
+      - name: Free endpoint probe builds valid input
+        run: node test/free-check-input.test.mjs
+
+      - name: Curated provider routing and retirement
+        run: node test/providers-routing.test.mjs
+
       - name: Connector executor
         run: node test/executor.test.mjs
 

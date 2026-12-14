@@ -6,7 +6,7 @@ Publishers submit a server. We review it and host the listing. Every tool in the
 catalog is one free key away, no account needed, bring your own key only where a
 provider needs its own.
 
-4,501 endpoints · 152 providers · 305 free to run · MIT licensed ·
+4,388 endpoints · 152 providers · 114 free to run · MIT licensed ·
 [GitHub](https://github.com/EduardoNeville/openoid)
 
 Primary CTA: **Browse the catalog** · Secondary: **Publish your tool**
@@ -61,9 +61,10 @@ Openoid is free. No subscription, no seat, no card, no markup from us.
 
 - **Free to browse.** The public catalog answers without a key:
   `GET /public/v1/endpoints`.
-- **305 endpoints free to run.** Page metadata, readable text, tech fingerprint,
-  headers, redirects, robots/sitemap/feeds, DNS, SEC facts, jobs, domain rank, no
-  provider account needed, callable anonymously under a per-IP limit.
+- **114 endpoints free to run.** Page metadata, readable text, tech fingerprint,
+  headers, redirects, robots/sitemap/feeds, DNS, SEC facts, jobs, domain rank and
+  DeFi analytics, no provider account needed, callable anonymously under a per-IP
+  limit.
 - **Bring your own key where the provider asks.** Some tools need the provider's
   own account. You add that key, you pay that provider directly, and you pay us
   nothing. Each row says `credential_required` before you commit.

@@ -82,7 +82,7 @@ a listing must never link to them.
 ## Above the fold at 1440×900 (first CTA above 700 px)
 
 1. **Value line**, "The open-source marketplace for MCP servers" plus
-   "4,501 endpoints · 152 providers · 305 free", y ≈ 96 px.
+   "4,388 endpoints · 152 providers · 114 free", y ≈ 96 px.
 2. **GitHub mark and MIT badge** in the top-right header.
 3. **Search box** over the catalog, y ≈ 150 px.
 4. **A real tool row** with its price and provider, y ≈ 210 px.
