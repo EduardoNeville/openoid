@@ -127,5 +127,11 @@ for (const [id, cur] of Object.entries(CURATION)) {
 }
 assert.deepEqual(CURATION['api.kadec0.xyz'].hosts, [], 'kadec0 has no free host');
 
+// A curated provider's blurb must describe what it serves, not the paid upstream
+// the harvest described: the catalog now calls four free hosts, never the Pro API.
+const blurb = db.prepare("select description from providers where id = 'defillama'").get().description;
+assert.equal(blurb, DEFILLAMA.description, 'the curated blurb replaces the harvested one');
+assert.equal(/Pro API/.test(blurb), false, 'the blurb does not advertise an API we do not call');
+
 console.log(`providers-routing ok - ${active.length} DefiLlama rows routed, ${retired.length} retired, 57 kadec0 rows retired`);
 db.close();

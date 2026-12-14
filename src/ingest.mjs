@@ -79,7 +79,9 @@ export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false 
       insProvider.run(
         p.id,
         p.name || p.id,
-        (p.description || '').slice(0, 2000),
+        // The harvest describes the paid upstream; a curated provider says what
+        // it actually serves, or the catalog blurb advertises a Pro API we do not call.
+        (CURATION[p.id]?.description || p.description || '').slice(0, 2000),
         cfg?.base_url || null,
         cfg?.docs_url || null,
         unfree ? null : cfg?.base_url || null,

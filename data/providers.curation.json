@@ -3,6 +3,7 @@
   "source": "https://api-docs.defillama.com/llms-free.txt + live probe of every catalog path",
   "providers": {
     "defillama": {
+      "description": "DeFi analytics from DefiLlama's free API hosts: TVL, protocols, chains, stablecoins, token prices, yields, DEX and perp volumes, fees, open interest, hacks and treasury charts. No key.",
       "note": "The catalog lists DefiLlama's Pro paths. A path that a free host actually serves (live, 2026-12-14) runs there at $0 with that host's group prefix removed; the docs list 31 of them, the rest are Pro paths the free hosts answer 200 today. Paths no free host serves (402 Pro-only or 404) are retired.",
       "hosts": [
         {
