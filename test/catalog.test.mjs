@@ -91,7 +91,7 @@ const nativeCount = endpoints.filter((e) => e.kind === 'native').length;
 assert.ok(endpoints.length > 3000, `expected >3000 endpoints, got ${endpoints.length}`);
 assert.ok(providerCount > 100, `expected >100 providers, got ${providerCount}`);
 assert.ok(categoryCount > 50, `expected >50 categories, got ${categoryCount}`);
-assert.equal(httpCount, catalog.endpoints.length, 'every catalog row is an http connector');
+assert.equal(httpCount, catalog.endpoints.length - first.retired, 'every active catalog row is an http connector');
 assert.equal(nativeCount, seeded.endpoints, 'native rows survive ingest');
 
 for (const e of endpoints) {

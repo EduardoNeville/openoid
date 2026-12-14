@@ -31,8 +31,11 @@ const redact = (href, secret) => (secret ? href.split(secret).join('[redacted]')
 
 export async function executeHttp({ spec, provider, input, credential = null }) {
   const p = provider || {};
+  const s = spec || {};
   const cfg = PROVIDER_CONFIG[p.id] ?? DEFAULT_PROVIDER_CONFIG ?? null;
-  const baseUrl = p.base_url || cfg?.base_url || null;
+  // A curated endpoint may live on a sibling host (DefiLlama serves its free API
+  // from four origins), so the spec can pin its own base.
+  const baseUrl = s.base_url || p.base_url || cfg?.base_url || null;
   const auth = p.auth ?? cfg?.auth ?? null;
   const fields = input && typeof input === 'object' ? input : {};
 
@@ -56,7 +59,6 @@ export async function executeHttp({ spec, provider, input, credential = null }) 
   }
 
   // ------------------------------------------------------------ spec
-  const s = spec || {};
   const method = String(s.method || '').toUpperCase();
   if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'].includes(method)) {
     throw fail('invalid_spec', 'unsupported spec.method', { method: s.method ?? null });
