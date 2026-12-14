@@ -42,11 +42,6 @@ const num = (n) => {
   const v = Number(n);
   return Number.isFinite(v) ? v.toLocaleString('en-US') : '0';
 };
-const money = (micros) => {
-  if (micros === null || micros === undefined || micros === '' || !Number.isFinite(Number(micros))) return '-';
-  const v = Number(micros);
-  return v === 0 ? 'free' : `$${(v / 1e6).toFixed(4)}`;
-};
 // A $0 amount only means free for a fixed price; metered/quote/starting_at rows
 // carry $0 because the amount is per unit or unknown until the upstream quotes.
 const priceLabel = (e) => {
@@ -473,13 +468,33 @@ function railHtml(categories, currentSubject) {
       <ul class="rail-chips" aria-label="Catalog subjects">${chips}</ul>`;
 }
 
+// The accent bar follows the current subject. Collapsing its group used to leave the bar
+// floating where the row had been, so when the row is out of sight the bar moves to the
+// group's summary and the summary is marked: the rail still says where you are.
 function paintRail() {
   const rail = app.querySelector('.rail');
-  const active = rail?.querySelector('a.on');
-  if (!rail || !active || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!rail) return;
+  const active = rail.querySelector('a.on');
+  // Read the group's open state, never the row's geometry: a closed <details> hides its
+  // body with content-visibility, so getBoundingClientRect() and offsetParent keep
+  // reporting the last laid-out values and a hidden row still measures as visible.
+  const group = active?.closest('.rail-group');
+  const hidden = !!(group && !group.open);
+  const target = !active ? null : (hidden ? group.querySelector('summary') : active);
+  for (const summary of rail.querySelectorAll('.rail-group summary')) {
+    summary.classList.toggle('has-active', summary === target);
+  }
+  if (!target || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    rail.removeAttribute('data-ind');
+    return;
+  }
   rail.setAttribute('data-ind', '');
-  const top = active.getBoundingClientRect().top - rail.getBoundingClientRect().top + rail.scrollTop;
-  rail.querySelector('.rail-indicator').style.transform = `translateY(${top}px)`;
+  const box = target.getBoundingClientRect();
+  const indicator = rail.querySelector('.rail-indicator');
+  indicator.style.transform = `translateY(${box.top - rail.getBoundingClientRect().top + rail.scrollTop}px)`;
+  // The bar is the height of whatever it marks: a child row and a group summary are not
+  // the same height, and a fixed 26px sat short of both.
+  indicator.style.height = `${Math.round(box.height)}px`;
 }
 
 async function viewBrowse(mode, id, params) {
@@ -613,9 +628,8 @@ async function viewBrowse(mode, id, params) {
     : '';
 
   const appliedHtml = applied.length ? `<div class="applied" role="group" aria-label="Applied filters">${applied.map(([k, label, h]) => `<button class="applied-chip" type="button" data-clear="${k}" data-href="${esc(h)}">${esc(label)} ×</button>`).join('')}<button class="applied-clear" type="button" data-href="/">Clear all</button></div>` : '';
-  // The group sits in .crumb-mid: on a narrow screen the breadcrumb has ~140px and
-  // truncating from the right would cut the destination, which is the one part worth
-  // keeping. Below 700px the middle goes and the crumb gets its own row.
+  // .crumb-mid is the group name: below 700px it goes and the crumb gets its own row,
+  // because truncating from the right cut the destination - the one part worth keeping.
   const crumb = mode === 'category'
     ? `<a href="/">Catalog</a> / ${groupOf(id) ? `<span class="crumb-mid">${esc(groupOf(id).name)} / </span>` : ''}${esc(cat?.name || id)}${q ? ` / <span class="query">“${esc(q)}”</span>` : ''}`
     : mode === 'provider'
@@ -1259,6 +1273,10 @@ document.addEventListener('submit', async (ev) => {
 });
 
 window.addEventListener('popstate', render);
+
+// `toggle` does not bubble: caught on the way down, or the rail's accent bar keeps the
+// position it was given at render time after a group is collapsed.
+app.addEventListener('toggle', () => paintRail(), true);
 document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (el instanceof HTMLInputElement && el.type === 'radio' && el.dataset.href && el.dataset.href !== location.pathname + location.search) navigate(el.dataset.href);

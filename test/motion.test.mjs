@@ -325,11 +325,14 @@ assert.ok(p4Click < at(app, "document.addEventListener('click'", 0, 'app.js'), '
 // Budget: P4 spends one CSS declaration and one listener; the caps still hold.
 const appGz = gzipSync(readFileSync(join(ROOT, 'public/app.js')), { level: 9 }).length;
 assert.ok(cssGz < 9200, `public/style.css gzips to ${cssGz} B after P4, under the 9200 B cap`);
-// Raised from 20,000 to 21,000 when the catalog navigation landed: the mega-menu,
-// the catalog rail, the palette wiring and the search head are all live code in this
-// file (no function or constant in it is unreferenced - checked), so the guard was
-// measuring the feature set, not bloat. Raise it again only with the same evidence.
-assert.ok(appGz < 21000, `public/app.js gzips to ${appGz} B, under the 21000 B cap`);
+// Raised twice, each time after checking rather than assuming. 20,000 -> 21,000 when the
+// catalog navigation landed (mega-menu, rail, palette wiring, search head); 21,000 ->
+// 21,500 when the rail's indicator had to survive a collapsed group. Before this raise:
+// the one dead function (money) was deleted and the six longest comments were tightened,
+// and a sweep for identifiers declared-but-never-referenced returned nothing. The guard
+// is measuring the feature set, not rot. The next raise must remove a feature, not
+// delete the comments that record why the code is shaped this way.
+assert.ok(appGz < 21500, `public/app.js gzips to ${appGz} B, under the 21500 B cap`);
 console.log(`p4 gz: css ${cssGz} B, app ${appGz} B`);
 
 // shortcut: source-level assertions only, upgrade to a headless click-through when a browser is guaranteed in CI
