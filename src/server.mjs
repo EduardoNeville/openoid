@@ -244,20 +244,53 @@ async function publish(req, res, session) {
 }
 
 // ---------------------------------------------------------------- API: public
-function publicEndpoints(url) {
+// The three catalog filter params shared by GET /public/v1/endpoints and
+// POST /v1/discover. Absent or empty means no filter.
+function parseFilters({ run, max_price, facets }) {
+  const bad = (field, message) => ({ error: { field, message } });
+  let runValue = null;
+  if (run !== undefined && run !== null && run !== '') {
+    if (typeof run !== 'string' || !core.RUN_VALUES.includes(run)) {
+      return bad('run', `run must be one of ${core.RUN_VALUES.join(', ')}`);
+    }
+    runValue = run;
+  }
+  let maxPrice = null;
+  if (max_price !== undefined && max_price !== null && max_price !== '') {
+    const raw = typeof max_price === 'number' ? max_price : String(max_price).trim();
+    const n = typeof raw === 'number' ? raw : (/^\d+$/.test(raw) ? Number(raw) : NaN);
+    if (!Number.isSafeInteger(n) || n < 0) {
+      return bad('max_price', 'max_price must be a non-negative integer of micros');
+    }
+    maxPrice = n;
+  }
+  let wantFacets = false;
+  if (facets !== undefined && facets !== null && facets !== '' && facets !== 0 && facets !== '0') {
+    if (facets === 1 || facets === '1') wantFacets = true;
+    else return bad('facets', 'facets must be 1 or 0');
+  }
+  return { value: { run: runValue, maxPrice, facets: wantFacets } };
+}
+
+function publicEndpoints(url, filters) {
   const q = url.searchParams.get('q') || '';
   const category = url.searchParams.get('category');
   const provider = url.searchParams.get('provider');
   const tag = url.searchParams.get('tag');
   const limit = Number(url.searchParams.get('limit') || 50);
   const offset = Number(url.searchParams.get('offset') || 0);
-  const res = core.discover(db, { query: q, category, provider, tag, limit, offset });
+  const res = core.discover(db, {
+    query: q, category, provider, tag,
+    run: filters.run, maxPrice: filters.maxPrice, facets: filters.facets,
+    limit, offset,
+  });
   return {
     query: q,
     total: res.total,
     count: res.items.length,
     offset: res.offset,
     limit: res.limit,
+    ...(res.facets ? { facets: res.facets } : {}),
     items: res.items.map(({ input_schema, spec, ...rest }) => rest),
   };
 }
@@ -268,11 +301,7 @@ function publicProviders() {
   const byok = isConfigured();
   return Object.values(providers).map((p) => {
     const eps = all.filter((e) => e.provider_id === p.id);
-    let auth = null;
-    try { auth = p.auth ? JSON.parse(p.auth) : null; } catch { auth = null; }
-    const connector = !!(p.base_url && auth);
-    const credentialRequired = !!(auth && auth.in !== 'none' && auth.env);
-    const configured = connector && (!credentialRequired || !!process.env[auth.env]);
+    const { connector, credential_required: credentialRequired, configured } = core.providerFacts(p);
     return {
       id: p.id,
       name: p.name.replace(/\s*\u2014\s*/g, ', '),
@@ -301,7 +330,15 @@ async function handleApi(req, res, url) {
   const method = req.method;
 
   if (p === '/public/v1/stats' && method === 'GET') return send(res, 200, core.stats(db));
-  if (p === '/public/v1/endpoints' && method === 'GET') return send(res, 200, publicEndpoints(url));
+  if (p === '/public/v1/endpoints' && method === 'GET') {
+    const filters = parseFilters({
+      run: url.searchParams.get('run'),
+      max_price: url.searchParams.get('max_price'),
+      facets: url.searchParams.get('facets'),
+    });
+    if (filters.error) return fail(res, 400, 'bad_filter', filters.error.message, filters.error);
+    return send(res, 200, publicEndpoints(url, filters.value));
+  }
   if (p === '/public/v1/providers' && method === 'GET') {
     const items = publicProviders();
     return send(res, 200, { count: items.length, items });
@@ -437,11 +474,17 @@ async function handleApi(req, res, url) {
 
   if (p === '/v1/discover' && method === 'POST') {
     const body = await readJson(req);
+    const filters = parseFilters({ run: body.run, max_price: body.max_price, facets: body.facets });
+    if (filters.error) return fail(res, 400, 'bad_filter', filters.error.message, filters.error);
     const found = core.discover(db, {
       query: body.query || '', category: body.category || null, provider: body.provider || null,
-      tag: body.tag || null, limit: body.limit || 20, offset: body.offset || 0,
+      tag: body.tag || null, run: filters.value.run, maxPrice: filters.value.maxPrice, facets: filters.value.facets,
+      limit: body.limit || 20, offset: body.offset || 0,
     });
-    return send(res, 200, { total: found.total, count: found.items.length, offset: found.offset, items: found.items });
+    return send(res, 200, {
+      total: found.total, count: found.items.length, offset: found.offset, items: found.items,
+      ...(found.facets ? { facets: found.facets } : {}),
+    });
   }
 
   if (p === '/v1/inspect' && method === 'POST') {

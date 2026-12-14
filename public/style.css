@@ -1,7 +1,3 @@
-/* Openoid — the instrument.
-   Cool neutral surfaces, one sans, one mono for values, 1 px rules as the whole
-   structure. No webfonts, no images, no decorative gradients. Light is default;
-   [data-theme="night"] is a peer theme. See docs/design/15-visual-system.md. */
 
 :root {
   color-scheme: light;
@@ -225,8 +221,6 @@ button.ghost:hover, .landing-btn:not(.primary):hover { background: var(--subtle)
 .search-label { display: block; font: 500 var(--t1)/16px var(--sans); color: var(--ink); margin-bottom: 6px; }
 .search-field {
   display: flex; align-items: center; gap: var(--s2);
-  /* Capped: a 1160px-wide input reads as an unstyled form control. 640px is the
-     widest that still looks deliberate at 1440 and still fits a long query. */
   max-width: 640px;
   height: 44px; padding: 0 6px 0 12px;
   background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r1);
@@ -245,32 +239,43 @@ button.ghost:hover, .landing-btn:not(.primary):hover { background: var(--subtle)
 .search button { height: 32px; padding: 0 12px; }
 
 /* ------------------------------------------------------------------ filters */
-.subjects { padding: var(--s4) 0 0; }
-.chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0; }
-.chip {
-  font-size: var(--t2); color: var(--ink-muted); background: var(--raised);
-  border: 1px solid var(--line); border-radius: var(--r1); padding: 4px 8px;
-}
-.chip:hover { color: var(--ink); border-color: var(--line-strong); text-decoration: none; }
+.chip { height: 28px; padding: 0 8px; font-size: var(--t2); color: var(--ink-muted); background: var(--raised); border: 1px solid var(--line); }
+.chip:hover { color: var(--ink); background: var(--subtle); border-color: var(--line-strong); }
 .chip.on { background: var(--accent); border-color: var(--accent); color: var(--page); }
-.chip.on .muted, .chip .muted { color: inherit; opacity: .7; }
+.chip .filter-count { color: inherit; opacity: .75; }
+.catalog-bar {
+  position: sticky; top: 56px; z-index: 25;
+  display: flex; align-items: center; gap: var(--s3); height: 44px;
+  margin: calc(-1 * var(--s6)) calc(-1 * var(--gutter)) var(--s4); padding: 0 var(--gutter);
+  background: var(--page); border-bottom: 1px solid var(--line);
+}
+.crumb { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t1); color: var(--ink-muted); }
+.crumb a { color: var(--ink-muted); }
+.crumb a:hover { color: var(--ink); }
+.filter-row { display: flex; align-items: center; gap: 6px; flex: none; }
+.filter-open { display: none; }
+.filter-count { font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
+.filter-menu { position: relative; }
+.filter-menu summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r1); background: var(--raised); color: var(--ink-muted); font-size: var(--t2); white-space: nowrap; cursor: pointer; }
+.filter-menu summary::-webkit-details-marker { display: none; }
+.filter-menu summary::after { content: "▾"; font-size: 10px; }
+.filter-menu[open] summary { color: var(--ink); border-color: var(--line-strong); }
+.filter-menu-body { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; min-width: 210px; max-height: 300px; overflow-y: auto; padding: 4px; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r2); }
+.filter-opt { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: var(--r1); color: var(--ink); font-size: var(--t2); line-height: 18px; white-space: nowrap; cursor: pointer; }
+.filter-opt:hover { background: var(--subtle); }
+.filter-opt input { margin: 0; accent-color: var(--accent); }
+.filter-opt .filter-count { margin-left: auto; text-align: right; }
+.applied { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--s4); overflow-x: auto; }
+.applied-chip, .applied-clear { flex: none; height: 26px; padding: 0 8px; font-size: var(--t1); white-space: nowrap; }
+.applied-chip { background: var(--raised); color: var(--ink); border: 1px solid var(--line); }
+.applied-chip:hover { background: var(--subtle); }
+.applied-clear { background: transparent; color: var(--accent); }
+.applied-clear:hover { background: var(--subtle); }
 
 /* ------------------------------------------------------------------ results */
 .results { margin-top: var(--s5); }
-.results-head {
-  display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3);
-  padding-bottom: 10px; border-bottom: 1px solid var(--line-strong);
-  font-size: var(--t2); color: var(--ink-muted);
-}
-.results-head .mono { font-family: var(--sans); font-size: var(--t2); letter-spacing: 0; }
-.results-head strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-.results-head .query { color: var(--ink); }
-.results-head a { color: var(--accent); }
-.results-head .small { font-size: var(--t1); }
-
-/* the wire: removed. Forty provider names drifting under the results head was noise
-   between the header and the first row; the panel states the count once, and the
-   pulse states the API is up. */
+.result-count { flex: none; font-size: var(--t2); color: var(--ink-muted); white-space: nowrap; }
+.result-count strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .grid { display: block; }
 /* One grid for the header and the row: index, endpoint, provider, price. */
@@ -279,7 +284,7 @@ button.ghost:hover, .landing-btn:not(.primary):hover { background: var(--subtle)
   column-gap: var(--s3); align-items: start; padding-block: 10px;
 }
 .list-head {
-  position: sticky; top: 56px; z-index: 5; background: var(--page);
+  position: sticky; top: 100px; z-index: 5; background: var(--page);
   font: 500 var(--t1)/16px var(--sans); color: var(--ink-muted);
   border-bottom: 1px solid var(--line-strong);
 }
@@ -289,7 +294,7 @@ button.ghost:hover, .landing-btn:not(.primary):hover { background: var(--subtle)
 .card:hover { background: var(--subtle); }
 .card-no { font: 400 var(--t1)/18px var(--mono); color: var(--line-strong); text-align: right; padding-top: 1px; }
 .card-body { min-width: 0; }
-.card h3 { margin: 0; }
+.card h3 { margin: 0; overflow-wrap: anywhere; }
 .card h3 a { color: var(--ink); }
 .card h3 a:hover { color: var(--accent); text-decoration: none; }
 .card-prov { min-width: 0; }
@@ -462,18 +467,10 @@ pre .muted { color: #9aa4af; }
 .step-line { display: block; font-size: var(--t2); color: var(--ink-muted); line-height: 1.5; }
 
 /* ------------------------------------------------------- agent surface */
-/* Categories: the shared table rules plus fixed columns, so a row of fourteen
-   provider names truncates instead of pushing the price off the page. */
 
-/* Blog: a ruled list. Below 760 px the date is a line above the title, above it a column. */
-
-/* Docs: one column by default, the sidebar a scroller. 900 px adds the sidebar column,
-   1100 px the TOC. The article reuses .prose; only its heading rhythm is local. */
 .doc { max-width: 68ch; }
 .doc h2 { margin-top: var(--s6); }
 
-/* Brand: the lockup, the palette, the scale. The chip is the swatch's first child, so
-   the colour travels inline and the label stays on the page background. */
 .brand-mark { display: flex; align-items: center; gap: var(--s4); padding: 32px; border: 1px solid var(--line); border-radius: var(--r2); background: var(--raised); }
 .brand-mark .mark, .brand-mark svg { width: 64px; height: 64px; }
 .brand-mark .brand-name { font-size: var(--t5); font-weight: 600; letter-spacing: -.02em; }
@@ -521,7 +518,8 @@ footer::before { content: none; }
   html:not([data-entered]) .landing .hero-panel { animation-delay: 80ms; }
   .grid > .card { animation: card-in var(--t-base) var(--ease-enter) backwards; animation-delay: calc(var(--i, 0) * 12ms); }
   .empty { animation: hero-in var(--t-base) var(--ease-enter) backwards; }
-  .results-head strong[data-tick] { animation: count-tick var(--t-base) var(--ease-enter); }
+  .result-count strong[data-tick] { animation: count-tick var(--t-base) var(--ease-enter); }
+  .rail-group::before { animation: sep-in var(--t-base) var(--ease-enter) backwards; animation-delay: calc(var(--g, 0) * 20ms); }
   .ghost[data-copied] { animation: copy-flash 200ms var(--ease-enter); }
   dialog.palette[open] { animation: card-in var(--t-base) var(--ease-enter) backwards; }
   .page-title { view-transition-name: page-title; }
@@ -535,6 +533,7 @@ footer::before { content: none; }
 @keyframes hero-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes card-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes count-tick { from { color: var(--accent) } }
+@keyframes sep-in { from { transform: scaleX(0) } }
 @keyframes copy-flash { from { opacity: .35 } }
 .ghost[data-copied] { color: var(--good); border-color: var(--good); }
 
@@ -548,9 +547,7 @@ footer::before { content: none; }
   .step + .step { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; }
 }
 @media (max-width: 700px) {
-  /* The bar keeps the two links that lead somewhere new and drops the two that repeat
-     the footer: brand + Catalog + Docs + Sign in + Night is what fits at 390 px. */
-  .gh-link { display: none; }
+    .gh-link { display: none; }
   header nav a[data-nav="blog"], header nav a[data-nav="publish"], header nav a[data-nav="about"] { display: none; }
   .header-right { gap: var(--s1); }
   .top-inner { gap: var(--s3); }
@@ -617,18 +614,20 @@ footer::before { content: none; }
 .megamenu-subjects a span { color: var(--ink-muted); font-family: var(--mono); font-size: var(--t1); font-variant-numeric: tabular-nums; text-align: right; }
 .megamenu-all { grid-column: 1 / -1; font-size: var(--t2); }
 
-/* 248px, not 220: at 220 the longest group name ("Web Scraping & Browser") wrapped onto
-   two lines and the count floated between them, which read as a layout bug. */
 .catalog-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: var(--s6); align-items: start; }
 .catalog-main { min-width: 0; }
-.rail { position: sticky; top: 80px; border-right: 1px solid var(--line); }
-.rail-group { padding: 8px 0; border-top: 1px solid var(--line); }
+.rail { position: sticky; top: 100px; max-height: calc(100vh - 108px); overflow-y: auto; border-right: 1px solid var(--line); mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 24px), transparent); -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 24px), transparent); }
+.rail-indicator { position: absolute; left: 0; top: 0; width: 2px; height: 26px; z-index: 3; display: none; background: var(--accent); pointer-events: none; transition: transform var(--t-quick) var(--ease-house); }
+.rail[data-ind] .rail-indicator { display: block; }
+.rail[data-ind] .rail-group a.on { border-left-color: transparent; }
+.rail-group { position: relative; padding: 8px 0; }
+.rail-group::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--line); transform-origin: left; }
 .rail-group summary, .rail-group a {
   display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px;
   align-items: baseline; font-size: var(--t2); line-height: 18px; color: var(--ink-muted);
 }
 .rail-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rail-group summary { position: relative; list-style: none; padding: 4px 0 4px 16px; font-weight: 500; cursor: pointer; }
+.rail-group summary { position: sticky; top: 0; z-index: 1; background: var(--page); list-style: none; padding: 4px 0 4px 16px; font-weight: 500; cursor: pointer; }
 .rail-group summary::-webkit-details-marker { display: none; }
 .rail-group summary::before {
   content: ""; position: absolute; left: 4px; top: 50%; margin-top: -3px;
@@ -656,6 +655,16 @@ footer::before { content: none; }
 
 /* The palette is a native dialog: no box-shadow, only the backdrop dims the page. */
 dialog.palette { width: min(640px, 92vw); margin: 12vh auto auto; padding: 0; overflow: hidden; background: var(--raised); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--r2); }
+dialog.filter-sheet { position: fixed; inset: auto 0 0 0; width: 100%; max-width: none; max-height: none; height: calc(100dvh - 12px); margin: 0; padding: 0; border: 1px solid var(--line-strong); border-bottom: 0; border-radius: var(--r2) var(--r2) 0 0; background: var(--raised); color: var(--ink); }
+dialog.filter-sheet[open] { display: flex; flex-direction: column; }
+dialog.filter-sheet::backdrop { background: rgb(0 0 0 / .35); }
+.fs-head, .fs-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.fs-foot { border-top: 1px solid var(--line); border-bottom: 0; }
+.fs-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s4); }
+.fs-body .filter-row { flex-direction: column; align-items: stretch; gap: var(--s2); }
+.fs-body .chip { justify-content: flex-start; }
+.fs-body .filter-menu-body { position: static; max-height: none; margin-top: 6px; }
+.fs-body .filter-open { display: none; }
 dialog.palette::backdrop { background: rgb(0 0 0 / .35); }
 .palette-field { display: flex; margin: 0; border-bottom: 1px solid var(--line); }
 .palette-field:focus-within { border-bottom-color: var(--accent); }
@@ -673,6 +682,8 @@ dialog.palette::backdrop { background: rgb(0 0 0 / .35); }
 .palette-empty { padding: 16px 12px; font-size: var(--t2); color: var(--ink-muted); }
 
 @media (max-width: 899px) {
+  .catalog-bar .filter-row > :not(.filter-open) { display: none; }
+  .filter-open { display: inline-flex; }
   .megamenu { grid-template-columns: minmax(0, 1fr); }
   .megamenu-subjects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .catalog-layout { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
