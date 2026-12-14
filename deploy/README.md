@@ -1,5 +1,25 @@
 # Deploying Openoid
 
+## Serving on the tailnet (this host)
+
+The host runs the same server as a systemd **user** unit on loopback, with `tailscale serve`
+terminating TLS in front of it. No published port, no tunnel, valid certificate, tailnet only.
+
+| | |
+| unit | `~/.config/systemd/user/openoid.service` (installed from `deploy/openoid.service`) |
+| env | `~/.config/openoid/env`, mode 600: `PORT`, `HOST`, `OPENOID_PUBLIC_ORIGIN`, `OPENOID_SECRET` |
+| log | `~/.local/state/openoid.log` |
+| URL | `https://phalanx.tail281a7a.ts.net:8890/` |
+| expose | `sudo tailscale serve --bg --https=8890 http://127.0.0.1:8890` |
+| restart | `systemctl --user restart openoid` · status: `systemctl --user status openoid` |
+
+`OPENOID_PUBLIC_ORIGIN` must equal the served URL: it is what `/llms.txt`, `/openapi.json` and the
+`rel=canonical` link report. Linger is enabled, so the unit starts at boot without a login, and the
+serve config is persisted by tailscaled. The unit's `ExecStart` names an nvm node by absolute path —
+if that version is removed, point it at the current one.
+
+## The container path
+
 Openoid is one stateless Node container plus a SQLite volume. Cloudflare Tunnel
 terminates TLS, Traefik routes by hostname, and the container serves port 8890
 on the external `proxy-net`. No host port is published.
