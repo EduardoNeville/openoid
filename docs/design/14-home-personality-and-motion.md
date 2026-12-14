@@ -1,5 +1,11 @@
 # 14 — Personality and motion: the home page as a live ledger
 
+> **Superseded in part.** The motion system here shipped and stands. The *visual* layer in §2 (serif
+display, uppercase mono labels, 50 px field, zero radius) was replaced by `15-visual-system.md` after a
+measured critique found 101 of 128 above-fold text elements under 10 px and hairlines at 1.41:1 contrast.
+The tokens in §5, the load sequence in §6, the seven laws and the build order all still describe the
+shipped code.
+
 Decisions, not inspiration. Evidence is in `docs/design/research/01-12` (12 teardowns, all fetched
 with `curl`, values quoted from shipped CSS/JS) plus our own tree measured this session.
 Numbers marked *(est.)* are computed from CSS boxes, not observed frames — this host has no GPU

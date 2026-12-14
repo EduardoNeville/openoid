@@ -34,7 +34,7 @@
 <a class="skip" href="#app">Skip to the index</a>
 <header class="top">
   <div class="top-inner">
-    <a class="brand" href="/"><span class="mark" aria-hidden="true"></span><span class="brand-name">Openoid</span><span class="brand-sub">Tool exchange</span></a>
+    <a class="brand" href="/"><span class="mark" aria-hidden="true"></span><span class="brand-name">Openoid</span></a>
     <nav aria-label="Primary">
       <a href="/" data-nav="catalog">Catalog</a>
       <a href="/docs" data-nav="docs">Docs</a>
@@ -120,27 +120,30 @@
 }
 </script>
   <section class="landing" aria-labelledby="landing-title">
-    <p class="eyebrow">Open source · hosted for you · MIT licensed</p>
-    <h1 id="landing-title">The open-source marketplace for <em>MCP servers.</em></h1>
-    <p class="landing-statement">Publish an MCP server and we host it, so anyone with a key can call your tools. Free to use, and you bring your own provider key only where a tool needs the provider's own account.</p>
-    <div class="landing-cta">
-      <a class="landing-btn primary" href="/">Browse the catalog</a>
-      <a class="landing-btn" href="/publish">Publish your server</a>
-    </div>
-    <div class="panel" id="faq">
-      <h2 class="panel-title">Frequently asked</h2>
-      <div class="prose">
-        <p><strong>What is Openoid?</strong> Openoid is the open-source marketplace for MCP servers. Publishers submit a server, we host it, and people and agents call every hosted tool through one free key.</p>
-        <p><strong>Is it free?</strong> Yes. There is no subscription, seat, card or markup of ours. Where a tool needs the provider's own account you bring your own key and pay that provider directly, never us.</p>
-        <p><strong>Do I need an account?</strong> No to browse the catalog or use the MCP server: a key is free and anonymous. Yes to publish: an account identifies the publisher of a submitted server.</p>
-        <p><strong>How do agents call it?</strong> Point any MCP client at the hosted catalog through the Openoid MCP server, or POST /v1/discover, /v1/inspect and /v1/run over REST.</p>
+    <div class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Open source · hosted for you · MIT licensed</p>
+        <h1 id="landing-title">The open-source marketplace for MCP servers.</h1>
+        <p class="landing-statement">Publish an MCP server and we host it, so anyone with a key can call your tools. Free to use, and you bring your own provider key only where a tool needs the provider's own account.</p>
+        <div class="landing-cta">
+          <a class="landing-btn primary" href="/">Browse the catalog</a>
+          <a class="landing-btn" href="/publish">Publish your server</a>
+        </div>
       </div>
+      <aside class="hero-panel" aria-label="The catalog at a glance">
+        <div class="hero-stats">
+          <div class="stat"><span class="n">{{ENDPOINTS}}</span><span class="l">endpoints</span></div>
+          <div class="stat"><span class="n">{{PROVIDERS}}</span><span class="l">providers</span></div>
+          <div class="stat"><span class="n">{{FREE}}</span><span class="l">free to run</span></div>
+        </div>
+        <ul class="hero-facts">
+          <li>One key for every provider</li>
+          <li>MCP over stdio, REST without an SDK</li>
+          <li>Every run recorded, nothing charged</li>
+        </ul>
+        <p class="hero-note">Live from <code>/public/v1/stats</code> · no key to browse</p>
+      </aside>
     </div>
-    <nav class="landing-links" aria-label="Read more">
-      <a href="/docs">Docs</a>
-      <a href="/publish">Publish</a>
-      <a href="/about">About</a>
-    </nav>
   </section>
   <noscript><p class="small muted">The live catalog search needs JavaScript. Every link on this page works without it.</p></noscript>
 <!--/shell-body-->

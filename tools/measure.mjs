@@ -77,6 +77,11 @@ const run = async () => {
       source: 'window.__cls=0;new PerformanceObserver(l=>{for(const e of l.getEntries())if(!e.hadRecentInput)window.__cls+=e.value}).observe({type:"layout-shift",buffered:true});',
     }, sessionId);
   }
+  if (flag('--theme', '')) {
+    await send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `try{localStorage.setItem('openoid_theme',${JSON.stringify(flag('--theme', ''))})}catch{}`,
+    }, sessionId);
+  }
   await send('Page.navigate', { url }, sessionId);
   for (let i = 0; i < 100 && !events.some((e) => e.method === 'Page.loadEventFired'); i++) await sleep(50);
   await sleep(wait);

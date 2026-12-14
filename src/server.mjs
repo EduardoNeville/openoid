@@ -589,6 +589,15 @@ async function serveShell(res, status, path, meta) {
       .replaceAll('{{CANONICAL}}', SITE + path)
       .replaceAll('{{ROBOTS}}', meta.robots || 'index,follow');
   }
+  // The landing's three figures are the registry's, not the page's, so a crawler and
+  // the app's first render show the same numbers and the swap moves nothing.
+  if (html.includes('{{ENDPOINTS}}')) {
+    const s = core.stats(db);
+    html = html
+      .replaceAll('{{ENDPOINTS}}', Number(s.endpoint_count).toLocaleString('en-US'))
+      .replaceAll('{{PROVIDERS}}', Number(s.provider_count).toLocaleString('en-US'))
+      .replaceAll('{{FREE}}', Number(s.free_endpoints).toLocaleString('en-US'));
+  }
   // A crawler that runs no JavaScript must not read the landing copy on five URLs.
   if (meta.body) {
     html = html.replace(/<!--shell-body-->[\s\S]*?<!--\/shell-body-->/, () => `<!--shell-body-->${meta.body}<!--/shell-body-->`);

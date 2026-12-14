@@ -189,19 +189,21 @@ function kindBadge(e) {
 
 function card(e, provMap, index) {
   const p = provMap?.get(e.provider_id);
-  const tags = (Array.isArray(e.tags) ? e.tags : []).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
+  const req = e.request && typeof e.request === 'object' ? e.request : null;
   return `<article class="card" style="--i:${Math.min((index || 1) - 1, 15)}">
     <div class="card-no" aria-hidden="true">${String(index).padStart(3, '0')}</div>
     <div class="card-body">
-      <div class="provider">${kindBadge(e)} <a href="/p/${enc(e.provider_id)}">${esc(p?.name || e.provider_id)}</a><a class="cat-link" href="/c/${enc(e.category)}"><span class="sep">/</span>${esc(e.category)}</a></div>
-      <h3><a href="/e/${enc(e.id)}">${esc(e.name)}</a></h3>
-      <p>${esc(summary(e.description, 180) || 'No description.')}</p>
-      <div class="foot"><span class="tags">${tags}</span></div>
+      <h3><a href="/e/${enc(e.id)}" title="${esc(summary(e.description, 220) || e.name)}">${esc(e.name)}</a></h3>
+      <div class="card-meta">
+        ${req ? `<span class="path">${esc(req.method || 'GET')} ${esc(req.path || '')}</span>` : '<span class="path">native</span>'}
+        <a class="provider" href="/p/${enc(e.provider_id)}">${esc(p?.name || e.provider_id)}</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a class="cat-link" href="/c/${enc(e.category)}">${esc(e.category)}</a>
+      </div>
     </div>
     <div class="card-aside">
-      <span class="price ${e.free ? 'free' : ''}" title="what the provider charges you">${priceLabel(e)}</span>
-      ${e.free ? '' : '<span class="small muted">provider price</span>'}
-      <a class="open" href="/e/${enc(e.id)}" aria-label="Open ${esc(e.name)}">open <span aria-hidden="true">→</span></a>
+      <span class="price ${priceLabel(e) === 'free' ? 'free' : ''}" title="what the provider charges you">${priceLabel(e)}</span>
+      ${priceLabel(e) === 'free' ? '' : '<span class="small">provider price</span>'}
     </div>
   </article>`;
 }
@@ -362,15 +364,32 @@ async function runForm(form) {
 }
 
 // ------------------------------------------------------------------ landing
-// The catalog is the product, but a stranger needs the statement first. The
-// search sits under the statement and feeds the grid directly below it.
-const landing = (search) => `<section class="landing" aria-labelledby="landing-title">
-  <p class="eyebrow">Open source · hosted for you · MIT licensed</p>
-  <h1 id="landing-title">The open-source marketplace for <em>MCP servers.</em></h1>
-  <p class="landing-statement">Publish an MCP server and we host it, so anyone with a key can call your tools. Free to use, and you bring your own provider key only where a tool needs the provider's own account.</p>
-  <div class="landing-cta">
-    <a class="landing-btn primary" href="#catalog">Browse the catalog</a>
-    <a class="landing-btn" href="/publish">Publish your server</a>
+// The catalog is the product, but a stranger needs the statement first: one claim,
+// one sentence, two ways in, and the three figures that prove the catalog is real.
+const landing = (search, figures = {}) => `<section class="landing" aria-labelledby="landing-title">
+  <div class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">Open source · hosted for you · MIT licensed</p>
+      <h1 id="landing-title">The open-source marketplace for MCP servers.</h1>
+      <p class="landing-statement">Publish an MCP server and we host it, so anyone with a key can call your tools. Free to use, and you bring your own provider key only where a tool needs the provider's own account.</p>
+      <div class="landing-cta">
+        <a class="landing-btn primary" href="#catalog">Browse the catalog</a>
+        <a class="landing-btn" href="/publish">Publish your server</a>
+      </div>
+    </div>
+    <aside class="hero-panel" aria-label="The catalog at a glance">
+      <div class="hero-stats">
+        <div class="stat"><span class="n">${num(figures.endpoints ?? 0)}</span><span class="l">endpoints</span></div>
+        <div class="stat"><span class="n">${num(figures.providers ?? 0)}</span><span class="l">providers</span></div>
+        <div class="stat"><span class="n">${figures.free === null || figures.free === undefined ? '—' : num(figures.free)}</span><span class="l">free to run</span></div>
+      </div>
+      <ul class="hero-facts">
+        <li>One key for every provider</li>
+        <li>MCP over stdio, REST without an SDK</li>
+        <li>Every run recorded, nothing charged</li>
+      </ul>
+      <p class="hero-note">Live from <code>/public/v1/stats</code> · no key to browse</p>
+    </aside>
   </div>
   ${search}
 </section>`;
@@ -387,10 +406,11 @@ async function viewBrowse(mode, id, params) {
   if (category) query.set('category', category);
   if (provider) query.set('provider', provider);
 
-  const [list, cats, provs] = await Promise.all([
+  const [list, cats, provs, figures] = await Promise.all([
     api('/public/v1/endpoints?' + query.toString()),
     category ? cached('/public/v1/categories').catch(() => null) : Promise.resolve(null),
     cached('/public/v1/providers').catch(() => null),
+    mode === 'marketplace' ? cached('/public/v1/stats').catch(() => null) : Promise.resolve(null),
   ]);
 
   const total = Number(list.total) || 0;
@@ -434,7 +454,11 @@ async function viewBrowse(mode, id, params) {
 
   let header;
   if (mode === 'marketplace') {
-    header = landing(search);
+    header = landing(search, {
+      endpoints: Number(figures?.endpoint_count) || total,
+      providers: Number(figures?.provider_count) || provItems.length,
+      free: figures?.free_endpoints,
+    });
   } else if (mode === 'category') {
     const count = cat?.endpoint_count ?? total;
     const catDesc = summary(cat?.description, 280);
@@ -485,11 +509,8 @@ async function viewBrowse(mode, id, params) {
     <div class="small muted">${pages > 1 ? `page ${num(page)} / ${num(pages)}` : ''}</div>
   </div>`;
 
-  // The wire: the registry's own provider names, twice, so the drift loop seams.
-  // aria-hidden because the second track is a duplicate and nothing here is focusable.
-  const wire = mode === 'marketplace' && provItems.length > 1
-    ? `<div class="wire" aria-hidden="true"><div class="wire-inner">${[0, 1].map(() => `<div class="wire-track">${provItems.slice(0, 40).map((p) => `<span>${esc(p.name)}</span>`).join('')}</div>`).join('')}</div></div>`
-    : '';
+  // The wire is gone: forty provider names drifting between the results head and the
+  // first row read as a second header, and the hero panel already states the count.
 
   const prev = page > 1 ? href({ page: page - 1 }) : null;
   const next = page < pages ? href({ page: page + 1 }) : null;
@@ -521,7 +542,6 @@ async function viewBrowse(mode, id, params) {
     <section class="results" id="catalog" aria-labelledby="results-title">
       <h2 class="sr-only" id="results-title">${q ? 'Search results' : 'Endpoints'}</h2>
       ${resultsHead}
-      ${wire}
       ${total ? `<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
     </section>
     ${pagerBottom}`;
