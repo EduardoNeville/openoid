@@ -38,7 +38,7 @@
           "properties": {
             "query": {
               "type": "string",
-              "description": "Name, surname, ticker, CUSIP, accession, or a full CIK (all its digits)."
+              "description": "Name, surname, ticker, CUSIP, accession, or a full CIK (all its digits). An exact CIK resolves to the response's `direct` block, so `results` is empty on that path."
             },
             "limit": {
               "type": "integer",

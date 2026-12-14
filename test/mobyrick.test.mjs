@@ -113,6 +113,21 @@ try {
   globalThis.fetch = realFetch;
 }
 
+// Issue 5's failure mode: a field we declare to the caller but never put on the
+// request. The spec is derived from the schema, so this pins that derivation for
+// every curated row, and a query_map key must name a declared query parameter
+// (MobyRick's HTTP search reads `q` while the tool input says `query`).
+for (const id of expected.keys()) {
+  const spec = JSON.parse(db.prepare('select spec from endpoints where id = ?').get(id).spec);
+  const sent = [...spec.query, ...spec.pathParams].sort();
+  assert.deepEqual(sent, Object.keys(core.inspect(db, id).input_schema.properties ?? {}).sort(), `${id} sends every field it declares`);
+  for (const [from, to] of Object.entries(spec.queryMap ?? {})) {
+    assert.ok(spec.query.includes(from) && to, `${id} query_map ${from} -> ${to} renames a declared query parameter`);
+  }
+}
+const searchSpec = JSON.parse(db.prepare("select spec from endpoints where id = 'mobyrick--search'").get().spec);
+assert.deepEqual(searchSpec.queryMap, { query: 'q' }, 'search sends the tool query as upstream q');
+
 // A re-harvest must not retire or replace the curated rows.
 const harvested = ingestCatalog(db, { path: fileURLToPath(new URL('../data/catalog.json', import.meta.url)) });
 const harvestedCatalog = JSON.parse(readFileSync(new URL('../data/catalog.json', import.meta.url), 'utf8'));
