@@ -1,9 +1,7 @@
 // Openoid web UI, plain ES module, no build step.
 // Every list is filtered and paginated on the server: the DOM holds at most
-// PAGE_SIZE cards no matter how large the catalog grows. Nested quotes and
-// API strings always go through esc(); the catalog is untrusted input.
-// The brand view is shared with src/server.mjs, so it renders the same markup
-// whether the server or this router delivered it.
+// PAGE_SIZE cards. Nested quotes and API strings always go through esc(); the
+// catalog is untrusted input. The brand view is shared with src/server.mjs.
 import { viewBrand } from './views-content.mjs';
 import { GROUPS, groupOf, withCounts } from './taxonomy.mjs';
 import { initPalette } from './palette-ui.mjs';
@@ -254,27 +252,21 @@ const configuredBadge = (configured) => configured === true
 function kindBadge(e) {
   const req = e.request && typeof e.request === 'object' ? e.request : null;
   if (e.kind !== 'http' && !req) return '<span class="badge">native</span>';
-  return `<span class="badge conn">connector</span>${req ? ` <code class="path">${esc(req.method || 'GET')} ${esc(req.path || '')}</code>` : ''}`;
+  return `<span class="badge conn">connector</span>${req ? ` <span class="badge badge-mono">${esc(req.method || 'GET')} ${esc(req.path || '')}</span>` : ''}`;
 }
 
 function card(e, provMap, index) {
   const p = provMap?.get(e.provider_id);
   const req = e.request && typeof e.request === 'object' ? e.request : null;
+  const price = priceLabel(e);
   return `<article class="card" style="--i:${Math.min((index || 1) - 1, 15)}">
     <div class="card-no" aria-hidden="true">${String(index).padStart(3, '0')}</div>
     <div class="card-body">
       <h3><a href="/e/${enc(e.id)}" title="${esc(summary(e.description, 220) || e.name)}">${esc(e.name)}</a></h3>
-      <div class="card-meta">
-        ${req ? `<span class="path">${esc(req.method || 'GET')} ${esc(req.path || '')}</span>` : '<span class="path">native</span>'}
-        <a class="provider" href="/p/${enc(e.provider_id)}">${esc(p?.name || e.provider_id)}</a>
-        <span class="sep" aria-hidden="true">·</span>
-        <a class="cat-link" href="/c/${enc(e.category)}">${esc(e.category)}</a>
-      </div>
+      <div class="card-meta"><a class="cat-link" href="/c/${enc(e.category)}">${esc(e.category)}</a><span class="sep" aria-hidden="true">·</span><span class="path">${req ? `${esc(req.method || 'GET')} ${esc(req.path || '')}` : 'native'}</span></div>
     </div>
-    <div class="card-aside">
-      <span class="price ${priceLabel(e) === 'free' ? 'free' : ''}" title="what the provider charges you">${priceLabel(e)}</span>
-      ${priceLabel(e) === 'free' ? '' : '<span class="small">provider price</span>'}
-    </div>
+    <div class="card-prov"><a href="/p/${enc(e.provider_id)}">${esc(p?.name || e.provider_id)}</a></div>
+    <div class="card-aside"><span class="price${price === 'free' ? ' free' : ''}" title="what the provider charges you">${price}</span></div>
   </article>`;
 }
 
@@ -446,6 +438,7 @@ const landing = (search, figures = {}) => `<section class="landing" aria-labelle
         <a class="landing-btn primary" href="#catalog">Browse the catalog</a>
         <a class="landing-btn" href="/publish">Publish your server</a>
       </div>
+      <p class="setup-line"><span class="setup-cmd">$ set up <b>${esc(PUBLIC_URL)}/SKILL.md</b></span><button class="ghost" type="button" data-action="copy" data-value="$ set up ${esc(PUBLIC_URL)}/SKILL.md">Copy</button></p>
     </div>
     <aside class="hero-panel" aria-label="The catalog at a glance">
       <div class="hero-stats">
@@ -461,7 +454,6 @@ const landing = (search, figures = {}) => `<section class="landing" aria-labelle
       <p class="hero-note">Live from <code>/public/v1/stats</code> · no key to browse</p>
     </aside>
   </div>
-  <p class="setup-line"><code>$ set up ${esc(PUBLIC_URL)}/SKILL.md</code><button class="ghost" type="button" data-action="copy" data-value="$ set up ${esc(PUBLIC_URL)}/SKILL.md">Copy</button></p>
   ${search}
 </section>`;
 
@@ -471,8 +463,8 @@ function railHtml(categories, currentSubject) {
   const groups = withCounts(categories);
   const openGroup = currentSubject ? groupOf(currentSubject)?.id : null;
   const details = groups.map((g) => `<details class="rail-group"${g.id === openGroup ? ' open' : ''}>
-        <summary>${esc(g.name)} <span class="mono">${num(g.endpoint_count)}</span></summary>
-        ${g.subjects.map((s) => `<a href="/c/${enc(s.id)}"${s.id === currentSubject ? ' class="on"' : ''}>${esc(s.name)} <span class="mono">${num(s.endpoint_count)}</span></a>`).join('\n        ')}
+        <summary><span class="rail-name">${esc(g.name)}</span><span class="rail-count">${num(g.endpoint_count)}</span></summary>
+        ${g.subjects.map((s) => `<a href="/c/${enc(s.id)}"${s.id === currentSubject ? ' class="on"' : ''}><span class="rail-name">${esc(s.name)}</span><span class="rail-count">${num(s.endpoint_count)}</span></a>`).join('\n        ')}
       </details>`).join('');
   const chips = groups.flatMap((g) => g.subjects).map((s) => `<li><a href="/c/${enc(s.id)}"${s.id === currentSubject ? ' class="on"' : ''}>${esc(s.name)}</a></li>`).join('');
   return `<aside class="rail" aria-label="Catalog subjects">${details}</aside>
@@ -547,14 +539,16 @@ async function viewBrowse(mode, id, params) {
     const count = cat?.endpoint_count ?? total;
     const catDesc = summary(cat?.description, 280);
     const catMore = descriptionMore(cat?.description, catDesc);
+    const floor = cat?.from_micros;
+    const priceLine = floor ? `from <span class="mono">${money(floor)}</span> per call` : 'free to run';
     header = `<header class="page-head">
       <div class="eyebrow"><a href="/">Catalog</a> / subject</div>
       <h1 class="page-title">${esc(cat?.name || id)}</h1>
-      <p class="lede">${esc(catDesc || 'Endpoints in this category.')}</p>
+      ${catDesc ? `<p class="lede">${esc(catDesc)}</p>` : ''}
       <div class="mini-stats">
         <span class="mono">${num(count)}</span> <span class="muted">endpoints</span>
         <span class="muted">·</span>
-        <span class="mono">${money(cat?.from_micros)}</span> <span class="muted">${money(cat?.from_micros) === 'free' ? 'free to run' : 'from the provider'}</span>
+        ${priceLine}
       </div>
       ${catMore ? `<details class="desc-more"><summary>Full description</summary><div class="desc-body">${esc(catMore)}</div></details>` : ''}
       ${search}
@@ -588,9 +582,6 @@ async function viewBrowse(mode, id, params) {
     <div class="small muted">${pages > 1 ? `page ${num(page)} / ${num(pages)}` : ''}</div>
   </div>`;
 
-  // The wire is gone: forty provider names drifting between the results head and the
-  // first row read as a second header, and the hero panel already states the count.
-
   const prev = page > 1 ? href({ page: page - 1 }) : null;
   const next = page < pages ? href({ page: page + 1 }) : null;
   const pagerBottom = pages > 1 ? `<nav class="pager bottom" aria-label="pagination bottom">
@@ -604,6 +595,8 @@ async function viewBrowse(mode, id, params) {
     </form>
   </nav>` : '';
 
+  const listHead = '<div class="list-head"><span>Endpoint</span><span>Provider</span><span class="n">Price</span></div>';
+
   const empty = `<div class="empty">
     <div class="eyebrow">No entry</div>
     <p class="empty-title">Nothing matches ${q ? `“${esc(q)}”` : 'those filters'}.</p>
@@ -614,7 +607,6 @@ async function viewBrowse(mode, id, params) {
   // The dot is the registry's health, so a filtered view says how many it found
   // rather than claiming the catalog just shrank to zero.
   setStatus(q || category || provider ? `${num(total)} found` : `${num(total)} endpoints`);
-  // After the string is built, so this render's tick compares against the previous one.
   lastTotal = total;
 
   return `${header}
@@ -625,7 +617,7 @@ async function viewBrowse(mode, id, params) {
         <section class="results" id="catalog" aria-labelledby="results-title">
           <h2 class="sr-only" id="results-title">${q ? 'Search results' : 'Endpoints'}</h2>
           ${resultsHead}
-          ${total ? `<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
+          ${total ? `${listHead}<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
         </section>
         ${pagerBottom}
       </div>
@@ -633,7 +625,7 @@ async function viewBrowse(mode, id, params) {
     : `<section class="results" id="catalog" aria-labelledby="results-title">
           <h2 class="sr-only" id="results-title">${q ? 'Search results' : 'Endpoints'}</h2>
           ${resultsHead}
-          ${total ? `<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
+          ${total ? `${listHead}<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
         </section>
         ${pagerBottom}`}`;
 }
@@ -653,6 +645,7 @@ async function viewEndpoint(id) {
   const props = schema.properties && typeof schema.properties === 'object' ? schema.properties : {};
   const required = Array.isArray(schema.required) ? schema.required : [];
   const entries = Object.entries(props);
+  const tagCount = Array.isArray(e.tags) ? e.tags.length : 0;
   const fields = entries.map(([k, v], i) => fieldHtml(i, k, v, required.includes(k))).join('');
   const sample = sampleInput(schema);
   const inputExample = JSON.stringify(sample.input);
@@ -673,11 +666,11 @@ async function viewEndpoint(id) {
       <div class="eyebrow"><a href="/">Catalog</a> / <a href="/p/${enc(e.provider_id)}">${esc(providerName)}</a> / <span class="mono">${esc(e.id)}</span></div>
       <h1 class="page-title">${esc(e.name)}</h1>
       <p class="lede">${esc(desc)}</p>
-      <div class="badge-row">${kindBadge(e)} ${configuredBadge(e.kind === 'http' ? configured : null)} <a class="small" href="/c/${enc(e.category)}">${esc(e.category)}</a>${source}</div>
+      <div class="badge-row">${kindBadge(e)} ${configuredBadge(e.kind === 'http' ? configured : null)} <span class="badge"><a href="/c/${enc(e.category)}">${esc(e.category)}</a></span>${source}</div>
       <div class="stats compact">
-        <div class="stat"><div class="n mono">${priceLabel(e)}</div><div class="l">the provider's price</div></div>
-        <div class="stat"><div class="n">${num((Array.isArray(e.tags) ? e.tags : []).length)}</div><div class="l">${(Array.isArray(e.tags) ? e.tags : []).length === 1 ? 'tag' : 'tags'}</div></div>
-        <div class="stat"><div class="n">${num(entries.length)}</div><div class="l">${entries.length === 1 ? 'input field' : 'input fields'}</div></div>
+        <div class="stat"><span class="n mono">${priceLabel(e)}</span><span class="l">Price</span></div>
+        <div class="stat"><span class="n">${num(tagCount)}</span><span class="l">${tagCount === 1 ? 'Tag' : 'Tags'}</span></div>
+        <div class="stat"><span class="n">${num(entries.length)}</span><span class="l">Input fields</span></div>
       </div>
       ${descMore ? `<details class="desc-more"><summary>Full description</summary><div class="desc-body">${esc(descMore)}</div></details>` : ''}
     </header>
@@ -1246,5 +1239,7 @@ document.addEventListener('visibilitychange', () => document.documentElement.tog
 // One session read per page load so the header says Account for a signed-in
 // reader on any route, not only after they visit /account.
 loadMe().then(paintAccountLink);
+const kbd = document.querySelector('.palette-open kbd');
+if (kbd) kbd.textContent = /Mac/.test(navigator.platform + navigator.userAgent) ? '⌘K' : 'Ctrl K';
 initPalette({});
 render();

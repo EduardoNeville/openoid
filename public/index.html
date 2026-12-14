@@ -47,7 +47,7 @@
       <a href="/about" data-nav="about">About</a>
     </nav>
     <div class="header-right">
-      <button type="button" data-palette-open aria-haspopup="dialog">Search</button>
+      <button class="palette-open" type="button" data-palette-open aria-haspopup="dialog"><span>Search</span><kbd>⌘K</kbd></button>
       <div class="status" id="status" data-state="live"><span class="pulse"></span><span id="status-text" role="status" aria-live="polite">connecting…</span></div>
       <a class="acct-link" href="/account" id="acct-link">Sign in</a>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to night edition">Night</button>
@@ -155,6 +155,7 @@
           <a class="landing-btn primary" href="/">Browse the catalog</a>
           <a class="landing-btn" href="/publish">Publish your server</a>
         </div>
+        <p class="setup-line"><span class="setup-cmd">$ set up <b>https://openoid.eduardoneville.com/SKILL.md</b></span><button class="ghost" type="button" data-action="copy" data-value="$ set up https://openoid.eduardoneville.com/SKILL.md">Copy</button></p>
       </div>
       <aside class="hero-panel" aria-label="The catalog at a glance">
         <div class="hero-stats">
@@ -170,113 +171,112 @@
         <p class="hero-note">Live from <code>/public/v1/stats</code> · no key to browse</p>
       </aside>
     </div>
-    <p class="setup-line"><code>$ set up https://openoid.eduardoneville.com/SKILL.md</code><button class="ghost" type="button" data-action="copy" data-value="$ set up https://openoid.eduardoneville.com/SKILL.md">Copy</button></p>
   </section>
   <div class="catalog-layout">
     <aside class="rail" aria-label="Catalog subjects">
       <details class="rail-group">
-        <summary>Web Scraping &amp; Browser</summary>
-        <a href="/c/scrapers">Scrapers</a>
-        <a href="/c/browser-automation">Browser Automation</a>
-        <a href="/c/web">Web</a>
+        <summary><span class="rail-name">Web Scraping &amp; Browser</span><span class="rail-count"></span></summary>
+        <a href="/c/scrapers"><span class="rail-name">Scrapers</span><span class="rail-count"></span></a>
+        <a href="/c/browser-automation"><span class="rail-name">Browser Automation</span><span class="rail-count"></span></a>
+        <a href="/c/web"><span class="rail-name">Web</span><span class="rail-count"></span></a>
       </details>
       <details class="rail-group">
-        <summary>Social Platforms</summary>
-        <a href="/c/douyin">Douyin</a>
-        <a href="/c/instagram">Instagram</a>
-        <a href="/c/reddit">Reddit</a>
-        <a href="/c/facebook">Facebook</a>
-        <a href="/c/bilibili">Bilibili</a>
-        <a href="/c/kuaishou">Kuaishou</a>
-        <a href="/c/pinterest">Pinterest</a>
-        <a href="/c/pipixia">PiPiXia</a>
-        <a href="/c/lemon8">Lemon8</a>
-        <a href="/c/bluesky">Bluesky</a>
-        <a href="/c/social-media">social media</a>
-        <a href="/c/cosmos">Cosmos</a>
-        <a href="/c/hackernews">Hacker News</a>
-        <a href="/c/link-in-bio">Link in Bio</a>
-        <a href="/c/rumble">Rumble</a>
-        <a href="/c/apple-music">Apple Music</a>
-        <a href="/c/kwai">Kwai</a>
-        <a href="/c/kick">Kick</a>
-        <a href="/c/nextdoor">Nextdoor</a>
+        <summary><span class="rail-name">Social Platforms</span><span class="rail-count"></span></summary>
+        <a href="/c/douyin"><span class="rail-name">Douyin</span><span class="rail-count"></span></a>
+        <a href="/c/instagram"><span class="rail-name">Instagram</span><span class="rail-count"></span></a>
+        <a href="/c/reddit"><span class="rail-name">Reddit</span><span class="rail-count"></span></a>
+        <a href="/c/facebook"><span class="rail-name">Facebook</span><span class="rail-count"></span></a>
+        <a href="/c/bilibili"><span class="rail-name">Bilibili</span><span class="rail-count"></span></a>
+        <a href="/c/kuaishou"><span class="rail-name">Kuaishou</span><span class="rail-count"></span></a>
+        <a href="/c/pinterest"><span class="rail-name">Pinterest</span><span class="rail-count"></span></a>
+        <a href="/c/pipixia"><span class="rail-name">PiPiXia</span><span class="rail-count"></span></a>
+        <a href="/c/lemon8"><span class="rail-name">Lemon8</span><span class="rail-count"></span></a>
+        <a href="/c/bluesky"><span class="rail-name">Bluesky</span><span class="rail-count"></span></a>
+        <a href="/c/social-media"><span class="rail-name">social media</span><span class="rail-count"></span></a>
+        <a href="/c/cosmos"><span class="rail-name">Cosmos</span><span class="rail-count"></span></a>
+        <a href="/c/hackernews"><span class="rail-name">Hacker News</span><span class="rail-count"></span></a>
+        <a href="/c/link-in-bio"><span class="rail-name">Link in Bio</span><span class="rail-count"></span></a>
+        <a href="/c/rumble"><span class="rail-name">Rumble</span><span class="rail-count"></span></a>
+        <a href="/c/apple-music"><span class="rail-name">Apple Music</span><span class="rail-count"></span></a>
+        <a href="/c/kwai"><span class="rail-name">Kwai</span><span class="rail-count"></span></a>
+        <a href="/c/kick"><span class="rail-name">Kick</span><span class="rail-count"></span></a>
+        <a href="/c/nextdoor"><span class="rail-name">Nextdoor</span><span class="rail-count"></span></a>
       </details>
       <details class="rail-group">
-        <summary>Company, People &amp; Jobs</summary>
-        <a href="/c/company-enrichment">Company Search &amp; Enrichment</a>
-        <a href="/c/lead-generation">Lead Gen</a>
-        <a href="/c/company-reviews">Company Reviews</a>
-        <a href="/c/funding-data">Funding &amp; Investors</a>
-        <a href="/c/compensation">Compensation</a>
-        <a href="/c/address-verification">Address Verification</a>
-        <a href="/c/company-news">Company News</a>
-        <a href="/c/demographics">Demographics</a>
-        <a href="/c/jobs">jobs</a>
+        <summary><span class="rail-name">Company, People &amp; Jobs</span><span class="rail-count"></span></summary>
+        <a href="/c/company-enrichment"><span class="rail-name">Company Search &amp; Enrichment</span><span class="rail-count"></span></a>
+        <a href="/c/lead-generation"><span class="rail-name">Lead Gen</span><span class="rail-count"></span></a>
+        <a href="/c/company-reviews"><span class="rail-name">Company Reviews</span><span class="rail-count"></span></a>
+        <a href="/c/funding-data"><span class="rail-name">Funding &amp; Investors</span><span class="rail-count"></span></a>
+        <a href="/c/compensation"><span class="rail-name">Compensation</span><span class="rail-count"></span></a>
+        <a href="/c/address-verification"><span class="rail-name">Address Verification</span><span class="rail-count"></span></a>
+        <a href="/c/company-news"><span class="rail-name">Company News</span><span class="rail-count"></span></a>
+        <a href="/c/demographics"><span class="rail-name">Demographics</span><span class="rail-count"></span></a>
+        <a href="/c/jobs"><span class="rail-name">jobs</span><span class="rail-count"></span></a>
       </details>
       <details class="rail-group">
-        <summary>Commerce &amp; Marketplaces</summary>
-        <a href="/c/ecommerce">E-commerce</a>
-        <a href="/c/amazon">Amazon</a>
-        <a href="/c/ebay">eBay</a>
-        <a href="/c/aliexpress">AliExpress</a>
-        <a href="/c/1688">1688</a>
-        <a href="/c/alibaba-com">Alibaba.com</a>
-        <a href="/c/autozone">AutoZone</a>
-        <a href="/c/cvs">CVS</a>
+        <summary><span class="rail-name">Commerce &amp; Marketplaces</span><span class="rail-count"></span></summary>
+        <a href="/c/ecommerce"><span class="rail-name">E-commerce</span><span class="rail-count"></span></a>
+        <a href="/c/amazon"><span class="rail-name">Amazon</span><span class="rail-count"></span></a>
+        <a href="/c/ebay"><span class="rail-name">eBay</span><span class="rail-count"></span></a>
+        <a href="/c/aliexpress"><span class="rail-name">AliExpress</span><span class="rail-count"></span></a>
+        <a href="/c/1688"><span class="rail-name">1688</span><span class="rail-count"></span></a>
+        <a href="/c/alibaba-com"><span class="rail-name">Alibaba.com</span><span class="rail-count"></span></a>
+        <a href="/c/autozone"><span class="rail-name">AutoZone</span><span class="rail-count"></span></a>
+        <a href="/c/cvs"><span class="rail-name">CVS</span><span class="rail-count"></span></a>
       </details>
       <details class="rail-group">
-        <summary>Travel, Maps &amp; Cars</summary>
-        <a href="/c/hotels">Hotels</a>
-        <a href="/c/maps">Maps &amp; Places</a>
-        <a href="/c/flights">Flights</a>
-        <a href="/c/car-rentals">Car Rentals</a>
-        <a href="/c/geo">Geocoding</a>
-        <a href="/c/weather">Weather</a>
-        <a href="/c/automotive">Automotive</a>
+        <summary><span class="rail-name">Travel, Maps &amp; Cars</span><span class="rail-count"></span></summary>
+        <a href="/c/hotels"><span class="rail-name">Hotels</span><span class="rail-count"></span></a>
+        <a href="/c/maps"><span class="rail-name">Maps &amp; Places</span><span class="rail-count"></span></a>
+        <a href="/c/flights"><span class="rail-name">Flights</span><span class="rail-count"></span></a>
+        <a href="/c/car-rentals"><span class="rail-name">Car Rentals</span><span class="rail-count"></span></a>
+        <a href="/c/geo"><span class="rail-name">Geocoding</span><span class="rail-count"></span></a>
+        <a href="/c/weather"><span class="rail-name">Weather</span><span class="rail-count"></span></a>
+        <a href="/c/automotive"><span class="rail-name">Automotive</span><span class="rail-count"></span></a>
       </details>
       <details class="rail-group">
-        <summary>Finance &amp; Crypto</summary>
-        <a href="/c/crypto">Crypto</a>
-        <a href="/c/equities">Stocks &amp; Funds</a>
-        <a href="/c/finance">Finance</a>
+        <summary><span class="rail-name">Finance &amp; Crypto</span><span class="rail-count"></span></summary>
+        <a href="/c/crypto"><span class="rail-name">Crypto</span><span class="rail-count"></span></a>
+        <a href="/c/equities"><span class="rail-name">Stocks &amp; Funds</span><span class="rail-count"></span></a>
+        <a href="/c/finance"><span class="rail-name">Finance</span><span class="rail-count"></span></a>
       </details>
       <details class="rail-group">
-        <summary>Media &amp; Gen-AI</summary>
-        <a href="/c/ai">Gen AI</a>
-        <a href="/c/3d-generation">3D Generation</a>
-        <a href="/c/news">News</a>
-        <a href="/c/agents">Agents</a>
+        <summary><span class="rail-name">Media &amp; Gen-AI</span><span class="rail-count"></span></summary>
+        <a href="/c/ai"><span class="rail-name">Gen AI</span><span class="rail-count"></span></a>
+        <a href="/c/3d-generation"><span class="rail-name">3D Generation</span><span class="rail-count"></span></a>
+        <a href="/c/news"><span class="rail-name">News</span><span class="rail-count"></span></a>
+        <a href="/c/agents"><span class="rail-name">Agents</span><span class="rail-count"></span></a>
       </details>
       <details class="rail-group">
-        <summary>Search, Ads &amp; Research</summary>
-        <a href="/c/search">Search &amp; SEO</a>
-        <a href="/c/ai-search">AI Search</a>
-        <a href="/c/image-search">Image Search</a>
-        <a href="/c/app-stores">App Stores</a>
-        <a href="/c/academic-search">Academic Search</a>
-        <a href="/c/academic-papers">Academic Papers</a>
-        <a href="/c/reference">Reference</a>
-        <a href="/c/patents">Patents</a>
-        <a href="/c/seo">Search &amp; discovery</a>
-        <a href="/c/ads">Ads</a>
+        <summary><span class="rail-name">Search, Ads &amp; Research</span><span class="rail-count"></span></summary>
+        <a href="/c/search"><span class="rail-name">Search &amp; SEO</span><span class="rail-count"></span></a>
+        <a href="/c/ai-search"><span class="rail-name">AI Search</span><span class="rail-count"></span></a>
+        <a href="/c/image-search"><span class="rail-name">Image Search</span><span class="rail-count"></span></a>
+        <a href="/c/app-stores"><span class="rail-name">App Stores</span><span class="rail-count"></span></a>
+        <a href="/c/academic-search"><span class="rail-name">Academic Search</span><span class="rail-count"></span></a>
+        <a href="/c/academic-papers"><span class="rail-name">Academic Papers</span><span class="rail-count"></span></a>
+        <a href="/c/reference"><span class="rail-name">Reference</span><span class="rail-count"></span></a>
+        <a href="/c/patents"><span class="rail-name">Patents</span><span class="rail-count"></span></a>
+        <a href="/c/seo"><span class="rail-name">Search &amp; discovery</span><span class="rail-count"></span></a>
+        <a href="/c/ads"><span class="rail-name">Ads</span><span class="rail-count"></span></a>
       </details>
       <details class="rail-group">
-        <summary>Agent &amp; Communication</summary>
-        <a href="/c/agentic-messaging">Agentic Messaging</a>
-        <a href="/c/agentic-email">Agentic Email</a>
-        <a href="/c/agentic-phone">Agentic Phone</a>
-        <a href="/c/phone">Phone &amp; Messaging</a>
-        <a href="/c/email">Email &amp; Communication</a>
+        <summary><span class="rail-name">Agent &amp; Communication</span><span class="rail-count"></span></summary>
+        <a href="/c/agentic-messaging"><span class="rail-name">Agentic Messaging</span><span class="rail-count"></span></a>
+        <a href="/c/agentic-email"><span class="rail-name">Agentic Email</span><span class="rail-count"></span></a>
+        <a href="/c/agentic-phone"><span class="rail-name">Agentic Phone</span><span class="rail-count"></span></a>
+        <a href="/c/phone"><span class="rail-name">Phone &amp; Messaging</span><span class="rail-count"></span></a>
+        <a href="/c/email"><span class="rail-name">Email &amp; Communication</span><span class="rail-count"></span></a>
       </details>
       <details class="rail-group">
-        <summary>Data &amp; Developer Tools</summary>
-        <a href="/c/data">Data</a>
-        <a href="/c/uncategorized">uncategorized</a>
-        <a href="/c/compute">Compute</a>
-        <a href="/c/dev">Developer</a>
-        <a href="/c/infrastructure">Infrastructure</a>
-        <a href="/c/debug">Debug</a>
+        <summary><span class="rail-name">Data &amp; Developer Tools</span><span class="rail-count"></span></summary>
+        <a href="/c/data"><span class="rail-name">Data</span><span class="rail-count"></span></a>
+        <a href="/c/uncategorized"><span class="rail-name">uncategorized</span><span class="rail-count"></span></a>
+        <a href="/c/compute"><span class="rail-name">Compute</span><span class="rail-count"></span></a>
+        <a href="/c/dev"><span class="rail-name">Developer</span><span class="rail-count"></span></a>
+        <a href="/c/infrastructure"><span class="rail-name">Infrastructure</span><span class="rail-count"></span></a>
+        <a href="/c/debug"><span class="rail-name">Debug</span><span class="rail-count"></span></a>
       </details>
     </aside>
     <ul class="rail-chips" aria-label="Catalog subjects">
