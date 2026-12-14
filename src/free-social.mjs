@@ -26,12 +26,13 @@ async function jsonDoc(url, accept = 'application/json') {
 }
 
 // oEmbed is only trustworthy if the URL belongs to the provider and the payload
-// carries something the provider actually served: YouTube and Vimeo send a title
-// and thumbnail, TikTok now sends only an embed html and player id. A payload
-// with none of the three is a deleted video, not a success.
+// carries something the provider actually served. Which fields count as proof is
+// per provider: YouTube and Vimeo send a title and thumbnail, TikTok now sends
+// only an embed html and player id. A payload with none of them is a deleted
+// video, not a success.
 const numOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
 
-const oembed = async (endpoint, { url }, allowedHosts, providerLabel) => {
+const oembed = async (endpoint, { url }, allowedHosts, providerLabel, proof = ['title', 'thumbnail_url']) => {
   const trimmed = String(url).trim();
   let host;
   try {
@@ -43,8 +44,8 @@ const oembed = async (endpoint, { url }, allowedHosts, providerLabel) => {
     throw new ToolError('invalid_input', `${providerLabel}: ${host} is not a ${providerLabel} host`);
   }
   const d = await jsonDoc(`${endpoint}${encodeURIComponent(trimmed)}&format=json`);
-  if (!d || (!d.title && !d.thumbnail_url && !d.html)) {
-    throw new ToolError('not_found', `${providerLabel}: no embeddable video at that URL (the payload carries no title, thumbnail or embed html)`);
+  if (!d || !proof.some((f) => d[f])) {
+    throw new ToolError('not_found', `${providerLabel}: no embeddable video at that URL (no ${proof.join(', ')})`);
   }
   return {
     url: trimmed,
@@ -146,16 +147,16 @@ export const SOCIAL_HANDLERS = {
 
   async 'tiktok--oembed'(input) {
     // TikTok fabricates a player for any id and returns no title, author or
-    // thumbnail, so the URL is the only existence check: a real video lives at
-    // /@user/video/<17-19 digit snowflake>.
+    // thumbnail, so only the embed html and the URL shape say anything: a real
+    // video lives at https://www.tiktok.com/@user/video/<17-19 digit snowflake>.
     const url = String(input.url).trim();
-    if (!/^https?:\/\/(?:www\.)?tiktok\.com\/@[^/?#]+\/video\//.test(url)) {
+    if (!/^https:\/\/(?:www\.)?tiktok\.com\/@[^/?#]+\/video\//.test(url)) {
       throw new ToolError('invalid_input', 'TikTok: url must be a https://www.tiktok.com/@user/video/<id> URL');
     }
-    if (!/\/video\/\d{17,19}(?:[?#]|$)/.test(url)) {
+    if (!/\/video\/\d{17,19}(?:[?#/]|$)/.test(url)) {
       throw new ToolError('not_found', 'TikTok: no video with that id (TikTok video ids are 17-19 digits)');
     }
-    return oembed('https://www.tiktok.com/oembed?url=', input, ['tiktok.com'], 'TikTok');
+    return oembed('https://www.tiktok.com/oembed?url=', input, ['tiktok.com'], 'TikTok', ['html', 'title', 'thumbnail_url']);
   },
 
   async 'vimeo--oembed'(input) {

@@ -111,10 +111,6 @@ function buildTestInput(schema) {
           input[key] = 'nodejs';
         } else if (key === 'repo') {
           input[key] = 'node';
-        } else if (key === 'latitude') {
-          input[key] = '52.52';
-        } else if (key === 'longitude') {
-          input[key] = '13.41';
         } else {
           input[key] = 'test';
         }

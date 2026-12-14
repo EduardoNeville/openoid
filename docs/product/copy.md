@@ -6,7 +6,7 @@ Publishers submit a server. We review it and host the listing. Every tool in the
 catalog is one free key away, no account needed, bring your own key only where a
 provider needs its own.
 
-4,388 endpoints · 152 providers · 114 free to run · MIT licensed ·
+4,388 endpoints · 151 providers · 114 free to run · MIT licensed ·
 [GitHub](https://github.com/EduardoNeville/openoid)
 
 Primary CTA: **Browse the catalog** · Secondary: **Publish your tool**

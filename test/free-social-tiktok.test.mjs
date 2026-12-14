@@ -102,6 +102,23 @@ try {
     serve(200, '<html><body>oops</body></html>');
     await rejects('html 200', 'upstream_invalid', () => handler({ url: REAL_URL }));
   });
+  await ok('a trailing slash after the id is still the same video', async () => {
+    serve(200, VIDEO_200);
+    const out = await handler({ url: `${REAL_URL}/` });
+    assert.equal(out.html, VIDEO_200.html);
+    assert.equal(fetched, 1);
+  });
+
+  await ok('http is refused: the message promises https', async () => {
+    serve(200, VIDEO_200);
+    await rejects('http', 'invalid_input', () => handler({ url: REAL_URL.replace('https://', 'http://') }));
+    assert.equal(fetched, 0);
+  });
+
+  await ok('the looser proof is TikTok only: YouTube still needs a title or thumbnail', async () => {
+    serve(200, VIDEO_200);
+    await rejects('youtube html only', 'not_found', () => SOCIAL_HANDLERS['youtube--video-metadata']({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }));
+  });
 } finally {
   dns.lookup = realLookup;
   globalThis.fetch = realFetch;
