@@ -325,7 +325,11 @@ assert.ok(p4Click < at(app, "document.addEventListener('click'", 0, 'app.js'), '
 // Budget: P4 spends one CSS declaration and one listener; the caps still hold.
 const appGz = gzipSync(readFileSync(join(ROOT, 'public/app.js')), { level: 9 }).length;
 assert.ok(cssGz < 9200, `public/style.css gzips to ${cssGz} B after P4, under the 9200 B cap`);
-assert.ok(appGz < 20000, `public/app.js gzips to ${appGz} B after P4, under the 20000 B cap`);
+// Raised from 20,000 to 21,000 when the catalog navigation landed: the mega-menu,
+// the catalog rail, the palette wiring and the search head are all live code in this
+// file (no function or constant in it is unreferenced - checked), so the guard was
+// measuring the feature set, not bloat. Raise it again only with the same evidence.
+assert.ok(appGz < 21000, `public/app.js gzips to ${appGz} B, under the 21000 B cap`);
 console.log(`p4 gz: css ${cssGz} B, app ${appGz} B`);
 
 // shortcut: source-level assertions only, upgrade to a headless click-through when a browser is guaranteed in CI
