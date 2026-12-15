@@ -8,6 +8,7 @@ import * as core from './core.mjs';
 import { handleInternal } from './internal.mjs';
 import { PUBLIC_ORIGIN, openapi, llmsTxt, llmsFullTxt, skillMd } from './docs.mjs';
 import { ingestLocal } from './ingest.mjs';
+import { syncGateway } from './gateway-sync.mjs';
 import { seal, isConfigured } from './crypto.mjs';
 // The same views public/app.js draws, so a page is one markup however it arrives.
 import { viewBrand } from '../public/views-content.mjs';
@@ -33,6 +34,8 @@ const MAX_ANON_RUNS = 300;
 const db = open(DB_PATH);
 core.seed(db);
 ingestLocal(db);
+await syncGateway(db).catch(() => {});
+setInterval(() => { syncGateway(db).catch(() => {}); }, 60_000).unref?.();
 
 // ---------------------------------------------------------------- utilities
 const buckets = new Map();
