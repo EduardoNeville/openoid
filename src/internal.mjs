@@ -75,7 +75,8 @@ function sendCatalog(db, req, res, send) {
   const now = Date.now();
   if (!catalogCache || catalogCache.db !== db || now - catalogCache.at >= CATALOG_CACHE_MS) {
     const snapshot = buildCatalog(db);
-    const version = createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');
+    const content = { providers: snapshot.providers, endpoints: snapshot.endpoints };
+    const version = createHash('sha256').update(JSON.stringify(content)).digest('hex');
     catalogCache = { db, at: now, version, body: { version, ...snapshot } };
   }
   const { version, body } = catalogCache;
