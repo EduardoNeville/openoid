@@ -21,7 +21,7 @@ for (const file of walk(dist)) {
 const rss = path.join(dist, 'blog/rss.xml');
 if (existsSync(rss)) cpSync(rss, path.join(dist, 'blog/feed.xml'));
 
-// 3. /docs/llms.txt stays the docs index even though the app owns /llms.txt.
+// 3. /docs/llms.txt stays the docs index; the gateway owns the catalog's /llms.txt.
 const llms = path.join(dist, 'llms.txt');
 if (existsSync(llms)) {
   mkdirSync(path.join(dist, 'docs'), { recursive: true });

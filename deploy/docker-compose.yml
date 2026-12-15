@@ -15,8 +15,9 @@ services:
       HOST: 0.0.0.0
       PORT: "8890"
       OPENOID_DB: /app/data/openoid.db
-      # Read by src/docs.mjs: every generated doc prints this, never the Host header.
+      # Read by src/site.mjs: canonical links and sitemap use this, never the Host header.
       OPENOID_PUBLIC_ORIGIN: ${OPENOID_PUBLIC_ORIGIN:-https://openoid.eduardoneville.com}
+      OPENOID_GATEWAY_PUBLIC_ORIGIN: ${OPENOID_GATEWAY_PUBLIC_ORIGIN:-https://gateway.openoid.eduardoneville.com}
       # The app sits behind traefik and cloudflared, so every socket peer is one
       # address: take the client from x-forwarded-for for rate limiting.
       OPENOID_TRUST_PROXY: "1"

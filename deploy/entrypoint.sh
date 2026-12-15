@@ -15,7 +15,7 @@ CATALOG="data/catalog.json"
 
 mkdir -p "$(dirname "$DB")"
 
-for f in catalog.json catalog.local.json providers.curation.json; do
+for f in catalog.json catalog.local.json providers.curation.json catalog.native.json; do
   [ -f "$SEED/$f" ] && cp -f "$SEED/$f" "data/$f" 2>/dev/null \
     || echo "openoid: cannot refresh data/$f from $SEED"
 done

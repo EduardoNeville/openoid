@@ -25,32 +25,17 @@ jobs:
         with:
           node-version: 22
 
-      - name: Core smoke (catalog, runs, accounts)
+      - name: Core smoke (catalog, accounts, run audit)
         run: npm test
 
       - name: Catalog QA
         run: node test/catalog.test.mjs
 
-      - name: Free endpoints (catalog contract)
-        run: node test/free.test.mjs
-
       - name: Free count means one thing
         run: node test/stats.test.mjs
 
-      - name: Free endpoints answer with real payloads (TikTok oEmbed)
-        run: node test/free-social-tiktok.test.mjs
-
-      - name: Free endpoint probe builds valid input
-        run: node test/free-check-input.test.mjs
-
       - name: Curated provider routing and retirement
         run: node test/providers-routing.test.mjs
-
-      - name: Connector executor
-        run: node test/executor.test.mjs
-
-      - name: MobyRick provider (spec and URL shapes)
-        run: node test/mobyrick.test.mjs
 
       - name: Accounts, sessions and publishing
         run: node test/auth.test.mjs
@@ -58,17 +43,17 @@ jobs:
       - name: Server boots and serves
         run: node test/boot.test.mjs
 
-      - name: Machine-readable docs (canonical origin, no IPs)
-        run: node test/docs.test.mjs
-
-      - name: MCP server is a client of the hosted API
-        run: node test/mcp-client.test.mjs
-
       - name: BYOK crypto and routes
         env:
           # Test seed only: any 64 hex characters derive the sealing key.
           OPENOID_SECRET: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         run: node test/byok.test.mjs
+
+      - name: Internal gateway API (catalog, auth, provider-key, run audit)
+        run: node test/internal.test.mjs
+
+      - name: Gateway registry sync
+        run: node test/gateway-sync.test.mjs
 
       # The steps above are named for the CI log, which means a new suite is invisible
       # until somebody remembers to add it - that is exactly how motion, taxonomy,
@@ -79,7 +64,7 @@ jobs:
           # Test seed only; harmless to the suites that do not use it.
           OPENOID_SECRET: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         run: |
-          named="catalog free stats free-social-tiktok free-check-input providers-routing executor mobyrick auth boot docs mcp-client byok"
+          named="catalog stats providers-routing auth boot byok internal gateway-sync"
           failed=0
           for t in test/*.test.mjs; do
             base=$(basename "$t" .test.mjs)

@@ -180,13 +180,7 @@ try {
   assert.match(loggedOut.headers.getSetCookie()[0], /Max-Age=0/, 'sign out clears the cookie');
   assert.equal((await json('GET', '/v1/me', { cookie: loginCookie })).status, 401, 'the revoked cookie no longer resolves');
 
-  // ---------------------------------------------------------------- anonymous use
-  const freeRun = await json('POST', '/v1/run', { body: { endpoint: 'compute--uuid', input: {} } });
-  const freeBody = await freeRun.json();
-  assert.equal(freeRun.status, 200, 'an anonymous $0 run still works');
-  assert.equal(freeBody.anonymous, true, 'the anonymous run says so');
-  assert.equal(freeBody.cost_micros, 0);
-
+  // ---------------------------------------------------------------- anonymous key
   const key = await json('POST', '/v1/keys', { body: {} });
   const keyBody = await key.json();
   assert.equal(key.status, 201, 'POST /v1/keys stays anonymous');

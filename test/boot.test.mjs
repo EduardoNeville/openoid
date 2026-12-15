@@ -69,23 +69,26 @@ try {
   assert.ok(homeBody.includes('Openoid'), 'GET / contains Openoid');
   console.log(`✓ / 200 html ${homeBody.length} bytes, contains Openoid`);
 
-  const llms = await fetch(`${base}/llms.txt`);
-  const llmsBody = await llms.text();
-  assert.equal(llms.status, 200, 'GET /llms.txt is 200');
-  assert.ok(llmsBody.trim().length > 0, 'GET /llms.txt is not empty');
-  console.log(`✓ /llms.txt 200, ${llmsBody.length} bytes`);
-
-  const openapiRes = await fetch(`${base}/openapi.json`);
-  const openapi = await openapiRes.json();
-  assert.equal(openapiRes.status, 200, 'GET /openapi.json is 200');
-  assert.ok(openapi.openapi, 'GET /openapi.json carries an openapi field');
-  console.log(`✓ /openapi.json 200 openapi ${openapi.openapi}`);
-
   const statsRes = await fetch(`${base}/public/v1/stats`);
   const stats = await statsRes.json();
   assert.equal(statsRes.status, 200, 'GET /public/v1/stats is 200');
   assert.ok(stats.endpoint_count >= 4000, `the catalog is live (${stats.endpoint_count} endpoints)`);
   console.log(`✓ /public/v1/stats 200, ${stats.endpoint_count} endpoints`);
+
+  const endpoints = await fetch(`${base}/public/v1/endpoints?limit=1`);
+  assert.equal(endpoints.status, 200, 'GET /public/v1/endpoints is 200');
+  const catalogPage = await fetch(`${base}/e/webgraph--page_meta`);
+  assert.equal(catalogPage.status, 200, 'a catalog page is 200');
+  console.log('✓ /public/v1/endpoints and /e/:id 200');
+
+  // The tool plane moved to the gateway: these routes are gone from Node.
+  for (const path of ['/SKILL.md', '/llms.txt', '/llms-full.txt', '/openapi.json']) {
+    const res = await fetch(`${base}${path}`);
+    assert.equal(res.status, 404, `GET ${path} is 404 after the cutover`);
+  }
+  const runRes = await fetch(`${base}/v1/run`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(runRes.status, 404, 'POST /v1/run is 404 after the cutover');
+  console.log('✓ /SKILL.md, /llms.txt, /openapi.json and /v1/run 404');
 
   const cats = await fetch(`${base}/categories`, { redirect: 'manual' });
   assert.equal(cats.status, 301, 'GET /categories is a 301');
@@ -123,6 +126,7 @@ writeFileSync(join(SEO_DIR, 'public/index.html'), [
   '<title>{{TITLE}}</title>',
   '<meta name="description" content="{{DESCRIPTION}}" />',
   '<link rel="canonical" href="{{CANONICAL}}" />',
+  '<meta name="openoid-gateway" content="{{GATEWAY}}" />',
   '</head><body><main id="app">shell</main></body></html>',
 ].join('\n'));
 
@@ -165,8 +169,10 @@ try {
 
   const missing = await fetch(`${base}/no-such-page`);
   assert.equal(missing.status, 404, 'an unknown page is 404');
-  assert.match(await missing.text(), /<title>Not found<\/title>/, 'an unknown page says Not found');
-  console.log('✓ placeholder shell renders a per-route title, description, canonical and status');
+  const missingHtml = await missing.text();
+  assert.match(missingHtml, /<title>Not found<\/title>/, 'an unknown page says Not found');
+  assert.match(missingHtml, /<meta name="openoid-gateway" content="https:\/\/gateway\.openoid\.eduardoneville\.com" \/>/, '{{GATEWAY}} is substituted for the meta tag');
+  console.log('✓ placeholder shell renders a per-route title, description, canonical, gateway and status');
 } finally {
   if (seoChild) {
     seoChild.kill('SIGTERM');
@@ -175,4 +181,4 @@ try {
   rmSync(SEO_DIR, { recursive: true, force: true });
 }
 
-console.log('boot ok - server.mjs loads, binds, and serves / /llms.txt /openapi.json /public/v1/stats, and renders the shell per route');
+console.log('boot ok - server.mjs loads, binds, and serves / /public/v1/stats /e/:id, 404s the moved tool routes, and renders the shell per route');

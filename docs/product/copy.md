@@ -6,7 +6,7 @@ Publishers submit a server. We review it and host the listing. Every tool in the
 catalog is one free key away, no account needed, bring your own key only where a
 provider needs its own.
 
-4,266 endpoints · 137 providers · 114 free to run · MIT licensed ·
+4,388 endpoints · 151 providers · 236 free to run · MIT licensed ·
 [GitHub](https://github.com/EduardoNeville/openoid)
 
 Primary CTA: **Browse the catalog** · Secondary: **Publish your tool**
@@ -20,7 +20,7 @@ Primary CTA: **Browse the catalog** · Secondary: **Publish your tool**
 Search the hosted catalog by need: web, search, social, finance, jobs, gen-AI.
 
 ```bash
-curl -X POST https://openoid.eduardoneville.com/v1/discover \
+curl -X POST https://gateway.openoid.eduardoneville.com/v1/discover \
   -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
   -d '{"query": "page metadata"}'
@@ -31,7 +31,7 @@ curl -X POST https://openoid.eduardoneville.com/v1/discover \
 Read the authoritative input schema for one endpoint before you call it.
 
 ```bash
-curl -X POST https://openoid.eduardoneville.com/v1/inspect \
+curl -X POST https://gateway.openoid.eduardoneville.com/v1/inspect \
   -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
   -d '{"endpoint": "jina--reader"}'
@@ -43,7 +43,7 @@ Execute the endpoint and get typed JSON back. A run costs nothing, a failure
 costs nothing, and `Idempotency-Key` prevents a duplicate run.
 
 ```bash
-curl -X POST https://openoid.eduardoneville.com/v1/run \
+curl -X POST https://gateway.openoid.eduardoneville.com/v1/run \
   -H "Authorization: Bearer $KEY" \
   -H "Idempotency-Key: idem-1" \
   -H "Content-Type: application/json" \
@@ -61,7 +61,7 @@ Openoid is free. No subscription, no seat, no card, no markup from us.
 
 - **Free to browse.** The public catalog answers without a key:
   `GET /public/v1/endpoints`.
-- **114 endpoints free to run.** Page metadata, readable text, tech fingerprint,
+- **236 endpoints free to run.** Page metadata, readable text, tech fingerprint,
   headers, redirects, robots/sitemap/feeds, DNS, SEC facts, jobs, domain rank and
   DeFi analytics, no provider account needed, callable anonymously under a per-IP
   limit.
@@ -75,23 +75,15 @@ The provider's price is the provider's; the marketplace adds nothing to it.
 
 # For agents
 
-Attach the MCP server in this repository, four tools over stdio:
+Add the remote MCP server at the gateway:
 
-```json
-{
-  "mcpServers": {
-    "openoid": {
-      "command": "node",
-      "args": ["/path/to/openoid/src/mcp.mjs"],
-      "env": { "OPENOID_API_KEY": "ok_..." }
-    }
-  }
-}
+```bash
+claude mcp add --transport http openoid https://gateway.openoid.eduardoneville.com/mcp
 ```
 
-`discover` · `inspect` · `run` · `runs`. Or call REST directly:
+`discover` · `inspect` · `run`. Or call REST directly at the gateway:
 `POST /v1/discover`, `POST /v1/inspect`, `POST /v1/run`, no SDK. Machine-readable
-surface: `/llms.txt`, `/llms-full.txt`, `/SKILL.md`, `/openapi.json`.
+surface (gateway): `/llms.txt`, `/llms-full.txt`, `/SKILL.md`, `/openapi.json`.
 
 ---
 
@@ -141,9 +133,9 @@ No, not to browse the catalog or to call the MCP server. A key is free and
 anonymous. You need an account, an email and a password, only to publish a tool.
 
 **How do agents call it?**
-Attach the MCP server in this repository (`discover`, `inspect`, `run`, `runs`) or
-call `POST /v1/discover`, `/v1/inspect`, `/v1/run` directly. Both use the same free
-key.
+Add the remote MCP server at the gateway (`discover`, `inspect`, `run`) or call
+`POST /v1/discover`, `/v1/inspect`, `/v1/run` at the gateway directly. Both use the
+same free key, minted at the site.
 
 ---
 

@@ -7,7 +7,6 @@ import { join } from 'node:path';
 import { open, createAccount, nowIso } from '../src/db.mjs';
 import * as core from '../src/core.mjs';
 import { seal, open as cryptoOpen, isConfigured } from '../src/crypto.mjs';
-import { executeHttp } from '../src/executor.mjs';
 
 // ============================================================ test utilities
 function assertThrowsCode(fn, code) {
@@ -146,109 +145,7 @@ console.log('✓ arbitrary secret derives key via SHA-256 (implicit)');
   console.log('✓ provider with auth.in=none exists');
 }
 
-// ============================================================ 11. executor: uses account credential over env var (stub fetch)
-{
-  const originalFetch = global.fetch;
-  let capturedAuth = null;
-  global.fetch = async (url, opts) => {
-    capturedAuth = opts.headers?.authorization || opts.headers?.['x-api-key'] || null;
-    const u = new URL(url);
-    if (u.searchParams.has('api_key')) capturedAuth = u.searchParams.get('api_key');
-    if (u.searchParams.has('token')) capturedAuth = u.searchParams.get('token');
-    return {
-      ok: true,
-      status: 200,
-      headers: new Headers({ 'content-type': 'application/json' }),
-      body: JSON.stringify({ ok: true }),
-      redirect: 'manual',
-    };
-  };
-
-  try {
-    // Test bearer style with credential
-    const provider = {
-      id: 'tikhub',
-      base_url: 'https://api.tikhub.io',
-      auth: { in: 'bearer', env: 'TIKHUB_API_TOKEN' },
-    };
-    const spec = { method: 'GET', path: '/test', query: [], body: [], pathParams: [] };
-    delete process.env.TIKHUB_API_TOKEN;
-    const byokCredential = 'sk_byok_test_token_12345';
-    const out = await executeHttp({ spec, provider, input: {}, credential: byokCredential });
-    assert.equal(capturedAuth, `Bearer ${byokCredential}`, 'uses BYOK credential in Authorization header');
-    assert.equal(out.status, 200);
-
-    // Test header style with credential
-    const provider2 = {
-      id: 'scrapecreators',
-      base_url: 'https://api.scrapecreators.com/v1',
-      auth: { in: 'header', name: 'x-api-key', env: 'SCRAPECREATORS_API_KEY' },
-    };
-    capturedAuth = null;
-    const byokCredential2 = 'sc_byok_test_key_abcdef';
-    await executeHttp({ spec, provider: provider2, input: {}, credential: byokCredential2 });
-    assert.equal(capturedAuth, byokCredential2, 'uses BYOK credential in x-api-key header');
-
-    // Test query style with credential
-    const provider3 = {
-      id: 'serpapi',
-      base_url: 'https://serpapi.com',
-      auth: { in: 'query', name: 'api_key', env: 'SERPAPI_API_KEY' },
-    };
-    capturedAuth = null;
-    const byokCredential3 = 'serp_byok_test_key_xyz';
-    await executeHttp({ spec, provider: provider3, input: {}, credential: byokCredential3 });
-    assert.equal(capturedAuth, byokCredential3, 'uses BYOK credential in query param');
-
-    // Test env var fallback when credential is null
-    process.env.TIKHUB_API_TOKEN = 'env_token_from_process';
-    capturedAuth = null;
-    await executeHttp({ spec, provider, input: {}, credential: null });
-    assert.equal(capturedAuth, 'Bearer env_token_from_process', 'falls back to env var when credential is null');
-
-    console.log('✓ executor uses account credential over env var');
-  } finally {
-    global.fetch = originalFetch;
-    delete process.env.TIKHUB_API_TOKEN;
-  }
-}
-
-// ============================================================ 12. executor: never includes credential in error message or url
-{
-  const originalFetch = global.fetch;
-  global.fetch = async () => {
-    return {
-      ok: false,
-      status: 401,
-      headers: new Headers({ 'content-type': 'application/json' }),
-      body: JSON.stringify({ error: 'unauthorized' }),
-      redirect: 'manual',
-    };
-  };
-
-  try {
-    const provider = {
-      id: 'tikhub',
-      base_url: 'https://api.tikhub.io',
-      auth: { in: 'bearer', env: 'TIKHUB_API_TOKEN' },
-    };
-    const spec = { method: 'GET', path: '/test', query: [], body: [], pathParams: [] };
-    const secretCredential = 'sk_SECRET_NEVER_IN_ERROR';
-    try {
-      await executeHttp({ spec, provider, input: {}, credential: secretCredential });
-      throw new Error('expected throw');
-    } catch (e) {
-      assert.ok(!String(e.message).includes(secretCredential), 'credential not in error message');
-      assert.ok(!String(e.details?.url || '').includes(secretCredential), 'credential not in error url');
-      assert.ok(!String(e.details?.body || '').includes(secretCredential), 'credential not in error body');
-    }
-    console.log('✓ executor never includes credential in error message or url');
-  } finally {
-    global.fetch = originalFetch;
-  }
-}
-
-// ============================================================ 13. core: runHttp looks up and decrypts account key
+// ============================================================ 11. gateway lookup: stored key row decrypts
 {
   const db = open(':memory:');
   core.seed(db);
@@ -259,17 +156,17 @@ console.log('✓ arbitrary secret derives key via SHA-256 (implicit)');
   db.prepare('insert into provider_keys (account_id, provider_id, sealed, key_last4, created_at) values (?,?,?,?,?)')
     .run(acct.id, 'tikhub', sealed, '3456', nowIso());
 
-  // Verify that the db lookup works
+  // The gateway's /internal/provider-key route reads this row and decrypts it.
   const row = db.prepare('select sealed from provider_keys where account_id = ? and provider_id = ?').get(acct.id, 'tikhub');
   assert.ok(row, 'key row exists');
   const decrypted = cryptoOpen(row.sealed);
   assert.equal(decrypted, plaintext, 'decrypted matches original');
 
   db.close();
-  console.log('✓ core runHttp can look up and decrypt account key');
+  console.log('✓ stored provider key row decrypts for the gateway');
 }
 
-// ============================================================ 14. public providers: byok_available field
+// ============================================================ 12. public providers: byok_available field
 {
   const db = open(':memory:');
   core.seed(db);
@@ -292,7 +189,7 @@ console.log('✓ arbitrary secret derives key via SHA-256 (implicit)');
   console.log('✓ public providers includes byok_available field');
 }
 
-// ============================================================ 15. secret formats: 64-char hex and base64
+// ============================================================ 13. secret formats: 64-char hex and base64
 // 64-char hex - already tested by the main test run
 // 44-char base64 (32 bytes)
 const buf = Buffer.alloc(32, 1);

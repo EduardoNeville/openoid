@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import { open } from '../src/db.mjs';
 import * as core from '../src/core.mjs';
 import { ingestCatalog } from '../src/ingest.mjs';
-import { executeHttp } from '../src/executor.mjs';
 
 const CATALOG = fileURLToPath(new URL('../data/catalog.json', import.meta.url));
 const CURATION = JSON.parse(readFileSync(new URL('../data/providers.curation.json', import.meta.url), 'utf8')).providers;
@@ -47,16 +46,11 @@ assert.equal(active.length, curated, 'every curated path is routed');
 assert.equal(retired.length, defillama.length - curated, 'everything else is retired');
 
 // A retired row is a tombstone, not a hidden tool: it still resolves (run history
-// and page links) but it cannot be inspected as a live endpoint or run at all.
+// and page links) but it is not listed as a live endpoint.
 const tombstone = retired[0];
 const inspected = core.inspect(db, tombstone.id);
 assert.equal(inspected.retired, true, 'a retired row is marked retired');
 assert.equal(core.inspect(db, active[0].id).retired, false, 'a live row is not');
-await assert.rejects(
-  () => core.run(db, { accountId: 'nobody', endpointId: tombstone.id, input: {} }),
-  (err) => err instanceof core.RunError && err.status === 404 && err.code === 'endpoint_not_found',
-  'running a retired endpoint is a 404, not a wasted call'
-);
 
 // Every runnable row is $0 fixed and pinned to a free host that serves its path.
 for (const row of active) {
@@ -126,41 +120,9 @@ for (const id of STANDIN_PROVIDERS) {
 }
 const nasdaqId = 'nasdaq--get_market_indices';
 assert.equal(core.inspect(db, nasdaqId).retired, true, 'a Nasdaq row is retired');
-await assert.rejects(
-  () => core.run(db, { accountId: 'nobody', endpointId: nasdaqId, input: {} }),
-  (err) => err instanceof core.RunError && err.status === 404 && err.code === 'endpoint_not_found',
-  'running a retired Nasdaq row is a 404'
-);
 assert.equal(core.inspect(db, 'yahoo-finance-free--chart').retired, false, 'yahoo-finance-free stays live');
 
-// ---------------------------------------------------------------- 4. executor
-// A spec-pinned host beats the provider row, which is how one provider now
-// reaches four origins.
-const realFetch = globalThis.fetch;
-const calls = [];
-globalThis.fetch = async (url) => {
-  calls.push(String(url));
-  return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
-};
-try {
-  await executeHttp({
-    spec: { method: 'GET', path: '/prices/current/coingecko:bitcoin', base_url: 'https://coins.llama.fi' },
-    provider: { id: 'defillama', base_url: 'https://api.llama.fi', auth: { in: 'none' } },
-    input: {},
-  });
-  assert.equal(new URL(calls.at(-1)).origin, 'https://coins.llama.fi', 'spec.base_url wins');
-
-  await executeHttp({
-    spec: { method: 'GET', path: '/chains' },
-    provider: { id: 'defillama', base_url: 'https://api.llama.fi', auth: { in: 'none' } },
-    input: {},
-  });
-  assert.equal(new URL(calls.at(-1)).origin, 'https://api.llama.fi', 'without a pinned host the provider base_url still applies');
-} finally {
-  globalThis.fetch = realFetch;
-}
-
-// ---------------------------------------------------------------- 5. curation shape
+// ---------------------------------------------------------------- 4. curation shape
 for (const [id, cur] of Object.entries(CURATION)) {
   for (const host of cur.hosts) {
     assert.match(host.base_url, /^https:\/\//, `${id} host is https`);

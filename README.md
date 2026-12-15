@@ -2,85 +2,67 @@
 
 An open-source marketplace for MCP servers. Publishers submit a server, we review
 it and add it to the catalog; people and agents then call every hosted tool through
-one origin, free, with no account.
+the gateway, free, with no account.
 
-Live at **https://openoid.eduardoneville.com** · [GitHub](https://github.com/EduardoNeville/openoid) ·
-MIT licensed · Node 22 built-ins only, no build step, no runtime dependencies.
+Live at **https://openoid.eduardoneville.com** · tools and MCP at
+**https://gateway.openoid.eduardoneville.com** ·
+[GitHub](https://github.com/EduardoNeville/openoid) · MIT licensed · Node 22
+built-ins only, no build step, no runtime dependencies.
 
-**4,266 endpoints · 137 providers · 74 subjects · 114 free to run.** Live counts:
-[`/public/v1/stats`](https://openoid.eduardoneville.com/public/v1/stats).
+**4,388 endpoints · 151 providers · 236 free to run** on the live instance. Counts:
+[`/public/v1/stats`](https://openoid.eduardoneville.com/public/v1/stats) (a fresh
+offline seed with no gateway connection shows fewer rows).
 
-## What it is
+## The split
 
-One origin that hosts a catalog of MCP servers and HTTP tools and serves it three
-ways: a web UI, a REST API, and an MCP server any harness can attach to. Catalog
-rows show what the provider charges you; we add no markup, and there is no
-subscription, seat or card. Where a provider requires its own account, you bring
-your own key and pay that provider directly.
+This repository is the **website and control plane**: the UI, the catalog
+(`/public/v1/*`), accounts and sessions, free API keys, the run audit log, the BYOK
+vault and publishing. It has no tool execution and no MCP bridge.
+
+The **gateway** (`https://gateway.openoid.eduardoneville.com`) is the data plane:
+it serves the full catalog and executes tools over `POST /v1/discover`,
+`/v1/inspect`, `/v1/run`, the remote MCP endpoint at `/mcp`, and the generated
+agent docs `/SKILL.md`, `/llms.txt`, `/llms-full.txt`, `/openapi.json` and
+`/.well-known/*`. Node records every run the gateway reports through the
+token-gated `/internal/*` API.
 
 The loop is **discover → inspect → run**: search by need, read the authoritative
 input schema, call it, get typed JSON back. Every call is recorded, so the run log
 is an audit trail; nothing is charged for it.
 
-- **Anonymous by default.** Browsing the catalog and calling the MCP server never
-  needs an account or a password. `POST /v1/keys` with an optional email returns a
-  free key, no password.
-- **MCP-native.** One stdio server exposes `discover`, `inspect`, `run` and `runs`
-  to Claude Code, Cursor, or any MCP harness.
-- **REST, no SDK.** `POST /v1/discover`, `/v1/inspect`, `/v1/run`; a read-only
-  `/public/v1/*` surface answers without a key.
-- **Free endpoints need no key.** The $0 tools (page metadata, readable text,
-  tech fingerprint, headers and redirects, robots/sitemap/feeds, DNS, SEC facts,
-  jobs, domain rank) run anonymously under a per-IP limit.
-- **An account only to publish.** Email and password, a session cookie, and a form
-  at [`/publish`](https://openoid.eduardoneville.com/publish). Nothing else on the
-  site asks you to sign in.
-
 ## Use it
 
-MCP over stdio, four tools. The server is a thin client of the hosted API at
-`https://openoid.eduardoneville.com`, so a key minted there is all the setup it
-needs:
+MCP is a remote server at the gateway (Streamable HTTP), with three tools:
+`discover`, `inspect` and `run`.
 
-```json
-{
-  "mcpServers": {
-    "openoid": {
-      "command": "node",
-      "args": ["/path/to/openoid/src/mcp.mjs"],
-      "env": { "OPENOID_API_KEY": "ok_...", "OPENOID_ORIGIN": "https://openoid.eduardoneville.com" }
-    }
-  }
-}
+```bash
+claude mcp add --transport http openoid https://gateway.openoid.eduardoneville.com/mcp
 ```
-
-`OPENOID_API_KEY` is required; `OPENOID_ORIGIN` is optional and defaults to the
-hosted origin above. A key is free and anonymous: `POST /v1/keys` with `{}` or
-`{"email":"you@example.com"}`.
 
 REST:
 
 ```bash
-# browse with no key
+# browse with no key (site)
 curl -s 'https://openoid.eduardoneville.com/public/v1/endpoints?q=page+metadata'
 
-# run a free endpoint with no key (anonymous runs are limited to native $0 tools)
-curl -s -X POST https://openoid.eduardoneville.com/v1/run \
+# run a free endpoint with no key (gateway)
+curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/run \
   -H 'content-type: application/json' \
   -d '{"endpoint":"wikipedia--search","input":{"q":"parchment","limit":2}}'
 
-# mint a key, then use the full catalog
+# mint a key at the site, then use the full catalog at the gateway
 KEY=$(curl -s -X POST https://openoid.eduardoneville.com/v1/keys \
-  -H 'content-type: application/json' -d '{"email":"you@example.com"}' | jq -r .api_key)
+  -H 'content-type: application/json' -d '{}' | jq -r .api_key)
 
-curl -s -X POST https://openoid.eduardoneville.com/v1/discover \
+curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/discover \
   -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"query":"page metadata"}'
 ```
 
-Status codes: `400` invalid input (with per-field issues), `401` missing key,
-`404` unknown endpoint, `409` already pending, `422` tool failure, `429` rate
-limited.
+Status codes: `400` invalid input (with per-field issues), `401` missing or
+invalid key, `404` unknown endpoint or route, `409` already pending, `422` tool
+failure, `429` rate limited, `503` `upstream_unavailable` when the gateway cannot
+reach the control plane.
 
 ## Publishing your MCP server
 
@@ -134,59 +116,53 @@ an inbox.
 - API keys are stored as SHA-256 and compared in constant time; a key is shown
   once, at mint. Passwords are scrypt hashes, session tokens are stored as
   digests.
-- Provider keys (bring-your-own-key) are sealed at rest with `OPENOID_SECRET` and
-  never logged or echoed back.
-- Inputs are validated against each endpoint's JSON Schema before any network call.
-- URL-fetching endpoints refuse loopback, private, link-local, CGNAT and
-  cloud-metadata addresses (`169.254.169.254` included).
-- Rate limits: 120 req/min per IP, 240 on `/public/*`. Abuse quotas reset every
-  five hours: 300 anonymous runs, 30 keys, 20 accounts and 40 sign-ins per IP.
+- Provider keys (bring-your-own-key) are sealed at rest with `OPENOID_SECRET`,
+  never logged or echoed back, and fetched by the gateway only through the
+  token-gated `/internal/provider-key` route.
+- Rate limits: 120 req/min per IP, 240 on `/public/*`; key/account/sign-in quotas
+  reset every five hours (30 keys, 20 accounts, 40 sign-ins per IP).
 - No analytics, no third-party scripts, no external assets in the UI.
 
-## Routes
+## Routes on Node
 
 | route | what it does |
-|---|---|
+| `GET /health` | liveness |
+| `GET /public/v1/{stats,endpoints,endpoints/{id},providers,categories}` | the read-only catalog, no key |
 | `POST /v1/keys` | mint a free anonymous key, optional `email` |
-| `POST /v1/discover` | search the catalog: `query`, `category`, `provider`, `limit`, `offset` |
-| `POST /v1/inspect` | one endpoint with its authoritative input schema |
-| `POST /v1/run` | execute an endpoint; no key needed for the $0 tools |
-| `GET /v1/runs`, `GET /v1/runs/{id}` | your run log |
 | `POST /v1/accounts` | register a publisher account (email, password) |
 | `POST /v1/sessions`, `DELETE /v1/sessions` | sign in, sign out |
 | `GET /v1/me`, `PATCH /v1/me` | your account, your publisher name |
 | `POST /v1/publish` | submit a tool for review |
 | `GET /v1/me/submissions` | your submissions, newest first |
 | `POST /v1/provider-keys`, `GET /v1/provider-keys`, `DELETE /v1/provider-keys/{provider}` | bring-your-own-key storage |
-| `GET /public/v1/{stats,endpoints,endpoints/{id},providers,categories}` | the read-only catalog, no key |
-| `GET /public/v1/content/{blog,docs}[/{slug}]` | the blog and the manual as JSON, no key |
+| `GET /v1/runs`, `GET /v1/runs/{id}` | your run log (written by the gateway) |
+| `GET /internal/catalog`, `POST /internal/auth`, `POST /internal/provider-key`, `POST /internal/runs/claim`, `POST /internal/runs/finish` | token-gated gateway API (`x-openoid-internal: <OPENOID_INTERNAL_TOKEN>`): catalog snapshot with ETag, key lookup, BYOK key, run audit |
 | `GET /blog`, `/blog/{slug}`, `/blog/feed.xml` | the blog, RSS, and every post also as `/blog/{slug}.md` |
 | `GET /docs`, `/docs/{slug}`, `/docs/llms.txt` | the manual: quickstart, API, MCP, publishing, self-hosting |
-| `GET /categories` | every subject with its endpoint count, price floor and providers |
-| `GET /brand` | the mark, the palette and the type scale |
-| `GET /.well-known/{agent-skills/index.json,api-catalog}` | the skill manifest (with its digest) and the API catalog |
-| `GET /openapi.json`, `/llms.txt`, `/llms-full.txt`, `/SKILL.md` | generated machine-readable docs |
-| `GET /health` | liveness |
+| `GET /categories`, `/brand`, `/agents`, `/publish`, `/about`, `/account` | UI pages (plus `/e/{id}`, `/p/{id}`, `/c/{id}`) |
+| `GET /sitemap.xml`, `/index.md`, `/palette-index.json` | generated site surfaces |
 
-Pages: `/` catalog, `/categories`, `/docs/*`, `/blog/*`, `/brand`, `/publish`, `/about`,
-`/agents`, `/account`, plus the
-detail templates `/e/{id}`, `/p/{id}`, `/c/{id}`.
+Moved to the gateway (`https://gateway.openoid.eduardoneville.com`):
+`POST /v1/discover`, `POST /v1/inspect`, `POST /v1/run`, `/mcp`, `/SKILL.md`,
+`/llms.txt`, `/llms-full.txt`, `/openapi.json` and `/.well-known/*`. Unknown
+paths under `/v1/` answer `404 not_found`.
 
 ## Tests
 
 No network is required for the offline suites; they are assert-based Node scripts.
 
 ```bash
-npm test                                        # the core loop end to end
+npm test                                        # control-plane smoke (seed/ingest, accounts, run audit)
 for t in test/*.test.mjs; do node "$t"; done    # every suite
 ```
 
 The suites cover the boot path and the served shell, catalog shape and quality
-gates, the generic connector and its SSRF guard, provider-key sealing, the free
-endpoints, the generated agent docs, and the account, session and publishing
-contract.
+gates, provider routing and retirement, provider-key sealing, the internal
+gateway contract, registry sync, the catalog filter contract, taxonomy, UI motion
+and the account, session and publishing contract.
 
-CI runs the same suites plus a container build, run and health check.
+CI runs the same suites plus a docs build and a container build, run and health
+check.
 
 ## Develop locally
 
@@ -198,37 +174,42 @@ node src/ingest.mjs               # load data/catalog.json and data/catalog.loca
 node src/server.mjs               # API and UI on :8787
 ```
 
-Environment: `PORT`, `HOST`, `OPENOID_DB` (SQLite path),
-`OPENOID_PUBLIC_ORIGIN` (URL printed in `/llms.txt`, `/llms-full.txt`, `/SKILL.md`
-and `/openapi.json`; defaults to the canonical origin and is never taken from the
-request `Host` header), `OPENOID_SECRET` (seals provider keys), and
-`OPENOID_ALLOW_SIGNUP=0` to disable public key minting.
+Environment variables:
 
-A catalog endpoint only runs when its provider has a connector **and** a
-credential: `TIKHUB_API_TOKEN`, `ANYAPI_KEY`, `DATAFORSEO_*`, `APIFY_TOKEN`, …
-`GET /public/v1/providers` reports `connector`, `credential_required` and
-`configured` separately, so a missing key is never mistaken for a broken endpoint.
+| variable | default | purpose |
+|---|---|---|
+| `PORT` / `HOST` | `8787` / `0.0.0.0` | listen address |
+| `OPENOID_DB` | `data/openoid.db` | SQLite file |
+| `OPENOID_PUBLIC_ORIGIN` | `https://openoid.eduardoneville.com` | canonical site origin for links, sitemap and shell placeholders |
+| `OPENOID_GATEWAY_PUBLIC_ORIGIN` | `https://gateway.openoid.eduardoneville.com` | gateway origin substituted into `{{GATEWAY}}` (the `openoid-gateway` meta tag and copy) |
+| `OPENOID_GATEWAY_URL` | `http://gateway:8892` | where `syncGateway` fetches `/registry.json` |
+| `OPENOID_INTERNAL_TOKEN` | unset | enables `/internal/*`; without it those routes answer `403 internal_disabled` |
+| `OPENOID_SECRET` | unset | seals provider keys for BYOK |
+| `OPENOID_ALLOW_SIGNUP` | `1` | set to `0` to close public key minting |
 
 `deploy/` carries the container entrypoint, a compose file and a systemd unit.
+The live compose stack reads its shared secrets (including
+`OPENOID_INTERNAL_TOKEN`) from `/home/eduardoneville/.config/openoid-shared/env`,
+mounted by both the Node and gateway services.
 
 ## Layout
 
 | path | role |
-|---|---|
-| `src/catalog.mjs` | the native catalog: providers, endpoints, prices, input schemas |
-| `src/executor.mjs` | the generic HTTP connector: request building, auth, SSRF guard, caps |
-| `src/providers.config.mjs` | per-provider `base_url` / auth scheme / path rewrite |
+| `data/catalog.native.json` | data-only native catalog: providers, endpoints, prices, input schemas |
 | `data/catalog.json` | the ingested catalog |
 | `data/catalog.local.json` | curated endpoints outside the ingest |
+| `src/providers.config.mjs` | ingest metadata per provider (`base_url` / auth / path rewrite) |
 | `src/schema.mjs` | flattens upstream parameter groups into one enforceable input schema |
 | `src/ingest.mjs` | loads `data/catalog.json` into SQLite (tombstones stale rows) |
-| `src/tools.mjs` | the handlers, the SSRF guard, fetch/parse utilities |
-| `src/core.mjs` | discover / inspect / run, accounts and publishing |
+| `src/describe.mjs` | catalog description cleaning and generation |
+| `src/core.mjs` | seed, discover / inspect, accounts, sessions, publishing, runs |
+| `src/gateway-sync.mjs` | pulls the gateway hosted registry into the catalog |
+| `src/internal.mjs` | the token-gated `/internal/*` API for the gateway |
+| `src/site.mjs` | canonical site and gateway origins from the environment |
 | `src/db.mjs` | SQLite schema, transactions, key and password hashing, sessions |
-| `src/docs.mjs` | `/llms.txt`, `/llms-full.txt`, `/SKILL.md`, `/openapi.json` |
-| `src/server.mjs` | HTTP and the UI |
-| `src/mcp.mjs` | stdio MCP server (`discover`, `inspect`, `run`, `runs`), a client of the hosted REST API |
+| `src/server.mjs` | HTTP, the control plane, and the UI |
 | `public/` | the web UI, static HTML/CSS/JS, no build step |
+| `pages/`, `blog/`, `changelog/` | the Zudoku docs site |
 | `docs/publish.md` | the publisher contract |
 | `test/` | assert-based offline suites |
 
@@ -237,15 +218,16 @@ credential: `TIKHUB_API_TOKEN`, `ANYAPI_KEY`, `DATAFORSEO_*`, `APIFY_TOKEN`, …
 - No password reset and no email delivery: a forgotten password means a new
   account, and review happens on the site, not in an inbox.
 - Submissions are reviewed by hand, so publishing is not instant.
-- No streaming or async runs: a call is bounded by the connector's 20 s timeout.
-- Catalog coverage is 99.8% of the endpoints our enumerator can reach; upstream
-  cursor paging stops after roughly 200 to 300 documents per provider, so
-  `catalog_complete` is reported by `/public/v1/stats` rather than assumed.
-- Nested object schemas and `anyOf`/`items` are not enforced; documented formats
-  (`uri`, `email`, `uuid`, `date`, `date-time`) are.
+- Tool execution is at the gateway. If Node is down, the gateway's `/v1/run`
+  answers `503 upstream_unavailable`: run audit is fail-closed, so a call is never
+  executed unrecorded.
+- MCP is the gateway's remote endpoint at `/mcp`; Node no longer ships a stdio
+  bridge.
+- Catalog coverage is what the enumerator reached: upstream cursor paging stops
+  after roughly 200 to 300 documents per provider, so `catalog_complete` is
+  reported by `/public/v1/stats` rather than assumed.
 - Rate limiting is per process and in-memory; restarting resets it.
 - Single-writer SQLite with `journal_mode=wal`: fine for one host, not a cluster.
-- MCP is stdio only; there is no remote MCP transport yet.
 
 ## License
 
