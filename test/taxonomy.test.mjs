@@ -42,6 +42,9 @@ const child = spawn(process.execPath, ['src/server.mjs'], {
   stdio: 'ignore',
 });
 const base = `http://127.0.0.1:${port}`;
+// Declared out here so the closing line can say which catalog it checked: a reader of CI
+// logs needs to know whether direction 2 ran or was skipped.
+let full = false;
 try {
   let up = false;
   for (let i = 0; i < 60 && !up; i++) {
@@ -55,11 +58,25 @@ try {
   const categories = payload.items;
   assert.ok(Array.isArray(categories) && categories.length > 0, 'the catalog returns categories');
 
+  // Which catalog is this? A fresh checkout has no data/openoid.db, so the server seeds
+  // the 56 native and local rows and most of the 74 subjects are legitimately absent.
+  // Asserting both directions unconditionally made this suite pass only on a machine
+  // that had already run the harvest - which is not CI.
+  const stats = await (await fetch(base + '/public/v1/stats')).json();
+  full = Number(stats.endpoint_count) >= 4000;
+
+  // Direction 1, always: a subject the API returns must belong to a group. This is the
+  // invariant that catches a catalog which grew a subject the taxonomy does not cover.
   const apiIds = new Set(categories.map((c) => c.id));
   const uncovered = categories.map((c) => c.id).filter((id) => !groupOf(id));
   assert.deepEqual(uncovered, [], `every API category resolves through groupOf(); uncovered: ${uncovered.join(', ')}`);
-  const invented = [...seen.keys()].filter((id) => !apiIds.has(id));
-  assert.deepEqual(invented, [], `no group claims a subject the API does not have; invented: ${invented.join(', ')}`);
+
+  // Direction 2, only on the full catalog: a subject in the taxonomy that the API does
+  // not have is a typo or an invention, but on a seeded database it is just absence.
+  if (full) {
+    const invented = [...seen.keys()].filter((id) => !apiIds.has(id));
+    assert.deepEqual(invented, [], `no group claims a subject the API does not have; invented: ${invented.join(', ')}`);
+  }
 
   // ---------------------------------------------------------- withCounts sums
   const groups = withCounts(categories);
@@ -70,7 +87,7 @@ try {
     const own = group.subjects.reduce((sum, s) => sum + s.endpoint_count, 0);
     assert.equal(group.endpoint_count, own, `group ${group.id} endpoint_count (${group.endpoint_count}) equals the sum of its subjects (${own})`);
     assert.equal(group.subject_count, group.subjects.length, `group ${group.id} subject_count matches its subject list`);
-    assert.ok(group.subjects.every((s) => !s.missing), `every subject in group ${group.id} is present in the API`);
+    if (full) assert.ok(group.subjects.every((s) => !s.missing), `every subject in group ${group.id} is present in the API`);
     const floors = group.subjects.map((s) => s.from_micros).filter((n) => typeof n === 'number' && n > 0);
     assert.equal(group.from_micros, floors.length ? Math.min(...floors) : null, `group ${group.id} from_micros is its lowest positive subject floor`);
   }
@@ -87,4 +104,4 @@ try {
   child.kill('SIGKILL');
 }
 
-console.log('taxonomy ok');
+console.log(`taxonomy ok - ${full ? 'full catalog' : 'seeded catalog'} (${GROUPS.length} groups, ${new Set(GROUPS.flatMap((g) => g.subjects)).size} subjects)`);

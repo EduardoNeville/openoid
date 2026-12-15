@@ -70,6 +70,26 @@ jobs:
           OPENOID_SECRET: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         run: node test/byok.test.mjs
 
+      # The steps above are named for the CI log, which means a new suite is invisible
+      # until somebody remembers to add it - that is exactly how motion, taxonomy,
+      # palette and filters shipped unrun. This step runs every suite the named steps
+      # did not, so the next one is covered the moment it lands.
+      - name: Every remaining suite (auto-discovered)
+        env:
+          # Test seed only; harmless to the suites that do not use it.
+          OPENOID_SECRET: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        run: |
+          named="catalog free stats free-social-tiktok free-check-input providers-routing executor mobyrick auth boot docs mcp-client byok"
+          failed=0
+          for t in test/*.test.mjs; do
+            base=$(basename "$t" .test.mjs)
+            case " $named " in *" $base "*) continue;; esac
+            echo "::group::$t"
+            node "$t" || failed=1
+            echo "::endgroup::"
+          done
+          exit $failed
+
   docs:
     # Zudoku 0.94.1 requires Node >=22.22.0, above the app's own >=22.5 floor.
     runs-on: [self-hosted, linux, x64, phalanx]
