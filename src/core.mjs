@@ -251,6 +251,16 @@ export function accountForKey(db, presented) {
   return { id: row.id, email: row.email, key_prefix: row.key_prefix };
 }
 
+// Anonymous runs: $0 native endpoints are callable without any signup, so a
+// stranger can try the router before minting a key. Their runs are booked to a
+// keyless system account that no presented key can ever match.
+export const ANON_ID = 'acct_anon';
+export function ensureAnonAccount(db) {
+  if (db.prepare('select id from accounts where id = ?').get(ANON_ID)) return;
+  db.prepare('insert into accounts (id, email, key_hash, key_prefix, balance_micros, created_at) values (?,?,?,?,?,?)')
+    .run(ANON_ID, null, hashKey(`anon-${randomUUID()}`), 'anon', 0, nowIso());
+}
+
 // ------------------------------------------------------------------ publishers
 // A key stays anonymous. Publishing needs an identifiable account: scrypt with
 // the cost parameters written into the stored string, so old hashes keep
@@ -456,7 +466,7 @@ export async function run(db, { accountId, endpointId, input, idemKey = null }) 
   }
 }
 
-function replay(row) {
+export function replay(row) {
   return {
     run_id: row.id,
     status: row.status,

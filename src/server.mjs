@@ -1,10 +1,11 @@
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, readdirSync } from 'node:fs';
-import { randomUUID, createHash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { resolve, extname } from 'node:path';
-import { open, createAccount, hashKey, nowIso } from './db.mjs';
+import { open, createAccount, nowIso } from './db.mjs';
 import * as core from './core.mjs';
+import { handleInternal } from './internal.mjs';
 import { PUBLIC_ORIGIN, openapi, llmsTxt, llmsFullTxt, skillMd } from './docs.mjs';
 import { ingestLocal } from './ingest.mjs';
 import { seal, isConfigured } from './crypto.mjs';
@@ -32,16 +33,6 @@ const MAX_ANON_RUNS = 300;
 const db = open(DB_PATH);
 core.seed(db);
 ingestLocal(db);
-
-// Anonymous runs: $0 native endpoints are callable without any signup, so a
-// stranger can try the router before minting a key. Their runs are booked to a
-// keyless system account that no presented key can ever match.
-const ANON_ID = 'acct_anon';
-function ensureAnonAccount() {
-  if (db.prepare('select id from accounts where id = ?').get(ANON_ID)) return;
-  db.prepare('insert into accounts (id, email, key_hash, key_prefix, balance_micros, created_at) values (?,?,?,?,?,?)')
-    .run(ANON_ID, null, hashKey(`anon-${randomUUID()}`), 'anon', 0, new Date().toISOString());
-}
 
 // ---------------------------------------------------------------- utilities
 const buckets = new Map();
@@ -329,6 +320,10 @@ async function handleApi(req, res, url) {
   const p = url.pathname;
   const method = req.method;
 
+  if (p.startsWith('/internal/')) {
+    return await handleInternal(req, res, url, { db, send, fail, readJson });
+  }
+
   if (p === '/public/v1/stats' && method === 'GET') return send(res, 200, core.stats(db));
   if (p === '/public/v1/endpoints' && method === 'GET') {
     const filters = parseFilters({
@@ -404,7 +399,7 @@ async function handleApi(req, res, url) {
         return fail(res, 429, 'anonymous_rate_limited', 'free anonymous calls are 300 per five hours per IP; POST /v1/keys for a free key and no quota');
       }
       try {
-        const out = await core.run(db, { accountId: ANON_ID, endpointId: ep.id, input: body.input ?? {}, idemKey: null });
+        const out = await core.run(db, { accountId: core.ANON_ID, endpointId: ep.id, input: body.input ?? {}, idemKey: null });
         return send(res, 200, { ...out, anonymous: true, hint: 'runs here are free; POST /v1/keys for a key and higher limits' });
       } catch (err) {
         if (err instanceof core.RunError) return fail(res, err.status, err.code, err.message, err.details);
@@ -956,7 +951,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/llms.txt') return send(res, 200, llmsTxt(db));
     if (url.pathname === '/llms-full.txt') return send(res, 200, llmsFullTxt(db));
     if (url.pathname === '/SKILL.md') return send(res, 200, skillMd());
-    if (url.pathname.startsWith('/public/') || url.pathname.startsWith('/v1/')) {
+    if (url.pathname.startsWith('/public/') || url.pathname.startsWith('/v1/') || url.pathname.startsWith('/internal/')) {
       // A cookie rides along on every same-origin request, so any cookie-authenticated
       // write has to prove it is JSON. SameSite=Lax is the real boundary; this is the
       // second lock, and it covers DELETE and PATCH as well as POST.
@@ -995,7 +990,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-ensureAnonAccount();
+core.ensureAnonAccount(db);
 const docsFiles = docsSiteFileCount();
 server.listen(PORT, HOST, () => {
   console.log(`openoid listening on http://${HOST}:${PORT}  (${core.stats(db).endpoint_count} endpoints)`);
