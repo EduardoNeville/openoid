@@ -9,6 +9,8 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    env_file:
+      - /home/eduardoneville/.config/openoid-shared/env
     environment:
       HOST: 0.0.0.0
       PORT: "8890"
@@ -18,6 +20,7 @@ services:
       # The app sits behind traefik and cloudflared, so every socket peer is one
       # address: take the client from x-forwarded-for for rate limiting.
       OPENOID_TRUST_PROXY: "1"
+      OPENOID_GATEWAY_URL: "http://gateway:8892"
     volumes:
       - openoid-data:/app/data
     networks:
