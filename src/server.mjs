@@ -1,17 +1,22 @@
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { randomUUID, createHash } from 'node:crypto';
 import { resolve, extname } from 'node:path';
 import { open, createAccount, hashKey, nowIso } from './db.mjs';
 import * as core from './core.mjs';
 import { PUBLIC_ORIGIN, openapi, llmsTxt, llmsFullTxt, skillMd } from './docs.mjs';
 import { ingestLocal } from './ingest.mjs';
 import { seal, isConfigured } from './crypto.mjs';
+// The same views public/app.js draws, so a page is one markup however it arrives.
+import { viewBrand } from '../public/views-content.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
 const DB_PATH = process.env.OPENOID_DB || 'data/openoid.db';
 const PUBLIC_DIR = resolve('public');
+const DOCS_DIR = resolve('docs-site');
+const DOCS_PREFIX = /^\/(?:docs|blog|changelog|assets|pagefind)(?:\/|$)/;
 const ALLOW_SIGNUP = process.env.OPENOID_ALLOW_SIGNUP !== '0';
 const MAX_SIGNUPS_PER_HOUR = 30;
 // Abuse quotas share one five-hour window. Short bursts are still capped per
@@ -239,20 +244,53 @@ async function publish(req, res, session) {
 }
 
 // ---------------------------------------------------------------- API: public
-function publicEndpoints(url) {
+// The three catalog filter params shared by GET /public/v1/endpoints and
+// POST /v1/discover. Absent or empty means no filter.
+function parseFilters({ run, max_price, facets }) {
+  const bad = (field, message) => ({ error: { field, message } });
+  let runValue = null;
+  if (run !== undefined && run !== null && run !== '') {
+    if (typeof run !== 'string' || !core.RUN_VALUES.includes(run)) {
+      return bad('run', `run must be one of ${core.RUN_VALUES.join(', ')}`);
+    }
+    runValue = run;
+  }
+  let maxPrice = null;
+  if (max_price !== undefined && max_price !== null && max_price !== '') {
+    const raw = typeof max_price === 'number' ? max_price : String(max_price).trim();
+    const n = typeof raw === 'number' ? raw : (/^\d+$/.test(raw) ? Number(raw) : NaN);
+    if (!Number.isSafeInteger(n) || n < 0) {
+      return bad('max_price', 'max_price must be a non-negative integer of micros');
+    }
+    maxPrice = n;
+  }
+  let wantFacets = false;
+  if (facets !== undefined && facets !== null && facets !== '' && facets !== 0 && facets !== '0') {
+    if (facets === 1 || facets === '1') wantFacets = true;
+    else return bad('facets', 'facets must be 1 or 0');
+  }
+  return { value: { run: runValue, maxPrice, facets: wantFacets } };
+}
+
+function publicEndpoints(url, filters) {
   const q = url.searchParams.get('q') || '';
   const category = url.searchParams.get('category');
   const provider = url.searchParams.get('provider');
   const tag = url.searchParams.get('tag');
   const limit = Number(url.searchParams.get('limit') || 50);
   const offset = Number(url.searchParams.get('offset') || 0);
-  const res = core.discover(db, { query: q, category, provider, tag, limit, offset });
+  const res = core.discover(db, {
+    query: q, category, provider, tag,
+    run: filters.run, maxPrice: filters.maxPrice, facets: filters.facets,
+    limit, offset,
+  });
   return {
     query: q,
     total: res.total,
     count: res.items.length,
     offset: res.offset,
     limit: res.limit,
+    ...(res.facets ? { facets: res.facets } : {}),
     items: res.items.map(({ input_schema, spec, ...rest }) => rest),
   };
 }
@@ -263,11 +301,7 @@ function publicProviders() {
   const byok = isConfigured();
   return Object.values(providers).map((p) => {
     const eps = all.filter((e) => e.provider_id === p.id);
-    let auth = null;
-    try { auth = p.auth ? JSON.parse(p.auth) : null; } catch { auth = null; }
-    const connector = !!(p.base_url && auth);
-    const credentialRequired = !!(auth && auth.in !== 'none' && auth.env);
-    const configured = connector && (!credentialRequired || !!process.env[auth.env]);
+    const { connector, credential_required: credentialRequired, configured } = core.providerFacts(p);
     return {
       id: p.id,
       name: p.name.replace(/\s*\u2014\s*/g, ', '),
@@ -296,17 +330,24 @@ async function handleApi(req, res, url) {
   const method = req.method;
 
   if (p === '/public/v1/stats' && method === 'GET') return send(res, 200, core.stats(db));
-  if (p === '/public/v1/endpoints' && method === 'GET') return send(res, 200, publicEndpoints(url));
+  if (p === '/public/v1/endpoints' && method === 'GET') {
+    const filters = parseFilters({
+      run: url.searchParams.get('run'),
+      max_price: url.searchParams.get('max_price'),
+      facets: url.searchParams.get('facets'),
+    });
+    if (filters.error) return fail(res, 400, 'bad_filter', filters.error.message, filters.error);
+    return send(res, 200, publicEndpoints(url, filters.value));
+  }
   if (p === '/public/v1/providers' && method === 'GET') {
     const items = publicProviders();
     return send(res, 200, { count: items.length, items });
   }
   if (p === '/public/v1/categories' && method === 'GET') {
-    const rows = db.prepare(`
-      select c.id, c.name, c.description, count(e.id) as endpoint_count,
-             min(nullif(e.price_micros, 0)) as from_micros
-      from categories c left join endpoints e on e.category = c.id and coalesce(e.retired, 0) = 0
-      group by c.id having endpoint_count > 0 order by endpoint_count desc`).all();
+    // Counts and provider names come from the registry, never a hand-written list.
+    // `providers` is additive: three names per subject, or none.
+    // Retired rows are excluded in CATEGORY_SQL, not here.
+    const rows = categoryPageRows();
     return send(res, 200, { count: rows.length, items: rows });
   }
   if (p.startsWith('/public/v1/endpoints/') && method === 'GET') {
@@ -433,11 +474,17 @@ async function handleApi(req, res, url) {
 
   if (p === '/v1/discover' && method === 'POST') {
     const body = await readJson(req);
+    const filters = parseFilters({ run: body.run, max_price: body.max_price, facets: body.facets });
+    if (filters.error) return fail(res, 400, 'bad_filter', filters.error.message, filters.error);
     const found = core.discover(db, {
       query: body.query || '', category: body.category || null, provider: body.provider || null,
-      tag: body.tag || null, limit: body.limit || 20, offset: body.offset || 0,
+      tag: body.tag || null, run: filters.value.run, maxPrice: filters.value.maxPrice, facets: filters.value.facets,
+      limit: body.limit || 20, offset: body.offset || 0,
     });
-    return send(res, 200, { total: found.total, count: found.items.length, offset: found.offset, items: found.items });
+    return send(res, 200, {
+      total: found.total, count: found.items.length, offset: found.offset, items: found.items,
+      ...(found.facets ? { facets: found.facets } : {}),
+    });
   }
 
   if (p === '/v1/inspect' && method === 'POST') {
@@ -487,11 +534,6 @@ const ROUTES = new Map([
     title: 'Openoid: the open-source marketplace for MCP servers',
     description: 'An open-source catalog of tools for agents, hosted for you. Browse without a login, run free endpoints without a key, and reach it over REST or MCP.',
   }],
-  ['/docs', {
-    title: 'Openoid docs: get a key, then discover, inspect and run',
-    description: 'Mint a free anonymous key, search the catalog, inspect a schema, run it over REST or MCP, and read the status codes. No login and no card at any step.',
-    body: body('Manual / REST + MCP', 'Docs', 'One free key and three calls: discover, inspect, run. The same catalog is also an MCP server for any harness.', '<a href="/">Catalog</a><a href="/llms.txt">llms.txt</a><a href="/openapi.json">OpenAPI</a>'),
-  }],
   ['/publish', {
     title: 'Publish your MCP server on Openoid',
     description: 'One submission form, one review, then we host the server and list its tools in the catalog. Publishing needs an account; the catalog never does.',
@@ -518,9 +560,15 @@ const ROUTES = new Map([
     robots: 'noindex,follow',
     body: body('Account / sign in', 'Sign in to publish', 'Browsing the catalog and calling the MCP server never needs an account. Publishing does, because it identifies who submitted a server.', '<a href="/publish">Publish</a><a href="/docs">Docs</a>'),
   }],
+  ['/brand', {
+    title: 'Brand: the mark, palette and type · Openoid',
+    description: 'The Openoid mark, its palette and type scale, with the hex values and the voice the site writes in.',
+    body: viewBrand(),
+  }],
   ['/e/', { prefix: 'endpoint' }],
   ['/p/', { prefix: 'provider' }],
   ['/c/', { prefix: 'category' }],
+  ['/categories', { redirect: '/' }],
   ['/free', { redirect: '/' }],
   ['/pricing', { redirect: '/' }],
   ['/quickstart', { redirect: '/docs' }],
@@ -533,6 +581,223 @@ const ROUTES = new Map([
   ['/dashboard', GONE],
 ]);
 const MISSING_META = { title: 'Not found', description: 'There is no page at this address.', robots: 'noindex,follow', body: body('Error / 404', 'Not found', 'There is no page at this address.', '<a href="/">Catalog</a><a href="/docs">Docs</a>') };
+
+// ---------------------------------------------------------------- content surfaces
+// The category rows behind /public/v1/categories. Retired rows are not in the
+// catalog anyone can call, so they count toward neither a subject's total nor its
+// price floor. The same filter guards the endpoint list.
+const CATEGORY_SQL = `
+  select c.id, c.name, c.description, count(e.id) as endpoint_count,
+         min(nullif(e.price_micros, 0)) as from_micros
+  from categories c left join endpoints e on e.category = c.id and coalesce(e.retired, 0) = 0
+  group by c.id having endpoint_count > 0 order by endpoint_count desc`;
+
+function categoryRows() {
+  return db.prepare(CATEGORY_SQL).all();
+}
+
+// The provider column is the top three names per subject, or nothing: an invented
+// name would be worse than an empty cell.
+function categoryPageRows() {
+  const names = core.providerMap(db);
+  const top = new Map();
+  // Same retired filter as CATEGORY_SQL: the providers named under a subject must be
+  // the ones that actually run there.
+  for (const row of db.prepare('select category, provider_id, count(*) c from endpoints where coalesce(retired, 0) = 0 group by category, provider_id order by c desc').all()) {
+    const list = top.get(row.category) || [];
+    if (list.length < 3) list.push(names[row.provider_id]?.name.replace(/\s*\u2014\s*/g, ', ') ?? row.provider_id);
+    top.set(row.category, list);
+  }
+  return categoryRows().map((row) => ({ ...row, providers: top.get(row.id) || [] }));
+}
+
+const MARKDOWN = 'text/markdown; charset=utf-8';
+
+// The skill's own frontmatter is the description of record; nothing here retypes it.
+function skillDescription(md) {
+  const front = md.split(/^---$/m)[1] || '';
+  const m = front.match(/^description:\s*([\s\S]*)$/m);
+  return m ? m[1].replace(/^>-?/, '').replace(/\s+/g, ' ').trim() : '';
+}
+
+function agentSkillsIndex() {
+  const md = skillMd();
+  return {
+    skills: [{
+      name: 'openoid',
+      description: skillDescription(md),
+      url: `${SITE}/SKILL.md`,
+      sha256: createHash('sha256').update(md).digest('hex'),
+      type: 'skill',
+    }],
+  };
+}
+
+// RFC 9727 linkset. `mcp` is not a registered link relation, so the stdio command
+// travels beside the linkset instead of pretending to be a URL.
+function apiCatalog() {
+  return {
+    linkset: [{
+      anchor: `${SITE}/`,
+      'service-desc': [{ href: `${SITE}/openapi.json`, type: 'application/vnd.oai.openapi+json' }],
+      'service-doc': [{ href: `${SITE}/docs`, type: 'text/html' }],
+      describedby: [{ href: `${SITE}/SKILL.md`, type: 'text/markdown' }],
+      'service-meta': [
+        { href: `${SITE}/llms.txt`, type: 'text/plain' },
+        { href: `${SITE}/.well-known/agent-skills/index.json`, type: 'application/json' },
+      ],
+    }],
+    mcp: { transport: 'stdio', command: 'node', args: ['<openoid-repo>/src/mcp.mjs'] },
+  };
+}
+
+function homeMarkdown() {
+  const s = core.stats(db);
+  const n = (v) => Number(v || 0).toLocaleString('en-US');
+  return `# Openoid
+
+Open-source marketplace for MCP servers: discover, inspect and run hosted tools over REST or MCP, free to use.
+
+- ${n(s.endpoint_count)} endpoints
+- ${n(s.provider_count)} providers
+- ${n(s.free_endpoints)} free to run
+
+## discover → inspect → run
+
+1. Discover: \`GET ${SITE}/public/v1/endpoints\` or \`POST ${SITE}/v1/discover\`.
+2. Inspect: \`GET ${SITE}/public/v1/endpoints/:id\` for the input schema the call is validated against.
+3. Run: \`POST ${SITE}/v1/run\` with a free key from \`POST ${SITE}/v1/keys\`.
+
+## Links
+
+- Docs: ${SITE}/docs
+- SKILL.md: ${SITE}/SKILL.md
+- llms.txt: ${SITE}/llms.txt
+- OpenAPI: ${SITE}/openapi.json
+`;
+}
+
+// The Node sitemap stays authoritative for the app. The docs-site build emits its
+// own sitemap.xml; its <url> entries are merged in, deduped by loc.
+const SITEMAP_PAGES = [
+  ['/', 'daily', '1.0'],
+  ['/docs', 'monthly', '0.8'],
+  ['/publish', 'monthly', '0.8'],
+  ['/blog', 'weekly', '0.7'],
+  ['/agents', 'monthly', '0.6'],
+  ['/about', 'monthly', '0.6'],
+  ['/brand', 'monthly', '0.5'],
+];
+
+// A static generator writes both /docs and /docs/index for the same page, so the
+// key drops a trailing slash and a trailing /index: without that, one page is
+// listed twice and the second entry is a duplicate the crawler has to resolve.
+const sitemapKey = (loc) => loc.replace(/\/+$/, '').replace(/\/index$/, '');
+
+// Cached for the life of the process: an ingest changes the rows, so a restart is
+// what refreshes it. 4,501 rows is about 700 KB of JSON, 66 KB gzipped on the wire.
+let paletteCache = null;
+function paletteIndex() {
+  if (paletteCache) return paletteCache;
+  const names = core.providerMap(db);
+  const rows = db.prepare(`
+    select id, name, provider_id, category, tags from endpoints
+    where coalesce(retired, 0) = 0
+    order by category, name`).all().map((r) => {
+    let tags = [];
+    try { tags = JSON.parse(r.tags); } catch { tags = []; }
+    return {
+      id: r.id,
+      name: r.name,
+      provider: names[r.provider_id]?.name ?? r.provider_id,
+      category: r.category,
+      tags: Array.isArray(tags) ? tags.slice(0, 5) : [],
+    };
+  });
+  paletteCache = { built_at: new Date().toISOString(), count: rows.length, rows };
+  return paletteCache;
+}
+
+async function sitemap() {
+  const url = (loc, changefreq, priority, lastmod) => `  <url><loc>${escHtml(loc)}</loc>${lastmod ? `<lastmod>${escHtml(lastmod)}</lastmod>` : ''}<changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`;
+  const entries = SITEMAP_PAGES.map(([p, changefreq, priority]) => {
+    const loc = `${SITE}${p}`;
+    return { key: sitemapKey(loc), xml: url(loc, changefreq, priority) };
+  });
+  const seen = new Set(entries.map((e) => e.key));
+  try {
+    const generated = await readFile(resolve(DOCS_DIR, 'sitemap.xml'), 'utf8');
+    for (const [block] of generated.matchAll(/<url\b[^>]*>[\s\S]*?<\/url>/g)) {
+      const loc = /<loc>\s*([\s\S]*?)\s*<\/loc>/.exec(block)?.[1];
+      if (!loc) continue;
+      const key = sitemapKey(loc);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push({ key, xml: `  ${block.trim()}` });
+    }
+  } catch { /* docs-site has no sitemap: the app's own entries stand alone */ }
+  return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', ...entries.map((e) => e.xml), '</urlset>', ''].join('\n');
+}
+
+// /blog/feed.xml keeps working before docs-site is built: the same RSS the old
+// content module built, read from the markdown posts in git.
+function blogFeed(origin) {
+  const base = String(origin).replace(/\/+$/, '');
+  let dir = null;
+  let names = [];
+  for (const candidate of ['content/blog', 'blog']) {
+    try { names = readdirSync(resolve(candidate)).filter((n) => n.endsWith('.md')); } catch { continue; }
+    if (names.length) { dir = candidate; break; }
+  }
+  const xml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  const posts = names.map((name) => {
+    const raw = readFileSync(resolve(dir, name), 'utf8');
+    const front = raw.split(/^---$/m)[1] || '';
+    const field = (key) => (front.match(new RegExp(`^${key}:\\s*(.*)$`, 'm'))?.[1] || '').trim().replace(/^(["'])(.*)\1$/, '$2');
+    return {
+      slug: name.slice(0, -3),
+      title: field('title') || name.slice(0, -3),
+      description: field('description'),
+      date: field('date') || null,
+    };
+  }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const items = posts.map((post) => {
+    const link = `${base}/blog/${post.slug}`;
+    const at = post.date ? Date.parse(post.date) : NaN;
+    return [
+      '    <item>',
+      `      <title>${xml(post.title)}</title>`,
+      `      <link>${xml(link)}</link>`,
+      `      <guid isPermaLink="true">${xml(link)}</guid>`,
+      ...(Number.isNaN(at) ? [] : [`      <pubDate>${new Date(at).toUTCString()}</pubDate>`]),
+      `      <description>${xml(post.description || post.title)}</description>`,
+      '    </item>',
+    ].join('\n');
+  });
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0">',
+    '  <channel>',
+    '    <title>Openoid</title>',
+    `    <link>${xml(`${base}/blog`)}</link>`,
+    `    <description>${xml('Open-source marketplace for MCP servers: discover, inspect and run hosted tools over REST or MCP.')}</description>`,
+    ...items,
+    '  </channel>',
+    '</rss>',
+    '',
+  ].join('\n');
+}
+
+// Pages whose body is not HTML: the feed, the indexes for agents. The .md twins,
+// /docs, /blog, /changelog, /assets and /pagefind come from docs-site above.
+async function contentResponse(path) {
+  if (path === '/sitemap.xml') return { type: 'application/xml; charset=utf-8', body: await sitemap() };
+  if (path === '/index.md') return { type: MARKDOWN, body: homeMarkdown() };
+  if (path === '/blog/feed.xml') return { type: 'application/rss+xml; charset=utf-8', body: blogFeed(SITE) };
+  if (path === '/.well-known/agent-skills/index.json') return { type: 'application/json; charset=utf-8', body: agentSkillsIndex() };
+  if (path === '/.well-known/api-catalog') return { type: 'application/linkset+json; charset=utf-8', body: apiCatalog() };
+  return null;
+}
 
 const pathname = (url) => (url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname);
 
@@ -614,7 +879,13 @@ async function serveShell(res, status, path, meta) {
   res.end(html);
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.woff2': 'font/woff2', '.avif': 'image/avif', '.webp': 'image/webp' };
+
+async function sendFile(res, file, status = 200, type = null) {
+  const body = await readFile(file);
+  res.writeHead(status, { 'content-type': type || MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+  res.end(body);
+}
 
 async function serveFile(res, path) {
   const file = resolve(PUBLIC_DIR, '.' + path);
@@ -622,12 +893,54 @@ async function serveFile(res, path) {
   try {
     const info = await stat(file);
     if (!info.isFile()) return false;
-    const body = await readFile(file);
-    res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
-    res.end(body);
+    await sendFile(res, file);
     return true;
   } catch {
     return false;
+  }
+}
+
+async function docsFile(path) {
+  const file = resolve(DOCS_DIR, '.' + path);
+  if (!file.startsWith(DOCS_DIR)) return null;
+  try {
+    const info = await stat(file);
+    return info.isFile() ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+// The built docs site (Zudoku) is optional at runtime: a missing docs-site/ is a
+// clean no-op, so /docs, /blog and the rest fall through to the app routes.
+async function serveDocsFile(res, path) {
+  if (!DOCS_PREFIX.test(path)) return false;
+  if (path === '/blog/feed.xml') {
+    const feed = await docsFile('/blog/rss.xml') || await docsFile('/blog/feed.xml');
+    if (feed) {
+      await sendFile(res, feed, 200, 'application/rss+xml; charset=utf-8');
+      return true;
+    }
+    return false; // no generated feed yet: contentResponse serves the historical RSS
+  }
+  const hit = await docsFile(path) || await docsFile(`${path}.html`) || await docsFile(`${path}/index.html`);
+  if (hit) {
+    await sendFile(res, hit);
+    return true;
+  }
+  const missing = await docsFile('/404.html');
+  if (missing) {
+    await sendFile(res, missing, 404);
+    return true;
+  }
+  return false;
+}
+
+function docsSiteFileCount() {
+  try {
+    return readdirSync(DOCS_DIR, { recursive: true, withFileTypes: true }).filter((d) => d.isFile()).length;
+  } catch {
+    return null;
   }
 }
 
@@ -654,6 +967,18 @@ const server = http.createServer(async (req, res) => {
       return await handleApi(req, res, url);
     }
 
+    // The Command+K palette index. Built from the database rather than from
+    // data/catalog.json so every id in it resolves at /e/:id: the file lags the
+    // catalog by a curation pass, and a palette row that 404s is worse than no row.
+    if (path === '/palette-index.json') {
+      return send(res, 200, paletteIndex(), { 'cache-control': 'public, max-age=300' });
+    }
+
+    if (await serveDocsFile(res, path)) return;
+
+    const text = await contentResponse(path);
+    if (text) return send(res, text.status || 200, text.body, { 'content-type': text.type });
+
     const meta = routeMeta(path);
     if (meta?.redirect) {
       res.writeHead(301, { location: meta.redirect, 'cache-control': 'no-store' });
@@ -671,6 +996,10 @@ const server = http.createServer(async (req, res) => {
 });
 
 ensureAnonAccount();
+const docsFiles = docsSiteFileCount();
 server.listen(PORT, HOST, () => {
   console.log(`openoid listening on http://${HOST}:${PORT}  (${core.stats(db).endpoint_count} endpoints)`);
+  console.log(docsFiles === null
+    ? `docs-site: missing at ${DOCS_DIR} (0 files); /docs, /blog and /changelog fall through`
+    : `docs-site: present at ${DOCS_DIR} (${docsFiles} files)`);
 });

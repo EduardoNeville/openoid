@@ -1,13 +1,13 @@
-// Openoid web UI, plain ES module, no build step.
-// Every list is filtered and paginated on the server: the DOM holds at most
-// PAGE_SIZE cards no matter how large the catalog grows. Nested quotes and
-// API strings always go through esc(); the catalog is untrusted input.
+// Openoid web UI, plain ES module, no build step. Lists are filtered and paginated
+// on the server; every API string goes through esc() because the catalog is untrusted.
+import { viewBrand } from './views-content.mjs';
+import { GROUPS, groupOf, withCounts } from './taxonomy.mjs';
+import { initPalette } from './palette-ui.mjs';
+
 const app = document.getElementById('app');
 const statusText = document.getElementById('status-text');
 const statusEl = document.querySelector('.status');
 const themeBtn = document.getElementById('theme-toggle');
-// One canonical origin for any copy a visitor pastes into a shell. Never
-// location.origin: behind the tunnel that is the proxy's own address.
 const PUBLIC_URL = 'https://openoid.eduardoneville.com';
 
 function setStatus(text, state = 'live') {
@@ -42,11 +42,6 @@ const num = (n) => {
   const v = Number(n);
   return Number.isFinite(v) ? v.toLocaleString('en-US') : '0';
 };
-const money = (micros) => {
-  if (micros === null || micros === undefined || micros === '' || !Number.isFinite(Number(micros))) return '-';
-  const v = Number(micros);
-  return v === 0 ? 'free' : `$${(v / 1e6).toFixed(4)}`;
-};
 // A $0 amount only means free for a fixed price; metered/quote/starting_at rows
 // carry $0 because the amount is per unit or unknown until the upstream quotes.
 const priceLabel = (e) => {
@@ -57,9 +52,6 @@ const priceLabel = (e) => {
   return `$${(e.price_micros / 1e6).toFixed(4)}`;
 };
 
-// Catalog descriptions arrive as raw markdown. Keep the printed register
-// readable: strip heading and list markers, show the first paragraph, and put
-// the full text behind a disclosure when it is long.
 const plainText = (s) => String(s ?? '')
   .replace(/\r/g, '')
   .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
@@ -127,8 +119,6 @@ async function api(path, { method = 'GET', body, key, idem } = {}) {
   return data;
 }
 
-// A failed session read, 401 included, is simply anonymous: the catalog never
-// needs an identity, and the signed-out view is the safe one.
 async function loadMe() {
   if (meLoaded) return ME;
   meLoaded = true;
@@ -147,6 +137,70 @@ function cached(path, ttl = 120000) {
   return p;
 }
 
+// Catalog mega-menu: renders from taxonomy.mjs with live counts; index.html
+// carries the same links statically for no-JS and pre-hydration.
+const megaEl = document.getElementById('megamenu');
+const megaBtn = document.querySelector('.nav-catalog');
+const megaHeader = megaBtn?.closest('header') || null;
+let megaGroups = null;
+let megaActive = GROUPS[0].id;
+
+function megaClose() {
+  if (!megaEl || !megaBtn) return;
+  megaEl.hidden = true;
+  megaEl.removeAttribute('data-open');
+  megaBtn.setAttribute('aria-expanded', 'false');
+}
+function megaOpen() {
+  if (!megaEl || !megaBtn) return;
+  megaEl.hidden = false;
+  megaEl.setAttribute('data-open', '');
+  megaBtn.setAttribute('aria-expanded', 'true');
+}
+const largestSubject = (group) => group.subjects.reduce((a, b) => (b.endpoint_count > a.endpoint_count ? b : a), group.subjects[0]);
+function paintMega(groupId) {
+  if (!megaEl || !megaGroups) return;
+  const group = megaGroups.find((g) => g.id === groupId) || megaGroups[0];
+  megaActive = group.id;
+  for (const a of megaEl.querySelectorAll('.megamenu-groups a')) {
+    if (a.dataset.group === group.id) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+  }
+  const top = largestSubject(group);
+  megaEl.querySelector('.megamenu-subjects').innerHTML = group.subjects.map((s) => `<a href="/c/${enc(s.id)}">${esc(s.name)} <span>${num(s.endpoint_count)}</span></a>`).join('');
+  const all = megaEl.querySelector('.megamenu-all');
+  all.setAttribute('href', `/c/${enc(top.id)}`);
+  all.textContent = `See all ${num(group.endpoint_count)}`;
+}
+function hydrateMega(categories) {
+  if (!megaEl || !Array.isArray(categories)) return;
+  megaGroups = withCounts(categories);
+  megaEl.querySelector('.megamenu-groups').innerHTML = megaGroups.map((g) => {
+    const top = largestSubject(g);
+    return `<a href="/c/${enc(top.id)}" data-group="${esc(g.id)}">${esc(g.name)}</a>`;
+  }).join('');
+  paintMega(megaActive);
+}
+if (megaEl && megaBtn) {
+  megaBtn.addEventListener('click', megaOpen);
+  megaBtn.addEventListener('mouseenter', megaOpen);
+  megaEl.addEventListener('mouseover', (ev) => {
+    const a = ev.target.closest('a[data-group]');
+    if (a && a.dataset.group !== megaActive) paintMega(a.dataset.group);
+  });
+  megaEl.addEventListener('focusin', (ev) => {
+    const a = ev.target.closest('a[data-group]');
+    if (a && a.dataset.group !== megaActive) paintMega(a.dataset.group);
+  });
+  if (megaHeader) megaHeader.addEventListener('focusout', (ev) => {
+    if (!megaEl.hidden && !megaHeader.contains(ev.relatedTarget)) megaClose();
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && !megaEl.hidden) { megaClose(); megaBtn.focus(); }
+  });
+  cached('/public/v1/categories').then((data) => hydrateMega(data.items)).catch(() => {});
+}
+
 function nav(active) {
   document.querySelectorAll('[data-nav]').forEach((a) => {
     const on = a.dataset.nav === active;
@@ -157,8 +211,6 @@ function nav(active) {
   paintAccountLink();
 }
 
-// The header carries a Sign in link on every page; once a session exists it
-// reads Account instead, so the entry point is never hidden in the footer.
 function paintAccountLink() {
   const el = document.getElementById('acct-link');
   if (!el) return;
@@ -168,7 +220,9 @@ function paintAccountLink() {
 
 function makeHref(base, v = {}) {
   const u = new URLSearchParams();
-  if (v.q) u.set('q', v.q);
+  for (const k of ['q', 'provider', 'tag', 'run', 'max_price']) {
+    if (v[k] !== undefined && v[k] !== null && v[k] !== '') u.set(k, String(v[k]));
+  }
   if (v.page && v.page > 1) u.set('page', String(v.page));
   const s = u.toString();
   return s ? `${base}?${s}` : base;
@@ -184,27 +238,21 @@ const configuredBadge = (configured) => configured === true
 function kindBadge(e) {
   const req = e.request && typeof e.request === 'object' ? e.request : null;
   if (e.kind !== 'http' && !req) return '<span class="badge">native</span>';
-  return `<span class="badge conn">connector</span>${req ? ` <code class="path">${esc(req.method || 'GET')} ${esc(req.path || '')}</code>` : ''}`;
+  return `<span class="badge conn">connector</span>${req ? ` <span class="badge badge-mono">${esc(req.method || 'GET')} ${esc(req.path || '')}</span>` : ''}`;
 }
 
 function card(e, provMap, index) {
   const p = provMap?.get(e.provider_id);
   const req = e.request && typeof e.request === 'object' ? e.request : null;
+  const price = priceLabel(e);
   return `<article class="card" style="--i:${Math.min((index || 1) - 1, 15)}">
     <div class="card-no" aria-hidden="true">${String(index).padStart(3, '0')}</div>
     <div class="card-body">
       <h3><a href="/e/${enc(e.id)}" title="${esc(summary(e.description, 220) || e.name)}">${esc(e.name)}</a></h3>
-      <div class="card-meta">
-        ${req ? `<span class="path">${esc(req.method || 'GET')} ${esc(req.path || '')}</span>` : '<span class="path">native</span>'}
-        <a class="provider" href="/p/${enc(e.provider_id)}">${esc(p?.name || e.provider_id)}</a>
-        <span class="sep" aria-hidden="true">·</span>
-        <a class="cat-link" href="/c/${enc(e.category)}">${esc(e.category)}</a>
-      </div>
+      <div class="card-meta"><a class="cat-link" href="/c/${enc(e.category)}">${esc(e.category)}</a><span class="sep" aria-hidden="true">·</span><span class="path">${req ? `${esc(req.method || 'GET')} ${esc(req.path || '')}` : 'native'}</span></div>
     </div>
-    <div class="card-aside">
-      <span class="price ${priceLabel(e) === 'free' ? 'free' : ''}" title="what the provider charges you">${priceLabel(e)}</span>
-      ${priceLabel(e) === 'free' ? '' : '<span class="small">provider price</span>'}
-    </div>
+    <div class="card-prov"><a href="/p/${enc(e.provider_id)}">${esc(p?.name || e.provider_id)}</a></div>
+    <div class="card-aside"><span class="price${price === 'free' ? ' free' : ''}" title="what the provider charges you">${price}</span></div>
   </article>`;
 }
 
@@ -364,8 +412,6 @@ async function runForm(form) {
 }
 
 // ------------------------------------------------------------------ landing
-// The catalog is the product, but a stranger needs the statement first: one claim,
-// one sentence, two ways in, and the three figures that prove the catalog is real.
 const landing = (search, figures = {}) => `<section class="landing" aria-labelledby="landing-title">
   <div class="hero">
     <div class="hero-copy">
@@ -376,6 +422,7 @@ const landing = (search, figures = {}) => `<section class="landing" aria-labelle
         <a class="landing-btn primary" href="#catalog">Browse the catalog</a>
         <a class="landing-btn" href="/publish">Publish your server</a>
       </div>
+      <p class="setup-line"><span class="setup-cmd">$ set up <b>${esc(PUBLIC_URL)}/SKILL.md</b></span><button class="ghost" type="button" data-action="copy" data-value="$ set up ${esc(PUBLIC_URL)}/SKILL.md">Copy</button></p>
     </div>
     <aside class="hero-panel" aria-label="The catalog at a glance">
       <div class="hero-stats">
@@ -395,20 +442,90 @@ const landing = (search, figures = {}) => `<section class="landing" aria-labelle
 </section>`;
 
 // ------------------------------------------------------------------ browse
+const RUNS = [['configured', 'Configured here'], ['key', 'Needs provider key'], ['no-connector', 'No connector']];
+const PRICES = [[0, '$0 listed'], [1000, '≤$0.001'], [10000, '≤$0.01'], [100000, '≤$0.10']];
+const runLabel = (v) => RUNS.find(([k]) => k === v)?.[1] || v;
+const priceLabelFor = (v) => PRICES.find(([n]) => String(n) === String(v))?.[1] || `≤$${(Number(v) / 1e6).toFixed(4)}`;
+const countOf = (rows, v) => {
+  const hit = Array.isArray(rows) ? rows.find((x) => String(x.value) === String(v)) : null;
+  return hit && typeof hit.count === 'number' ? hit.count : null;
+};
+function filterMenu(prefix, name, title, currentLabel, rows) {
+  const body = rows.map((o) => `<label class="filter-opt"><input type="radio" name="${prefix}${name}" value="${esc(o.value)}"${o.on ? ' checked' : ''} data-href="${esc(o.href)}" /><span>${esc(o.label)}</span>${o.count == null ? '' : `<span class="filter-count">${num(o.count)}</span>`}</label>`).join('');
+  return `<details class="filter-menu"><summary>${esc(title)}${currentLabel ? `: ${esc(currentLabel)}` : ''}</summary><div class="filter-menu-body">${body}</div></details>`;
+}
+
+// Catalog rail: 10 groups with their subjects, and a chip row under 900px.
+function railHtml(categories, currentSubject) {
+  const groups = withCounts(categories);
+  const openGroup = currentSubject ? groupOf(currentSubject)?.id : null;
+  const details = groups.map((g, i) => `<details class="rail-group" style="--g:${i}"${g.id === openGroup ? ' open' : ''}>
+        <summary><span class="rail-name">${esc(g.name)}</span><span class="rail-count">${num(g.endpoint_count)}</span></summary>
+        ${g.subjects.map((s) => `<a href="/c/${enc(s.id)}"${s.id === currentSubject ? ' class="on"' : ''}><span class="rail-name">${esc(s.name)}</span><span class="rail-count">${num(s.endpoint_count)}</span></a>`).join('\n        ')}
+      </details>`).join('');
+  const chips = groups.flatMap((g) => g.subjects).map((s) => `<li><a href="/c/${enc(s.id)}"${s.id === currentSubject ? ' class="on"' : ''}>${esc(s.name)}</a></li>`).join('');
+  return `<aside class="rail" aria-label="Catalog subjects"><span class="rail-indicator" aria-hidden="true"></span>${details}</aside>
+      <ul class="rail-chips" aria-label="Catalog subjects">${chips}</ul>`;
+}
+
+// The accent bar follows the current subject. Collapsing its group used to leave the bar
+// floating where the row had been, so when the row is out of sight the bar moves to the
+// group's summary and the summary is marked: the rail still says where you are.
+function paintRail() {
+  const rail = app.querySelector('.rail');
+  if (!rail) return;
+  const active = rail.querySelector('a.on');
+  // Read the group's open state, never the row's geometry: a closed <details> hides its
+  // body with content-visibility, so getBoundingClientRect() and offsetParent keep
+  // reporting the last laid-out values and a hidden row still measures as visible.
+  const group = active?.closest('.rail-group');
+  const hidden = !!(group && !group.open);
+  const target = !active ? null : (hidden ? group.querySelector('summary') : active);
+  for (const summary of rail.querySelectorAll('.rail-group summary')) {
+    summary.classList.toggle('has-active', summary === target);
+  }
+  if (!target || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    rail.removeAttribute('data-ind');
+    return;
+  }
+  rail.setAttribute('data-ind', '');
+  const box = target.getBoundingClientRect();
+  const indicator = rail.querySelector('.rail-indicator');
+  indicator.style.transform = `translateY(${box.top - rail.getBoundingClientRect().top + rail.scrollTop}px)`;
+  // The bar is the height of whatever it marks: a child row and a group summary are not
+  // the same height, and a fixed 26px sat short of both.
+  indicator.style.height = `${Math.round(box.height)}px`;
+}
+
 async function viewBrowse(mode, id, params) {
   const q = (params.get('q') || '').trim();
   const requestedPage = Math.max(1, Number.parseInt(params.get('page') || '1', 10) || 1);
   const category = mode === 'category' ? id : '';
-  const provider = mode === 'provider' ? id : '';
+  const provider = mode === 'provider' ? id : (params.get('provider') || '').trim();
+  const rawRun = params.get('run') || '';
+  const run = RUNS.some(([k]) => k === rawRun) ? rawRun : '';
+  const rawPrice = params.get('max_price') || '';
+  const maxPrice = /^\d+$/.test(rawPrice) ? rawPrice : '';
+  const tag = (params.get('tag') || '').trim();
+  if ((params.has('run') && !run) || (params.has('max_price') && maxPrice === '')) {
+    const u = new URL(location.href);
+    if (!run) u.searchParams.delete('run');
+    if (maxPrice === '') u.searchParams.delete('max_price');
+    history.replaceState({}, '', u.pathname + u.search);
+    return viewBrowse(mode, id, new URLSearchParams(u.search));
+  }
 
-  const query = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String((requestedPage - 1) * PAGE_SIZE) });
+  const query = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String((requestedPage - 1) * PAGE_SIZE), facets: '1' });
   if (q) query.set('q', q);
   if (category) query.set('category', category);
   if (provider) query.set('provider', provider);
+  if (tag) query.set('tag', tag);
+  if (run) query.set('run', run);
+  if (maxPrice !== '') query.set('max_price', maxPrice);
 
   const [list, cats, provs, figures] = await Promise.all([
     api('/public/v1/endpoints?' + query.toString()),
-    category ? cached('/public/v1/categories').catch(() => null) : Promise.resolve(null),
+    (mode === 'category' || mode === 'marketplace') ? cached('/public/v1/categories').catch(() => null) : Promise.resolve(null),
     cached('/public/v1/providers').catch(() => null),
     mode === 'marketplace' ? cached('/public/v1/stats').catch(() => null) : Promise.resolve(null),
   ]);
@@ -439,7 +556,45 @@ async function viewBrowse(mode, id, params) {
   }
 
   const base = mode === 'category' ? `/c/${enc(id)}` : mode === 'provider' ? `/p/${enc(provider)}` : '/';
-  const href = (over) => makeHref(base, { q, ...over });
+  const state = { q, provider: mode === 'provider' ? '' : provider, tag, run, max_price: maxPrice };
+  const href = (over) => makeHref(base, { ...state, ...over });
+  const provHref = (v) => mode === 'provider'
+    ? (v ? makeHref(`/p/${enc(v)}`, state) : makeHref('/', state))
+    : href({ provider: v });
+
+  const applied = [
+    mode === 'category' ? ['category', cat?.name || id, makeHref('/', state)] : null,
+    provider ? ['provider', `provider: ${prov?.name || provider}`, provHref('')] : null,
+    run ? ['run', runLabel(run), href({ run: '' })] : null,
+    maxPrice !== '' ? ['max_price', priceLabelFor(maxPrice), href({ max_price: '' })] : null,
+    tag ? ['tag', `tag: ${tag}`, href({ tag: '' })] : null,
+  ].filter(Boolean);
+  const anyFacet = !!(category || provider || tag || run || maxPrice !== '');
+
+  const fRun = list.facets?.run;
+  const fPrice = list.facets?.max_price;
+  const fProv = list.facets?.provider;
+  const fTag = list.facets?.tag;
+  const runOpts = RUNS.map(([v, label]) => {
+    const on = run === v;
+    return { value: v, label, on, count: countOf(fRun, v), href: href({ run: on ? '' : v }) };
+  });
+  const priceOpts = PRICES.map(([v, label]) => {
+    const str = String(v);
+    const on = maxPrice === str;
+    return { value: str, label, on, count: countOf(fPrice, v), href: href({ max_price: on ? '' : str }) };
+  });
+  let provRows = fProv
+    ? fProv.map((x) => ({ value: String(x.value), label: provMap.get(String(x.value))?.name || String(x.value), count: typeof x.count === 'number' ? x.count : null }))
+    : provItems.slice().sort((a, b) => (b.endpoint_count || 0) - (a.endpoint_count || 0)).slice(0, 20).map((p) => ({ value: p.id, label: p.name || p.id, count: null }));
+  if (provider && !provRows.some((o) => o.value === provider)) provRows = [{ value: provider, label: prov?.name || provider, count: countOf(fProv, provider) }, ...provRows];
+  const provOpts = provRows.map((o) => ({ ...o, on: o.value === provider, href: o.value === provider ? provHref('') : provHref(o.value) }));
+  let tagRows = fTag ? fTag.map((x) => ({ value: String(x.value), label: String(x.value), count: typeof x.count === 'number' ? x.count : null })) : [];
+  if (tag && !tagRows.some((o) => o.value === tag)) tagRows = [{ value: tag, label: tag, count: countOf(fTag, tag) }, ...tagRows];
+  const tagOpts = tagRows.map((o) => ({ ...o, on: o.value === tag, href: o.value === tag ? href({ tag: '' }) : href({ tag: o.value }) }));
+
+  const currentPrice = priceOpts.find((o) => o.on)?.label || (maxPrice !== '' ? priceLabelFor(maxPrice) : '');
+  const filterRow = (prefix) => `<div class="filter-row">${runOpts.map((o) => `<button class="chip${o.on ? ' on' : ''}" type="button" data-facet="run" data-value="${o.value}" aria-pressed="${o.on}" data-href="${esc(o.href)}">${esc(o.label)}${o.count == null ? '' : ` <span class="filter-count">${num(o.count)}</span>`}</button>`).join('')}${filterMenu(prefix, 'max_price', 'Price', currentPrice, priceOpts)}${filterMenu(prefix, 'provider', 'Provider', prov?.name || provider, provOpts)}${filterMenu(prefix, 'tag', 'Tag', tag, tagOpts)}<button class="filter-open ghost" type="button" data-action="filters">Filters (${applied.length})</button></div>`;
 
   const placeholder = mode === 'provider' ? `Search ${prov?.name || provider}…` : 'Search by need or subject…';
   const search = `<div class="desk">
@@ -453,64 +608,43 @@ async function viewBrowse(mode, id, params) {
   </div>`;
 
   let header;
-  if (mode === 'marketplace') {
+  if (mode === 'marketplace' && !q && !anyFacet) {
     header = landing(search, {
       endpoints: Number(figures?.endpoint_count) || total,
       providers: Number(figures?.provider_count) || provItems.length,
       free: figures?.free_endpoints,
     });
-  } else if (mode === 'category') {
-    const count = cat?.endpoint_count ?? total;
-    const catDesc = summary(cat?.description, 280);
-    const catMore = descriptionMore(cat?.description, catDesc);
-    const chipHref = (catId) => makeHref(catId ? `/c/${enc(catId)}` : '/', { q });
-    const chip = (c) => `<a class="chip ${category === c.id ? 'on' : ''}" href="${esc(chipHref(c.id))}" data-href="${esc(chipHref(c.id))}">${esc(c.name)} <span class="muted">${num(c.endpoint_count)}</span></a>`;
-    header = `<header class="page-head">
-      <div class="eyebrow"><a href="/">Catalog</a> / subject</div>
-      <h1 class="page-title">${esc(cat?.name || id)}</h1>
-      <p class="lede">${esc(catDesc || 'Endpoints in this category.')}</p>
-      <div class="mini-stats">
-        <span class="mono">${num(count)}</span> <span class="muted">endpoints</span>
-        <span class="muted">·</span>
-        <span class="mono">${money(cat?.from_micros)}</span> <span class="muted">${money(cat?.from_micros) === 'free' ? 'free to run' : 'from the provider'}</span>
-      </div>
-      ${catMore ? `<details class="desc-more"><summary>Full description</summary><div class="desc-body">${esc(catMore)}</div></details>` : ''}
-      ${search}
-      ${catItems.length > 1 ? `<details class="subjects subjects-fold"><summary>Browse other subjects (${num(catItems.length)})</summary>
-        <div class="chips">${catItems.map(chip).join('')}</div>
-      </details>` : ''}
-    </header>`;
+  } else if (mode === 'marketplace') {
+    header = search;
   } else {
-    const badges = [configuredBadge(prov?.connector ? prov?.configured : null), prov?.docs_url ? external(prov.docs_url, 'provider docs') : ''].filter(Boolean).join(' ');
-    const provDesc = summary(prov?.description, 280);
-    const provMore = descriptionMore(prov?.description, provDesc);
+    const desc = mode === 'category' ? summary(cat?.description, 280) : summary(prov?.description, 280);
     header = `<header class="page-head">
-      <div class="eyebrow"><a href="/">Catalog</a> / provider</div>
-      <h1 class="page-title">${esc(prov?.name || provider)}</h1>
-      <p class="lede">${esc(provDesc)}</p>
-      ${badges ? `<div class="badge-row">${badges}</div>` : ''}
-      <div class="mini-stats">
-        <span class="mono">${num(prov?.endpoint_count ?? total)}</span> <span class="muted">endpoints</span>
-        <span class="muted">·</span>
-        <span class="mono">${money(prov?.from_micros)}</span> <span class="muted">${money(prov?.from_micros) === 'free' ? 'free to run' : 'from the provider'}</span>
-      </div>
-      ${provMore ? `<details class="desc-more"><summary>Full description</summary><div class="desc-body">${esc(provMore)}</div></details>` : ''}
-      ${search}
-    </header>
-    ${prov?.configured === false ? '<div class="notice warn"><strong>Provider not configured.</strong> Connector endpoints are listed, but their runs fail with <code>provider_not_configured</code> and return nothing.</div>' : ''}`;
+      <h1 class="page-title">${esc(mode === 'category' ? (cat?.name || id) : (prov?.name || provider))}</h1>
+      ${desc ? `<p class="lede">${esc(desc)}</p>` : ''}
+    </header>${search}`;
   }
+  const notice = mode === 'provider' && prov?.configured === false
+    ? '<div class="notice warn"><strong>Provider not configured.</strong> Connector endpoints are listed, but their runs fail with <code>provider_not_configured</code> and return nothing.</div>'
+    : '';
 
-  const clearHref = href({ q: undefined, page: undefined });
+  const appliedHtml = applied.length ? `<div class="applied" role="group" aria-label="Applied filters">${applied.map(([k, label, h]) => `<button class="applied-chip" type="button" data-clear="${k}" data-href="${esc(h)}">${esc(label)} ×</button>`).join('')}<button class="applied-clear" type="button" data-href="/">Clear all</button></div>` : '';
+  // .crumb-mid is the group name: below 700px it goes and the crumb gets its own row,
+  // because truncating from the right cut the destination - the one part worth keeping.
+  const crumb = mode === 'category'
+    ? `<a href="/">Catalog</a> / ${groupOf(id) ? `<span class="crumb-mid">${esc(groupOf(id).name)} / </span>` : ''}${esc(cat?.name || id)}${q ? ` / <span class="query">“${esc(q)}”</span>` : ''}`
+    : mode === 'provider'
+    ? `<a href="/">Catalog</a> / ${esc(prov?.name || provider)}${q ? ` / <span class="query">“${esc(q)}”</span>` : ''}`
+    : `<a href="/">Catalog</a>${provider ? ` / ${esc(prov?.name || provider)}` : ''}${q ? ` / search <span class="query">“${esc(q)}”</span>` : ''}`;
   // The tick is on the number only, and only when it differs from the previous
   // render: the first paint and a page-2 navigation stay still.
   const tick = lastTotal !== null && lastTotal !== total ? ' data-tick=""' : '';
-  const resultsHead = `<div class="results-head">
-    <div class="mono small">${total ? `${num(start)}–${num(end)} of <strong${tick}>${num(total)}</strong>` : `<strong${tick}>0</strong> results`}${q ? ` for <span class="query">“${esc(q)}”</span>` : ''}${q ? ` · <a href="${esc(clearHref)}" data-href="${esc(clearHref)}">clear</a>` : ''}</div>
-    <div class="small muted">${pages > 1 ? `page ${num(page)} / ${num(pages)}` : ''}</div>
-  </div>`;
-
-  // The wire is gone: forty provider names drifting between the results head and the
-  // first row read as a second header, and the hero panel already states the count.
+  const resultsHead = `<span class="result-count">${total ? `${num(start)}–${num(end)} of <strong${tick}>${num(total)}</strong>` : `<strong${tick}>0</strong> results`}</span>`;
+  const bar = `<div class="catalog-bar"><nav class="crumb" aria-label="Breadcrumb">${crumb}</nav>${filterRow('')}${resultsHead}</div>`;
+  const sheet = `<dialog class="filter-sheet" id="filters-sheet" aria-label="Filters">
+    <div class="fs-head"><strong>Filters</strong><button class="ghost" type="button" data-action="closefilters">Close</button></div>
+    <div class="fs-body">${filterRow('s-')}</div>
+    <div class="fs-foot"><button class="ghost" type="button" data-href="/">Clear all</button><button type="button" data-action="closefilters">Show ${num(total)} endpoints</button></div>
+  </dialog>`;
 
   const prev = page > 1 ? href({ page: page - 1 }) : null;
   const next = page < pages ? href({ page: page + 1 }) : null;
@@ -525,26 +659,37 @@ async function viewBrowse(mode, id, params) {
     </form>
   </nav>` : '';
 
+  const listHead = '<div class="list-head"><span>Endpoint</span><span>Provider</span><span class="n">Price</span></div>';
+
   const empty = `<div class="empty">
     <div class="eyebrow">No entry</div>
-    <p class="empty-title">Nothing matches ${q ? `“${esc(q)}”` : 'those filters'}.</p>
-    <p class="small muted">Try a shorter query, or clear the filters and browse the full index.</p>
-    <a class="ghost-btn" href="/" data-href="/">Back to the full index</a>
+    <p class="empty-title">${q && !applied.length ? `Nothing for “${esc(q)}”.` : 'No endpoints match these filters.'}</p>
+    <p class="small muted">Remove a filter, or clear all filters to see the full catalog.</p>
+    <a class="ghost-btn" href="/" data-href="/">${applied.length ? 'Clear all filters' : 'Back to the full index'}</a>
   </div>`;
 
   // The dot is the registry's health, so a filtered view says how many it found
   // rather than claiming the catalog just shrank to zero.
-  setStatus(q || category || provider ? `${num(total)} found` : `${num(total)} endpoints`);
-  // After the string is built, so this render's tick compares against the previous one.
+  setStatus(q || anyFacet ? `${num(total)} found` : `${num(total)} endpoints`);
   lastTotal = total;
 
-  return `${header}
-    <section class="results" id="catalog" aria-labelledby="results-title">
-      <h2 class="sr-only" id="results-title">${q ? 'Search results' : 'Endpoints'}</h2>
-      ${resultsHead}
-      ${total ? `<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
-    </section>
-    ${pagerBottom}`;
+  return `${bar}${header}${notice}${appliedHtml}
+    ${mode === 'marketplace' || mode === 'category'
+    ? `<div class="catalog-layout">
+      ${railHtml(catItems, category)}
+      <div class="catalog-main">
+        <section class="results" id="catalog" aria-labelledby="results-title">
+          <h2 class="sr-only" id="results-title">${q ? 'Search results' : 'Endpoints'}</h2>
+          ${total ? `${listHead}<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
+        </section>
+        ${pagerBottom}
+      </div>
+    </div>`
+    : `<section class="results" id="catalog" aria-labelledby="results-title">
+          <h2 class="sr-only" id="results-title">${q ? 'Search results' : 'Endpoints'}</h2>
+          ${total ? `${listHead}<div class="grid">${list.items.map((e, i) => card(e, provMap, start + i)).join('')}</div>` : empty}
+        </section>
+        ${pagerBottom}`}${sheet}`;
 }
 
 // ------------------------------------------------------------------ endpoint
@@ -562,6 +707,7 @@ async function viewEndpoint(id) {
   const props = schema.properties && typeof schema.properties === 'object' ? schema.properties : {};
   const required = Array.isArray(schema.required) ? schema.required : [];
   const entries = Object.entries(props);
+  const tagCount = Array.isArray(e.tags) ? e.tags.length : 0;
   const fields = entries.map(([k, v], i) => fieldHtml(i, k, v, required.includes(k))).join('');
   const sample = sampleInput(schema);
   const inputExample = JSON.stringify(sample.input);
@@ -582,11 +728,11 @@ async function viewEndpoint(id) {
       <div class="eyebrow"><a href="/">Catalog</a> / <a href="/p/${enc(e.provider_id)}">${esc(providerName)}</a> / <span class="mono">${esc(e.id)}</span></div>
       <h1 class="page-title">${esc(e.name)}</h1>
       <p class="lede">${esc(desc)}</p>
-      <div class="badge-row">${kindBadge(e)} ${configuredBadge(e.kind === 'http' ? configured : null)} <a class="small" href="/c/${enc(e.category)}">${esc(e.category)}</a>${source}</div>
+      <div class="badge-row">${kindBadge(e)} ${configuredBadge(e.kind === 'http' ? configured : null)} <span class="badge"><a href="/c/${enc(e.category)}">${esc(e.category)}</a></span>${source}</div>
       <div class="stats compact">
-        <div class="stat"><div class="n mono">${priceLabel(e)}</div><div class="l">the provider's price</div></div>
-        <div class="stat"><div class="n">${num((Array.isArray(e.tags) ? e.tags : []).length)}</div><div class="l">${(Array.isArray(e.tags) ? e.tags : []).length === 1 ? 'tag' : 'tags'}</div></div>
-        <div class="stat"><div class="n">${num(entries.length)}</div><div class="l">${entries.length === 1 ? 'input field' : 'input fields'}</div></div>
+        <div class="stat"><span class="n mono">${priceLabel(e)}</span><span class="l">Price</span></div>
+        <div class="stat"><span class="n">${num(tagCount)}</span><span class="l">${tagCount === 1 ? 'Tag' : 'Tags'}</span></div>
+        <div class="stat"><span class="n">${num(entries.length)}</span><span class="l">Input fields</span></div>
       </div>
       ${descMore ? `<details class="desc-more"><summary>Full description</summary><div class="desc-body">${esc(descMore)}</div></details>` : ''}
     </header>
@@ -623,81 +769,7 @@ async function viewEndpoint(id) {
     </div>`;
 }
 
-// ------------------------------------------------------------------ docs
-async function viewDocs() {
-  setStatus('docs');
-  const o = PUBLIC_URL;
-  return `<header class="page-head">
-      <div class="eyebrow">Manual / REST + MCP</div>
-      <h1 class="page-title">Docs</h1>
-      <p class="lede">One free key and three calls: discover, inspect, run. The same catalog is also an MCP server for any harness.</p>
-    </header>
-    <div class="panel">
-      <h2 class="panel-title">1. Get a key</h2>
-      <pre>curl -s -X POST ${esc(o)}/v1/keys -H 'content-type: application/json' -d '{"email":"you@example.com"}'</pre>
-      <p class="small muted" style="margin:12px 0 0">The email is optional and the key is free: no password, no card. It is stored only as a hash, so copy it now, it is shown once.</p>
-      <form id="mint" style="margin-top:14px">
-        <div class="field"><label for="mint-email">email (optional)</label><input id="mint-email" type="email" name="email" autocomplete="email" placeholder="you@example.com" /></div>
-        <button type="submit">Create a key</button>
-      </form>
-      <div id="minted" aria-live="polite"></div>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">2. Discover, inspect, run</h2>
-      <pre>KEY=ok_...
-
-curl -s -X POST ${esc(o)}/v1/discover -H "Authorization: Bearer $KEY" \\
-  -H 'content-type: application/json' -d '{"query":"page metadata"}'
-
-curl -s -X POST ${esc(o)}/v1/inspect -H "Authorization: Bearer $KEY" \\
-  -H 'content-type: application/json' -d '{"endpoint":"webgraph--page_meta"}'
-
-curl -s -X POST ${esc(o)}/v1/run -H "Authorization: Bearer $KEY" \\
-  -H 'idempotency-key: demo-1' -H 'content-type: application/json' \\
-  -d '{"endpoint":"webgraph--page_meta","input":{"url":"https://example.com"}}'</pre>
-      <p class="small muted" style="margin:12px 0 0">Browsing the catalog needs no key at all: <code>curl -s '${esc(o)}/public/v1/endpoints?q=page&amp;limit=30'</code>.</p>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">3. Wire it into a harness (MCP)</h2>
-      <p class="small muted" style="margin:0 0 10px">The stdio server ships in the repository (<code>git clone https://github.com/EduardoNeville/openoid</code>), with four tools: <code>discover</code>, <code>inspect</code>, <code>run</code>, <code>runs</code>. The key comes from <code>OPENOID_API_KEY</code>.</p>
-      <pre>{
-  "mcpServers": {
-    "openoid": {
-      "command": "node",
-      "args": ["/path/to/openoid/src/mcp.mjs"],
-      "env": { "OPENOID_API_KEY": "ok_..." }
-    }
-  }
-}</pre>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">4. Status codes</h2>
-      <table class="table-stack">
-        <thead><tr><th scope="col">code</th><th scope="col">meaning</th></tr></thead>
-        <tbody>
-          <tr><td data-label="code">200</td><td data-label="meaning">the run id, the output and <code>elapsed_ms</code>; the catalog price is what the provider charges upstream</td></tr>
-          <tr><td data-label="code">400</td><td data-label="meaning">the request or the input does not match the schema; <code>details.issues</code> names each field</td></tr>
-          <tr><td data-label="code">401</td><td data-label="meaning">missing or unknown key on a keyed endpoint; mint one above, keys are free</td></tr>
-          <tr><td data-label="code">404</td><td data-label="meaning">no such endpoint or route; browse the catalog for the ids that exist</td></tr>
-          <tr><td data-label="code">410</td><td data-label="meaning">a page or route that has been removed for good; start again from the catalog</td></tr>
-          <tr><td data-label="code">422</td><td data-label="meaning">the tool itself failed, or its provider has no credential on this instance; nothing was returned</td></tr>
-          <tr><td data-label="code">429</td><td data-label="meaning">rate limited: 120 requests per minute per IP, 240 for <code>/public/</code>. Abuse quotas reset every 5 hours: 300 anonymous runs, 30 keys, 20 accounts, 40 sign-ins per IP.</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="panel">
-      <h2 class="panel-title">5. Machine-readable surface</h2>
-      <ul class="page-list">
-        <li><a href="/llms.txt">/llms.txt</a>, the catalog summary written for a model reader.</li>
-        <li><a href="/llms-full.txt">/llms-full.txt</a>, everything in one file: the summary, the skill, the FAQ.</li>
-        <li><a href="/SKILL.md">/SKILL.md</a>, the skill file: when to call, which tools, what the answers look like.</li>
-        <li><a href="/openapi.json">/openapi.json</a>, the REST surface as OpenAPI.</li>
-      </ul>
-    </div>`;
-}
-
 // ------------------------------------------------------------------ publish
-// One contract with a publisher, and no step here may promise work we do not do.
 function publishForm() {
   return `<div class="panel">
       <h2 class="panel-title">New submission</h2>
@@ -760,8 +832,6 @@ async function viewPublish() {
 }
 
 // ------------------------------------------------------------------ agents
-// Written for the harness, not the human: an agent that lands here should be
-// able to decide on one screen whether to call Openoid or write its own fetcher.
 async function viewAgents() {
   setStatus('agents');
   const o = PUBLIC_URL;
@@ -861,8 +931,6 @@ async function viewAbout() {
 }
 
 // ------------------------------------------------------------------ account
-// An account only exists to publish. Sign in and register share one panel; the
-// licensed view shows the identity, the publisher name and its submissions.
 function signedOutAccount() {
   return `<header class="page-head">
       <div class="eyebrow">Account / sign in</div>
@@ -937,26 +1005,23 @@ async function viewAccount() {
 }
 
 // ------------------------------------------------------------------ router
-// One title and description per route, copied verbatim from ROUTES in
-// src/server.mjs so hydration does not overwrite what the server rendered.
-// The canonical is absolute.
+// One title and description per route, copied verbatim from ROUTES in src/server.mjs.
 const PAGES = {
   '/': ['Openoid: the open-source marketplace for MCP servers', 'An open-source catalog of tools for agents, hosted for you. Browse without a login, run free endpoints without a key, and reach it over REST or MCP.'],
-  '/docs': ['Openoid docs: get a key, then discover, inspect and run', 'Mint a free anonymous key, search the catalog, inspect a schema, run it over REST or MCP, and read the status codes. No login and no card at any step.'],
   '/publish': ['Publish your MCP server on Openoid', 'One submission form, one review, then we host the server and list its tools in the catalog. Publishing needs an account; the catalog never does.'],
   '/about': ['About Openoid', 'Who runs Openoid, what free means here, why the code is MIT, and the five things we do to keep the gateway safe.'],
   '/agents': ['Openoid for agents', 'The machine-readable entry point: llms.txt, llms-full.txt, SKILL.md, the OpenAPI document and the MCP connection details.'],
   '/account': ['Your Openoid account', 'Sign in or register to publish a server. Your identity and submissions live here; browsing the catalog and the MCP server never need an account.'],
 };
+// Retired content routes belong to docs-site and the server; brand keeps its meta.
+const CONTENT_META = {
+  brand: ['Brand: the mark, palette and type · Openoid', 'The Openoid mark, its palette and type scale, with the hex values and the voice the site writes in.'],
+};
 const NOT_FOUND = ['Not found', 'There is no page at this address.'];
-// Same clipping as the server, so an entity title the server rendered and the
-// one the client writes after loading the record are the same string.
 const clipped = (s, n) => {
   const t = String(s ?? '').replace(/\s+/g, ' ').trim();
   return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
 };
-// Set by the entity views once the record is in hand. Null leaves the title the
-// server rendered in place instead of stamping the landing copy onto a detail page.
 let loadedPage = null;
 
 function applyMeta(page, path) {
@@ -985,6 +1050,7 @@ async function render() {
   const path = location.pathname.replace(/\/+$/, '') || '/';
   if (path !== '/account' && path !== '/login' && path !== '/signin' && path !== '/signup') NEW_KEY = null;
   loadedPage = null;
+  megaClose();
   const m = /^\/([epc])\/(.+)$/.exec(path);
   try {
     let html;
@@ -999,9 +1065,11 @@ async function render() {
     } else if (path === '/') {
       nav('catalog');
       html = await viewBrowse('marketplace', '', params);
-    } else if (path === '/docs') {
-      nav('docs');
-      html = await viewDocs();
+    } else if (path === '/brand') {
+      nav('');
+      setStatus('brand');
+      html = viewBrand();
+      page = loadedPage = CONTENT_META.brand;
     } else if (path === '/publish') {
       nav('publish');
       html = await viewPublish();
@@ -1022,21 +1090,16 @@ async function render() {
     }
     if (seq !== renderSeq) return;
     applyMeta(page, path);
-    // Continuity is one 220 ms crossfade, and only on a real route change: never on
-    // the first paint, never for pagination, search or a tab re-render of this path.
     const swap = () => {
-      // The server-rendered shell already ran the hero sequence; this first paint
-      // replaces those nodes, so mark the document entered once and never remove it.
+      // One 220 ms crossfade on a real route change; the first paint marks the document entered.
       if (lastPath === null) document.documentElement.setAttribute('data-entered', '');
       app.innerHTML = html;
       paintAccountLink();
+      paintRail();
       // A #section jump also fires popstate; leave the browser's scroll position alone.
       if (!location.hash) window.scrollTo(0, 0);
       lastPath = path;
     };
-    // Continuity is one 220 ms crossfade on a real route change. It also covers the
-    // first paint, where the app replaces the shell's hero mid-sequence: without it
-    // the incoming hero snaps from partial opacity to full.
     const animate = (lastPath === null || path !== lastPath)
       && typeof document.startViewTransition === 'function'
       && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1085,6 +1148,10 @@ async function doAction(btn) {
       } catch {
         flashError(new Error('Copy failed: select the key and copy it by hand.'));
       }
+    } else if (action === 'filters') {
+      document.getElementById('filters-sheet')?.showModal();
+    } else if (action === 'closefilters') {
+      document.getElementById('filters-sheet')?.close();
     } else if (action === 'signout') {
       await api('/v1/sessions', { method: 'DELETE' });
       meLoaded = false;
@@ -1097,20 +1164,16 @@ async function doAction(btn) {
   }
 }
 
-// Continuity, phase 4: the card being left behind lends its title to the page it
-// becomes. On #app so it runs before the document router below; the click abandons
-// the list, so one name at most. Meanwhile a category or provider page already names
-// its own .page-title, and the duplicate is dropped: those clicks keep the crossfade.
+// Continuity, phase 4: the clicked card lends its title to the next page's .page-title.
 app.addEventListener('click', (ev) => {
   const card = ev.target.closest('.card');
   if (!card || !ev.target.closest('a[href^="/e/"]')) return;
-  // A category or provider page already names its h1; two elements with one name in the
-  // outgoing snapshot makes the browser skip the whole transition, crossfade included.
   if (document.querySelector('.page-title')) return;
   card.querySelector('h3')?.style.setProperty('view-transition-name', 'page-title');
 });
 
 document.addEventListener('click', (ev) => {
+  if (megaEl && !megaEl.hidden && !megaEl.contains(ev.target) && !megaBtn?.contains(ev.target)) megaClose();
   const navEl = ev.target.closest('[data-href]');
   if (navEl) { ev.preventDefault(); navigate(navEl.dataset.href); return; }
   const actionEl = ev.target.closest('[data-action]');
@@ -1119,6 +1182,8 @@ document.addEventListener('click', (ev) => {
   if (!a || a.target || a.hasAttribute('download')) return;
   if (a.origin !== location.origin) return;
   if (/^\/(api|v1|public)\//.test(a.pathname)) return;
+  // Docs, blog and changelog are the Zudoku static pages: never intercept them.
+  if (/^\/(docs|blog|changelog)(\/|$)/.test(a.pathname)) return;
   if (/\.(txt|json|md)$/.test(a.pathname)) return;
   // Same-page section links keep native hash navigation; the router would wipe the hash.
   if (a.hash && a.pathname === location.pathname) return;
@@ -1132,10 +1197,10 @@ document.addEventListener('submit', async (ev) => {
   if (f.id === 'search') {
     ev.preventDefault();
     const q = String(new FormData(f).get('q') || '').trim();
-    const u = new URL(location.href);
-    if (q) u.searchParams.set('q', q); else u.searchParams.delete('q');
-    u.searchParams.delete('page');
-    navigate(u.pathname + u.search);
+    const sp = new URLSearchParams(location.search);
+    if (q) sp.set('q', q); else sp.delete('q');
+    sp.delete('page');
+    navigate(makeHref(location.pathname, Object.fromEntries(sp)));
   } else if (f.id === 'jump') {
     ev.preventDefault();
     const field = f.querySelector('input[name="page"]');
@@ -1145,21 +1210,6 @@ document.addEventListener('submit', async (ev) => {
     const u = new URL(location.href);
     if (p > 1) u.searchParams.set('page', String(p)); else u.searchParams.delete('page');
     navigate(u.pathname + u.search);
-  } else if (f.id === 'mint') {
-    ev.preventDefault();
-    const email = String(new FormData(f).get('email') || '').trim() || undefined;
-    api('/v1/keys', { method: 'POST', body: { email } }).then((created) => {
-      localStorage.setItem('openoid_key', created.api_key);
-      KEY = created.api_key;
-      const box = document.getElementById('minted');
-      if (box) box.innerHTML = `<div class="notice"><strong class="mono">${esc(created.api_key)}</strong>
-        <div class="small" style="margin-top:6px">Shown once and kept in this browser. Copy it now; it cannot be read back.</div>
-        <div class="row" style="margin-top:8px"><button class="ghost" type="button" data-action="copy" data-value="${esc(created.api_key)}">Copy key</button></div>
-      </div>`;
-    }).catch((err) => {
-      const box = document.getElementById('minted');
-      if (box) box.innerHTML = `<div class="notice bad">${esc(err.data?.error?.message || err.message)}</div>`;
-    });
   } else if (f.id === 'runform') {
     ev.preventDefault();
     runForm(f);
@@ -1224,6 +1274,14 @@ document.addEventListener('submit', async (ev) => {
 
 window.addEventListener('popstate', render);
 
+// `toggle` does not bubble: caught on the way down, or the rail's accent bar keeps the
+// position it was given at render time after a group is collapsed.
+app.addEventListener('toggle', () => paintRail(), true);
+document.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (el instanceof HTMLInputElement && el.type === 'radio' && el.dataset.href && el.dataset.href !== location.pathname + location.search) navigate(el.dataset.href);
+});
+
 // Masthead rule + hidden-tab state: attributes only, no layout reads.
 document.documentElement.toggleAttribute('data-scrolled', window.scrollY > 8);
 window.addEventListener('scroll', () => document.documentElement.toggleAttribute('data-scrolled', window.scrollY > 8), { passive: true });
@@ -1233,4 +1291,7 @@ document.addEventListener('visibilitychange', () => document.documentElement.tog
 // One session read per page load so the header says Account for a signed-in
 // reader on any route, not only after they visit /account.
 loadMe().then(paintAccountLink);
+const kbd = document.querySelector('.palette-open kbd');
+if (kbd) kbd.textContent = /Mac/.test(navigator.platform + navigator.userAgent) ? '⌘K' : 'Ctrl K';
+initPalette({});
 render();

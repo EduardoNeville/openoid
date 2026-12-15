@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, copyFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, copyFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -86,6 +86,23 @@ try {
   assert.equal(statsRes.status, 200, 'GET /public/v1/stats is 200');
   assert.ok(stats.endpoint_count >= 4000, `the catalog is live (${stats.endpoint_count} endpoints)`);
   console.log(`✓ /public/v1/stats 200, ${stats.endpoint_count} endpoints`);
+
+  const cats = await fetch(`${base}/categories`, { redirect: 'manual' });
+  assert.equal(cats.status, 301, 'GET /categories is a 301');
+  assert.equal(cats.headers.get('location'), '/', '/categories redirects to /');
+  console.log('✓ /categories 301 -> /');
+
+  // /docs and /blog belong to the built docs-site: 200 when it is present, a
+  // clean non-500 response when the build output is absent.
+  const docsRes = await fetch(`${base}/docs`);
+  const blogRes = await fetch(`${base}/blog`);
+  assert.ok(docsRes.status < 500, `GET /docs does not 500 (got ${docsRes.status})`);
+  assert.ok(blogRes.status < 500, `GET /blog does not 500 (got ${blogRes.status})`);
+  if (existsSync(join(ROOT, 'docs-site'))) {
+    assert.equal(docsRes.status, 200, 'GET /docs serves the built docs-site');
+    assert.equal(blogRes.status, 200, 'GET /blog serves the built docs-site');
+  }
+  console.log(`✓ /docs ${docsRes.status}, /blog ${blogRes.status} (docs-site ${existsSync(join(ROOT, 'docs-site')) ? 'present' : 'absent'})`);
 } finally {
   if (child) {
     child.kill('SIGTERM');
@@ -131,13 +148,16 @@ try {
   }
   assert.ok(up, `the server started with a placeholder shell:\n${seoLogs.slice(-800)}`);
 
+  // /docs belongs to the built docs-site now: 200 when docs-site exists, a valid
+  // non-500 response (the 404 shell here) when it does not.
   const docs = await fetch(`${base}/docs`);
   const docsHtml = await docs.text();
-  assert.equal(docs.status, 200, 'GET /docs is 200');
-  assert.match(docsHtml, /<title>Openoid docs/, '/docs gets its own title');
-  assert.match(docsHtml, /rel="canonical" href="https:\/\/openoid\.eduardoneville\.com\/docs"/, '/docs gets its own canonical');
-  assert.match(docsHtml, /<meta name="description" content="Mint a free anonymous key/, '/docs gets its own description');
-  assert.doesNotMatch(docsHtml, /\{\{/, 'no placeholder survives the render');
+  if (existsSync(join(SEO_DIR, 'docs-site'))) {
+    assert.equal(docs.status, 200, 'GET /docs is 200 with docs-site present');
+  } else {
+    assert.equal(docs.status, 404, 'GET /docs without docs-site is a clean 404');
+    assert.doesNotMatch(docsHtml, /\{\{/, 'no placeholder survives the render');
+  }
 
   const gone = await fetch(`${base}/mcp`);
   assert.equal(gone.status, 410, 'GET /mcp is 410');

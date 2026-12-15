@@ -9,7 +9,17 @@
     "start": "node src/server.mjs",
     "mcp": "node src/mcp.mjs",
     "key": "node src/key.mjs",
-    "test": "node test/smoke.mjs"
+    "test": "node test/smoke.mjs",
+    "prebuild": "node -e \"import('./src/docs.mjs').then(m => process.stdout.write(JSON.stringify(m.openapi())))\" > openapi.json",
+    "build": "zudoku build",
+    "postbuild": "node deploy/docs-postbuild.mjs",
+    "predocs:dev": "npm run prebuild",
+    "docs:dev": "zudoku dev",
+    "docs:build": "npm run build",
+    "docs:site": "npm run docs:build && rm -rf docs-site && cp -r dist docs-site"
   },
-  "engines": { "node": ">=22.5" }
+  "engines": { "node": ">=22.5" },
+  "devDependencies": {
+    "zudoku": "0.94.1"
+  }
 }

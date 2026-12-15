@@ -132,17 +132,38 @@ export function providerMap(db) {
   return Object.fromEntries(db.prepare('select * from providers').all().map((p) => [p.id, p]));
 }
 
-export function discover(db, { query = '', category = null, provider = null, tag = null, limit = 20, offset = 0 } = {}) {
+// Connector and credential facts derived from a provider row. Shared by the
+// /public/v1/providers route and the run facet so they cannot disagree.
+export function providerFacts(p) {
+  let auth = null;
+  try { auth = p.auth ? JSON.parse(p.auth) : null; } catch { auth = null; }
+  const connector = !!(p.base_url && auth);
+  const credentialRequired = !!(auth && auth.in !== 'none' && auth.env);
+  const configured = connector && (!credentialRequired || !!process.env[auth.env]);
+  return { connector, credential_required: credentialRequired, configured };
+}
+
+export const RUN_VALUES = ['configured', 'key', 'no-connector'];
+const PRICE_BANDS = [0, 1000, 10000, 100000];
+
+// A configured provider stays configured; otherwise needing a key and having no
+// connector are the other two states. Exported so a test can compute the same states
+// straight from the database instead of trusting the API's own answer.
+export const runState = (facts) => (facts.configured ? 'configured' : facts.credential_required ? 'key' : 'no-connector');
+
+export function discover(db, {
+  query = '', category = null, provider = null, tag = null,
+  run = null, maxPrice = null, facets = false, limit = 20, offset = 0,
+} = {}) {
   const all = listEndpoints(db);
+  const facts = new Map(Object.entries(providerMap(db)).map(([id, p]) => [id, providerFacts(p)]));
+  const stateOf = (e) => runState(facts.get(e.provider_id) || {});
   const q = String(query).trim().toLowerCase();
   const STOP = new Set(['the', 'and', 'for', 'with', 'all', 'any', 'how', 'can', 'you']);
   const tokens = q.split(/[^a-z0-9]+/).filter((t) => t.length > 2 && !STOP.has(t));
   const norm = (s) => s.replace(/[^a-z0-9]+/g, ' ');
 
-  const scored = all.map((e) => {
-    if (category && e.category !== category) return null;
-    if (provider && e.provider_id !== provider) return null;
-    if (tag && !e.tags.includes(tag)) return null;
+  const candidates = all.map((e) => {
     if (!q) return { ...e, score: 0, matched: [] };
 
     const name = norm(e.name.toLowerCase());
@@ -167,10 +188,47 @@ export function discover(db, { query = '', category = null, provider = null, tag
     return score > 0 ? { ...e, score, matched } : null;
   }).filter(Boolean);
 
+  const matches = (e, skip) =>
+    (!category || skip === 'category' || e.category === category) &&
+    (!provider || skip === 'provider' || e.provider_id === provider) &&
+    (!tag || skip === 'tag' || e.tags.includes(tag)) &&
+    (!run || skip === 'run' || stateOf(e) === run) &&
+    (maxPrice === null || skip === 'max_price' || e.price_micros <= maxPrice);
+
+  const scored = candidates.filter((e) => matches(e, null));
+
+  let facetBlock;
+  if (facets) {
+    const rowsFor = (facet) => candidates.filter((e) => matches(e, facet));
+    const ranked = (rows, valuesOf) => {
+      const counts = new Map();
+      for (const e of rows) for (const v of valuesOf(e)) counts.set(v, (counts.get(v) || 0) + 1);
+      return [...counts]
+        .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
+        .slice(0, 20)
+        .map(([value, count]) => ({ value, count }));
+    };
+    const runRows = rowsFor('run');
+    const priceRows = rowsFor('max_price');
+    facetBlock = {
+      run: RUN_VALUES.map((value) => ({ value, count: runRows.filter((e) => stateOf(e) === value).length })),
+      max_price: PRICE_BANDS.map((value) => ({ value, count: priceRows.filter((e) => e.price_micros <= value).length })),
+      provider: ranked(rowsFor('provider'), (e) => [e.provider_id]),
+      tag: ranked(rowsFor('tag'), (e) => e.tags),
+      category: ranked(rowsFor('category'), (e) => [e.category]),
+    };
+  }
+
   scored.sort((a, b) => b.score - a.score || a.price_micros - b.price_micros || a.id.localeCompare(b.id));
   const start = Math.max(0, Number(offset) || 0);
   const size = Math.max(1, Math.min(200, Number(limit) || 20));
-  return { items: scored.slice(start, start + size), total: scored.length, offset: start, limit: size };
+  return {
+    items: scored.slice(start, start + size),
+    total: scored.length,
+    offset: start,
+    limit: size,
+    ...(facetBlock ? { facets: facetBlock } : {}),
+  };
 }
 
 export function inspect(db, endpointId) {

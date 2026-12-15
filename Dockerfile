@@ -1,4 +1,18 @@
-# Openoid needs only Node: no build step and no runtime dependencies.
+# Openoid needs only Node at runtime: no runtime dependencies. The docs site is
+# a static Zudoku build, built here in a throwaway Node stage so only docs-site
+# reaches the runtime image.
+FROM node:24-bookworm-slim AS docs
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY src ./src
+COPY pages ./pages
+COPY blog ./blog
+COPY changelog ./changelog
+COPY zudoku.config.tsx ./
+COPY deploy/docs-postbuild.mjs ./deploy/
+RUN npm run docs:build
+
 FROM node:24-bookworm-slim
 
 WORKDIR /app
@@ -12,6 +26,7 @@ COPY package.json ./
 COPY src ./src
 COPY public ./public
 COPY data/catalog.json data/catalog.local.json data/providers.curation.json ./seed/
+COPY --from=docs /app/dist ./docs-site
 COPY deploy/entrypoint.sh /usr/local/bin/openoid-entrypoint
 
 # The named volume mounted at /app/data inherits this ownership when it is first created.

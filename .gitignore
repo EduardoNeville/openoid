@@ -22,3 +22,12 @@ acceptance-report.json
 ACCEPTANCE_REPORT.md
 measure-cta*.mjs
 docs/design/research/shots/
+
+# docs build (Zudoku -> CI -> Docker)
+dist/
+docs-site/
+openapi.json
+.zudoku/
+
+# generated at boot from the database, served at /palette-index.json
+public/palette-index.json

@@ -86,12 +86,17 @@ const run = async () => {
   for (let i = 0; i < 100 && !events.some((e) => e.method === 'Page.loadEventFired'); i++) await sleep(50);
   await sleep(wait);
 
+  // --shot captures before the expression runs, --shot-after after: the second is
+  // the only way to photograph an open menu or a dialog from here.
   const shot = flag('--shot', '');
-  if (shot) {
+  const shotAfter = flag('--shot-after', '');
+  const capture = async (file) => {
     const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
-    writeFileSync(shot, Buffer.from(data, 'base64'));
-  }
+    writeFileSync(file, Buffer.from(data, 'base64'));
+  };
+  if (shot) await capture(shot);
   const out = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId);
+  if (shotAfter) await capture(shotAfter);
   if (out.exceptionDetails) throw new Error(out.exceptionDetails.text + ' ' + (out.exceptionDetails.exception?.description || ''));
   return { url, result: out.result.value, cls: has('--cls') ? await (async () => {
     const c = await send('Runtime.evaluate', { expression: 'window.__cls', returnByValue: true }, sessionId);

@@ -1,0 +1,82 @@
+---
+title: Self-hosting
+description: "Run the API and the UI yourself: environment variables, the seed and ingest steps, one SQLite file, and the limits that come with it."
+---
+
+The whole thing is Node 22.5 or newer and no runtime dependencies: `src/` is the API and the
+catalog, `public/` is the UI, and all state lives in one SQLite file. Clone the repository and
+run it from the checkout.
+
+```bash
+git clone https://github.com/EduardoNeville/openoid
+cd openoid
+```
+
+## Environment variables
+
+| variable | default | what it does |
+|---|---|---|
+| `PORT` | `8787` | the port the HTTP server listens on |
+| `HOST` | `0.0.0.0` | the address it binds |
+| `OPENOID_DB` | `data/openoid.db` | the SQLite file: catalog, accounts, sessions, runs and sealed provider keys |
+| `OPENOID_PUBLIC_ORIGIN` | `https://openoid.eduardoneville.com` | the origin printed in `/llms.txt`, `/llms-full.txt`, `/SKILL.md` and `/openapi.json`; never taken from the request `Host` header |
+| `OPENOID_SECRET` | unset | seals stored provider keys. 32 bytes as 64 hex characters or base64, or any passphrase, which is hashed with SHA-256. Without it, `POST /v1/provider-keys` answers `501 byok_unavailable` |
+| `OPENOID_ALLOW_SIGNUP` | `1` | set to `0` to close public key minting: `POST /v1/keys` then answers `403 signup_disabled`, and keys come from the operator |
+
+Behind a reverse proxy, set `OPENOID_TRUST_PROXY=1`: rate limiting then keys on the first
+`x-forwarded-for` address instead of one shared proxy address.
+
+## Seed, ingest, start
+
+```bash
+node src/seed.mjs owner@local   # native catalog, curated local endpoints, one account
+node src/ingest.mjs             # data/catalog.json into SQLite
+export OPENOID_SECRET=$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")
+node src/server.mjs             # API and UI on :8787
+```
+
+`seed.mjs` prints the account it created and its key once; the key is stored only as a hash, so
+copy it. `ingest.mjs` loads the harvested catalog, leaves the hand-written native endpoints
+alone, and tombstones rows that are no longer in the file, so it is safe to re-run after a new
+harvest. The server seeds the native catalog itself on boot, which is why a fresh instance
+already answers with the free endpoints.
+
+The secret above is generated once per shell. Keep it: a secret generated again on the next
+start makes the provider keys already sealed with the old one unreadable.
+
+Run them with the same `OPENOID_DB` you give the server, or the work lands in a different file:
+
+```bash
+OPENOID_DB=/var/lib/openoid/openoid.db node src/seed.mjs owner@local
+OPENOID_DB=/var/lib/openoid/openoid.db node src/ingest.mjs
+OPENOID_DB=/var/lib/openoid/openoid.db PORT=8787 node src/server.mjs
+```
+
+`deploy/` carries what the hosted instance runs on: a container entrypoint that ingests the
+catalog on first boot, a compose file and a systemd unit.
+
+## One SQLite file, one writer
+
+The database uses `journal_mode=wal`, and SQLite allows a single writer at a time. That is fine
+for one host and one server process: reads stay fast during a write, and the run log, the
+sessions and the catalog share one file with no extra service to run. It is not a cluster: do
+not point two server processes at the same file, and scale by giving each instance its own
+database.
+
+Keys, passwords and session tokens are stored as hashes, never as plaintext. Provider keys are
+the exception that needs `OPENOID_SECRET`, because the executor has to send them upstream.
+
+## Known limits
+
+- No password reset and no email delivery. A forgotten password means a new account, and a
+  submission's record is the account page, not an inbox.
+- A connector call is bounded by a 20 s timeout, and there is no streaming or async run: the
+  request holds the connection until the tool answers.
+- Rate limits are per process and in memory, so restarting the process resets them and two
+  instances do not share a budget. Put a proxy in front if you need hard limits.
+- The MCP server is stdio only; there is no remote transport to expose.
+- Nested object schemas and `anyOf`/`items` are not enforced on inputs, though the documented
+  formats are.
+- Catalog coverage is what the enumerator reached: upstream cursor paging stops after roughly 200
+  to 300 documents per provider, so `/public/v1/stats` reports `catalog_complete` instead of
+  assuming it.

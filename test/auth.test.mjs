@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -211,10 +211,20 @@ try {
   assert.equal(quickstart.status, 301, '/quickstart redirects');
   assert.equal(quickstart.headers.get('location'), '/docs');
 
-  for (const path of ['/', '/docs', '/publish', '/about', '/agents', '/account', '/e/webgraph--page_meta', '/p/webgraph', '/c/compute']) {
+  for (const path of ['/', '/publish', '/about', '/agents', '/account', '/e/webgraph--page_meta', '/p/webgraph', '/c/compute']) {
     const res = await fetch(`${base}${path}`);
     assert.equal(res.status, 200, `${path} is 200`);
     assert.match(res.headers.get('content-type') || '', /text\/html/, `${path} serves the shell`);
+  }
+
+  // /docs is a built static site now (docs-site/, gitignored and produced by the docs
+  // job), so this suite cannot require a 200: on a checkout that has not run that build
+  // it is a clean 404. What must hold either way is that it never 500s.
+  const docsRes = await fetch(`${base}/docs`);
+  assert.ok(docsRes.status < 500, `GET /docs does not 500 (got ${docsRes.status})`);
+  if (existsSync(join(ROOT, 'docs-site'))) {
+    assert.equal(docsRes.status, 200, 'GET /docs serves the built docs-site');
+    assert.match(docsRes.headers.get('content-type') || '', /text\/html/, '/docs serves html');
   }
 
   const missing = await fetch(`${base}/no-such-page`);
