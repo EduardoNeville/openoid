@@ -107,6 +107,32 @@ db.prepare("update providers set base_url = 'https://api.kadec0.xyz', auth = '{\
 ingestCatalog(db, { path: CATALOG });
 assert.deepEqual(kadec0Provider(), { base_url: null, auth: null }, 'a re-harvest clears a stale kadec0 base_url');
 
+// ---------------------------------------------------------------- 3b. stand-in providers
+// The 14 providers whose paid rows are served by the gateway's free stand-ins:
+// every row is a retired, $0 tombstone, the provider is not advertised, and its
+// connector columns are cleared. yahoo-finance-free is a separate native provider.
+const STANDIN_PROVIDERS = [
+  'aaa-gas-prices', 'artificial-analysis', 'carfax', 'edmunds', 'finviz', 'idealist', 'iqair', 'nasdaq',
+  'secform4', 'the-companies-api', 'weather-underground', 'web3.career', 'yahoo-finance', 'ycombinator',
+];
+for (const id of STANDIN_PROVIDERS) {
+  const providerRows = rows(id);
+  assert.ok(providerRows.length > 0, `${id} has catalog rows`);
+  assert.ok(providerRows.every((r) => r.retired === 1), `${id} rows are all retired`);
+  assert.ok(providerRows.every((r) => r.price_micros === 0), `${id} retired rows carry no price`);
+  assert.equal(core.discover(db, { provider: id, limit: 1 }).total, 0, `${id} is not advertised`);
+  const p = db.prepare('select base_url, auth from providers where id = ?').get(id);
+  assert.deepEqual([p.base_url, p.auth], [null, null], `${id} has no base_url and no auth`);
+}
+const nasdaqId = 'nasdaq--get_market_indices';
+assert.equal(core.inspect(db, nasdaqId).retired, true, 'a Nasdaq row is retired');
+await assert.rejects(
+  () => core.run(db, { accountId: 'nobody', endpointId: nasdaqId, input: {} }),
+  (err) => err instanceof core.RunError && err.status === 404 && err.code === 'endpoint_not_found',
+  'running a retired Nasdaq row is a 404'
+);
+assert.equal(core.inspect(db, 'yahoo-finance-free--chart').retired, false, 'yahoo-finance-free stays live');
+
 // ---------------------------------------------------------------- 4. executor
 // A spec-pinned host beats the provider row, which is how one provider now
 // reaches four origins.

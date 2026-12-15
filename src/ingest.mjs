@@ -137,7 +137,8 @@ export function ingestCatalog(db, { path = 'data/catalog.json', verbose = false 
         e.provider_id,
         (e.name || e.upstream_id || id).slice(0, 300),
         (e.description || '').slice(0, 4000),
-        curated && !curated.retired ? 0 : Number.isFinite(e.price_micros) ? e.price_micros : 0,
+        // A curated row runs free or is retired; neither advertises the paid upstream price.
+        curated ? 0 : Number.isFinite(e.price_micros) ? e.price_micros : 0,
         e.category || 'uncategorized',
         JSON.stringify(Array.isArray(e.tags) ? e.tags.slice(0, 12) : []),
         JSON.stringify(schema),

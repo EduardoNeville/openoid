@@ -127,7 +127,7 @@ OPENOID_TAG=sha-<previous-commit> docker compose -f deploy/docker-compose.yml up
 
 `deploy/entrypoint.sh` copies the image's `catalog.json`, `catalog.local.json` and
 `providers.curation.json` from `/app/seed` into `/app/data` on every boot, runs
-`node src/ingest.mjs` (4,388 live endpoints of 4,501 rows; 113 retired), then
+`node src/ingest.mjs` (4,266 live endpoints of 4,501 rows; 235 retired), then
 starts `node src/server.mjs`. The ingest is idempotent and never touches the
 native endpoints, so a new image's retirements, prices and curated hosts reach an
 existing volume instead of only a fresh one. If the ingest fails the site still
