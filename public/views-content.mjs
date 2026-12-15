@@ -60,7 +60,7 @@ export function viewBrand() {
       <h2 class="panel-title">Voice</h2>
       <div class="prose">
         <p>Declarative, present tense, numbers first. Say what the registry holds and what it costs, never what it could unlock.</p>
-        <p>Do: "4,501 endpoints. 152 providers. One key." Do not: "Unlock the power of thousands of tools."</p>
+        <p>Do: "4,388 endpoints. 151 providers. One key." Do not: "Unlock the power of thousands of tools."</p>
         <p>Mono is for values: ids, paths, prices, counts. Never for labels, navigation or headings.</p>
       </div>
     </div>`;

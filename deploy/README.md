@@ -7,14 +7,15 @@ terminating TLS in front of it. No published port, no tunnel, valid certificate,
 
 | | |
 | unit | `~/.config/systemd/user/openoid.service` (installed from `deploy/openoid.service`) |
-| env | `~/.config/openoid/env`, mode 600: `PORT`, `HOST`, `OPENOID_PUBLIC_ORIGIN`, `OPENOID_SECRET` |
+| env | `~/.config/openoid/env`, mode 600: `PORT`, `HOST`, `OPENOID_PUBLIC_ORIGIN`, `OPENOID_GATEWAY_PUBLIC_ORIGIN`, `OPENOID_SECRET` |
 | log | `~/.local/state/openoid.log` |
 | URL | `https://phalanx.tail281a7a.ts.net:8890/` |
 | expose | `sudo tailscale serve --bg --https=8890 http://127.0.0.1:8890` |
 | restart | `systemctl --user restart openoid` · status: `systemctl --user status openoid` |
 
-`OPENOID_PUBLIC_ORIGIN` must equal the served URL: it is what `/llms.txt`, `/openapi.json` and the
-`rel=canonical` link report. Linger is enabled, so the unit starts at boot without a login, and the
+`OPENOID_PUBLIC_ORIGIN` must equal the served URL: it is what the `rel=canonical` link,
+sitemap and shell placeholders report. `OPENOID_GATEWAY_PUBLIC_ORIGIN` is the gateway origin
+substituted into `{{GATEWAY}}` (the site's `openoid-gateway` meta tag and copy). Linger is enabled, so the unit starts at boot without a login, and the
 serve config is persisted by tailscaled. The unit's `ExecStart` names an nvm node by absolute path —
 if that version is removed, point it at the current one.
 
@@ -38,8 +39,8 @@ flowchart LR
 | File | Purpose |
 | --- | --- |
 | `Dockerfile` | Multi-stage `node:24-bookworm-slim`: a Node stage builds the Zudoku docs into `docs-site`, the runtime stage copies only `docs-site` (no `node_modules`) and runs as `node`, healthcheck on `/` |
-| `deploy/entrypoint.sh` | Refreshes `/app/data` from `/app/seed` and ingests the catalog on every boot, then `exec`s the server |
-| `deploy/docker-compose.yml` | `openoid` service, `openoid-data` volume, Traefik labels, `proxy-net`, no published ports |
+| `deploy/entrypoint.sh` | Refreshes `/app/data` from `/app/seed` (including `catalog.native.json`) and ingests the catalog on every boot, then `exec`s the server |
+| `deploy/docker-compose.yml` | `openoid` service, `openoid-data` volume, Traefik labels, `proxy-net`, no published ports; reads the shared env file below |
 | `deploy/cloudflare-ingress.sh` | Idempotently inserts the one hostname before the `http_status:404` catch-all |
 | `.github/workflows/deploy.yml` | Builds on every PR/main push, deploys only on main push or manual dispatch |
 
@@ -47,7 +48,8 @@ flowchart LR
 
 Docs, blog and changelog are a static Zudoku build from `pages/`, `blog/` and
 `changelog/` (the `docs:build` script, with `openapi.json` generated from
-`src/docs.mjs` pre-build). CI runs `npm ci && npm run docs:build` in the `docs`
+`tools/openapi.mjs` pre-build for the site control plane; the gateway publishes its
+own `/openapi.json` for the tool routes). CI runs `npm ci && npm run docs:build` in the `docs`
 job, verifies the routes and copies `dist` to `docs-site`; the `image` job
 downloads that `docs-site` before `docker build`. The `Dockerfile` also builds
 the docs in its own Node stage and copies only `docs-site` into the runtime
@@ -55,15 +57,26 @@ stage, so a plain `docker build` (as the deploy workflow does) needs no
 host build step and the runtime image keeps no `node_modules`.
 
 The existing Node process serves `/docs`, `/blog` and `/changelog` from
-`/app/docs-site`. No new container, hostname or tunnel rule is required:
-`deploy/docker-compose.yml` and `deploy/cloudflare-ingress.sh` are unchanged.
+`/app/docs-site`. The tool plane has moved to the gateway: Node answers `404` on
+`/v1/discover`, `/v1/inspect`, `/v1/run`, `/SKILL.md`, `/llms.txt`,
+`/llms-full.txt`, `/openapi.json` and `/.well-known/*`; those live at
+`https://gateway.openoid.eduardoneville.com`.
 
-## Canonical origin
+## Shared env file and gateway origin
 
-`OPENOID_PUBLIC_ORIGIN` (compose default `https://openoid.eduardoneville.com`) is
-the one origin printed into the generated agent docs: `/llms.txt`, `/SKILL.md`
-and `/openapi.json`. It is never derived from the request's `Host` header, which
-would print the proxy's own address to visitors.
+The Node and gateway compose projects both read
+`/home/eduardoneville/.config/openoid-shared/env` (owner `eduardoneville`, group
+`docker`, mode `0640`) as their `env_file`. It carries `OPENOID_INTERNAL_TOKEN`
+and provider credentials and stays out of the image and the repository.
+
+`deploy/docker-compose.yml` also sets `OPENOID_GATEWAY_URL: http://gateway:8892`
+over `proxy-net` and takes `OPENOID_GATEWAY_PUBLIC_ORIGIN` from the env file or the
+compose default `https://gateway.openoid.eduardoneville.com`. The gateway's own
+compose publishes `127.0.0.1:8892:8892` on the host loopback only (for host curl
+and tailscale serve) while Traefik routes `gateway.openoid.eduardoneville.com` on
+`proxy-net`. `OPENOID_PUBLIC_ORIGIN` (compose default
+`https://openoid.eduardoneville.com`) is never derived from the request's `Host`
+header, which would print the proxy's own address to visitors.
 
 ## Runner
 
@@ -125,10 +138,11 @@ OPENOID_TAG=sha-<previous-commit> docker compose -f deploy/docker-compose.yml up
 
 ## Boot
 
-`deploy/entrypoint.sh` copies the image's `catalog.json`, `catalog.local.json` and
-`providers.curation.json` from `/app/seed` into `/app/data` on every boot, runs
-`node src/ingest.mjs` (4,266 live endpoints of 4,501 rows; 235 retired), then
-starts `node src/server.mjs`. The ingest is idempotent and never touches the
+`deploy/entrypoint.sh` copies the image's `catalog.json`, `catalog.local.json`,
+`providers.curation.json` and `catalog.native.json` from `/app/seed` into
+`/app/data` on every boot, runs `node src/ingest.mjs` (4,501 catalog rows, retired
+rows tombstoned), then starts `node src/server.mjs`; the gateway registry sync then
+adds hosted rows on the live network. The ingest is idempotent and never touches the
 native endpoints, so a new image's retirements, prices and curated hosts reach an
 existing volume instead of only a fresh one. If the ingest fails the site still
 starts on the catalog the volume already holds; a failed ingest on an empty

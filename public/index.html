@@ -9,8 +9,9 @@
 <title>{{TITLE}}</title>
 <meta name="description" content="{{DESCRIPTION}}" />
 <meta name="robots" content="{{ROBOTS}}" />
+<meta name="openoid-gateway" content="{{GATEWAY}}" />
 <link rel="canonical" href="{{CANONICAL}}" />
-<link rel="alternate" type="text/markdown" href="/llms.txt" title="Openoid for agents" />
+<link rel="alternate" type="text/markdown" href="{{GATEWAY}}/llms.txt" title="Openoid for agents" />
 <link rel="alternate" type="application/rss+xml" title="Openoid blog" href="/blog/feed.xml" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Openoid" />
@@ -137,7 +138,7 @@
           "name": "How do agents call it?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Point any MCP client at the hosted catalog through the Openoid MCP server, or POST /v1/discover, /v1/inspect and /v1/run over REST."
+            "text": "Add the remote MCP server at the gateway (/mcp), or POST /v1/discover, /v1/inspect and /v1/run at the gateway over REST."
           }
         }
       ]
@@ -155,7 +156,7 @@
           <a class="landing-btn primary" href="/">Browse the catalog</a>
           <a class="landing-btn" href="/publish">Publish your server</a>
         </div>
-        <p class="setup-line"><span class="setup-cmd">$ set up <b>https://openoid.eduardoneville.com/SKILL.md</b></span><button class="ghost" type="button" data-action="copy" data-value="$ set up https://openoid.eduardoneville.com/SKILL.md">Copy</button></p>
+        <p class="setup-line"><span class="setup-cmd">$ set up <b>{{GATEWAY}}/SKILL.md</b></span><button class="ghost" type="button" data-action="copy" data-value="$ set up {{GATEWAY}}/SKILL.md">Copy</button></p>
       </div>
       <aside class="hero-panel" aria-label="The catalog at a glance">
         <div class="hero-stats">
@@ -165,7 +166,7 @@
         </div>
         <ul class="hero-facts">
           <li>One key for every provider</li>
-          <li>MCP over stdio, REST without an SDK</li>
+          <li>Remote MCP and REST, no SDK</li>
           <li>Every run recorded, nothing charged</li>
         </ul>
         <p class="hero-note">Live from <code>/public/v1/stats</code> · no key to browse</p>
@@ -363,7 +364,7 @@
 <footer>
   <div class="foot-inner">
     <span>Openoid · the open-source marketplace for MCP servers</span>
-    <span><a href="/agents">Agents</a> · <a href="/account">Sign in</a> · <a href="/blog">Blog</a> · <a href="/brand">Brand</a> · <a href="/llms.txt">llms.txt</a> · <a href="/openapi.json">OpenAPI</a> · <a href="/health">Status</a> · MIT · <a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener">GitHub</a></span>
+    <span><a href="/agents">Agents</a> · <a href="/account">Sign in</a> · <a href="/blog">Blog</a> · <a href="/brand">Brand</a> · <a href="{{GATEWAY}}/llms.txt">llms.txt</a> · <a href="{{GATEWAY}}/openapi.json">OpenAPI</a> · <a href="/health">Status</a> · MIT · <a href="https://github.com/EduardoNeville/openoid" target="_blank" rel="noopener">GitHub</a></span>
   </div>
 </footer>
 <script type="module" src="/app.js"></script>

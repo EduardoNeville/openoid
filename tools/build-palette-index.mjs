@@ -3,10 +3,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { ENDPOINTS as NATIVE_ENDPOINTS, PROVIDERS as NATIVE_PROVIDERS } from '../src/catalog.mjs';
 import { PROVIDER_CONFIG } from '../src/providers.config.mjs';
 
 const CATALOG_PATH = fileURLToPath(new URL('../data/catalog.json', import.meta.url));
+const NATIVE_PATH = fileURLToPath(new URL('../data/catalog.native.json', import.meta.url));
 const LOCAL_PATH = fileURLToPath(new URL('../data/catalog.local.json', import.meta.url));
 const CURATION_PATH = fileURLToPath(new URL('../data/providers.curation.json', import.meta.url));
 export const INDEX_PATH = fileURLToPath(new URL('../public/palette-index.json', import.meta.url));
@@ -51,14 +51,17 @@ function serialized(index) {
 export function build(outPath = null) {
   const catalog = readJson(CATALOG_PATH, 'data/catalog.json');
   const local = readJson(LOCAL_PATH, 'data/catalog.local.json');
+  const native = readJson(NATIVE_PATH, 'data/catalog.native.json');
   if (!Array.isArray(catalog.endpoints) || !catalog.endpoints.length) {
     throw new Error('data/catalog.json contains no endpoints');
   }
   if (!Array.isArray(local.endpoints) || !local.endpoints.length) {
     throw new Error('data/catalog.local.json contains no endpoints');
   }
+  const NATIVE_ENDPOINTS = native.endpoints || [];
+  const NATIVE_PROVIDERS = native.providers || [];
   if (!Array.isArray(NATIVE_ENDPOINTS) || !NATIVE_ENDPOINTS.length) {
-    throw new Error('src/catalog.mjs exports no endpoints');
+    throw new Error('data/catalog.native.json contains no endpoints');
   }
 
   let curation = {};

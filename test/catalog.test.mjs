@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { open, createAccount } from '../src/db.mjs';
+import { open } from '../src/db.mjs';
 import * as core from '../src/core.mjs';
 import { ingestCatalog } from '../src/ingest.mjs';
 
@@ -214,62 +214,7 @@ for (const e of inspectSample) {
 }
 assert.equal(inspectSample.length, 200, 'inspect sample is 200 endpoints');
 
-// ---------------------------------------------------------------- 7. runs
-const acct = createAccount(db, { email: 'catalog-qa@test' });
-
-const candidates = db.prepare(`
-  select e.id, e.price_micros, p.auth
-  from endpoints e join providers p on p.id = e.provider_id
-  where e.kind = 'http' and e.price_micros > 0 and p.base_url is not null and p.auth is not null
-  order by e.id
-`).all();
-let metered = null;
-let meteredInput = null;
-for (const row of candidates) {
-  const auth = JSON.parse(row.auth);
-  if (!auth.env || process.env[auth.env]) continue;
-  const schema = core.inspect(db, row.id).input_schema;
-  const input = {};
-  for (const name of schema.required || []) {
-    const spec = schema.properties?.[name] || {};
-    input[name] = spec.default !== undefined ? spec.default : spec.format === 'uri' ? 'https://example.com' : validValue(spec);
-  }
-  if (!core.validateInput(schema, input).ok) continue;
-  metered = row;
-  meteredInput = input;
-  break;
-}
-assert.ok(metered, 'no paid connector with an unset credential env var to test the failure path');
-
-const runsBefore = db.prepare('select count(*) c from runs where account_id = ?').get(acct.id).c;
-await assert.rejects(
-  () => core.run(db, { accountId: acct.id, endpointId: metered.id, input: meteredInput }),
-  (err) => {
-    assert.ok(err instanceof core.RunError, 'missing credentials must throw RunError');
-    assert.equal(err.status, 422, 'missing credentials is a 422');
-    assert.equal(err.code, 'provider_not_configured', 'missing credentials is provider_not_configured');
-    return true;
-  }
-);
-assert.equal(db.prepare('select count(*) c from runs where account_id = ?').get(acct.id).c, runsBefore + 1, 'failed run is recorded');
-const failedRun = db.prepare('select status, error, cost_micros from runs where account_id = ? order by created_at desc limit 1').get(acct.id);
-assert.equal(failedRun.status, 'error', 'failed run row is status error');
-assert.equal(failedRun.cost_micros, 0, 'failed run row costs 0');
-assert.match(failedRun.error, /provider_not_configured/, 'failed run row carries the code');
-
-const runsBeforeUnknown = db.prepare('select count(*) c from runs where account_id = ?').get(acct.id).c;
-await assert.rejects(
-  () => core.run(db, { accountId: acct.id, endpointId: 'qa--no_such_endpoint', input: {} }),
-  (err) => {
-    assert.ok(err instanceof core.RunError, 'unknown endpoint must throw RunError');
-    assert.equal(err.status, 404, 'unknown endpoint is a 404');
-    assert.equal(err.code, 'endpoint_not_found', 'unknown endpoint is endpoint_not_found');
-    return true;
-  }
-);
-assert.equal(db.prepare('select count(*) c from runs where account_id = ?').get(acct.id).c, runsBeforeUnknown, 'unknown endpoint creates no run row');
-
-// ---------------------------------------------------------------- 8. pricing
+// ---------------------------------------------------------------- 7. pricing
 let freeCount = 0;
 for (const e of endpoints) {
   assert.ok(Number.isInteger(e.price_micros), `price_micros is not an integer on ${e.id}: ${e.price_micros}`);
@@ -279,7 +224,7 @@ for (const e of endpoints) {
 // A $0 amount is not free when the price is a quote, metered or starting_at.
 assert.equal(freeCount, core.stats(db).free_endpoints, 'free count matches stats.free_endpoints');
 
-// ---------------------------------------------------------------- 9. typography
+// ---------------------------------------------------------------- 8. typography
 // Upstream descriptions ship with em dashes; the catalog prints commas.
 const rawDashes = db.prepare("select count(*) c from endpoints where description like '%' || char(8212) || '%'").get().c;
 assert.ok(rawDashes > 0, `the fixture still carries ${rawDashes} descriptions with typographic dashes to strip`);

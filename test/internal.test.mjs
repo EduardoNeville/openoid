@@ -176,8 +176,8 @@ try {
   assert.equal(bare.status, 304, 'bare If-None-Match returns 304');
   const stale = await call(base, '/internal/catalog', { headers: { 'if-none-match': '"deadbeef"' } });
   assert.equal(stale.status, 200, 'a stale If-None-Match returns the body');
-  const openapiRes = await fetch(`${base}/openapi.json`);
-  assert.ok(!(await openapiRes.text()).includes('/internal/'), 'internal routes are not in the public docs');
+  const docsRes = await fetch(`${base}/openapi.json`);
+  assert.equal(docsRes.status, 404, 'the tool OpenAPI moved to the gateway');
   console.log(`✓ catalog: ${catalog.endpoints.length} endpoints, ${catalog.providers.length} providers, ETag/304`);
 
   // ---------------------------------------------------------------- auth

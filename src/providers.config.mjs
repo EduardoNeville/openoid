@@ -1,14 +1,15 @@
-// Connection config for the HTTP-connector catalog: for each upstream provider,
-// where its public API lives and how it wants a credential.
+// Ingest metadata for the HTTP-connector catalog: for each upstream provider,
+// where its public API lives and how it wants a credential. The gateway owns
+// execution; Node only writes these fields onto catalog rows for the snapshot
+// and the exported registry.
 //
 // auth.env names the process env var that holds the secret. The secret itself is
 // never written to the database or to a response. `in: 'none'` marks a documented
-// credential-free API; every other style needs the env var set or the executor
-// refuses the call (provider_not_configured).
+// credential-free API.
 //
 // base_url is the documented request prefix, so path-style prefixes (/v1, /v2,
 // /gateway) are part of it. Providers not listed here resolve to
-// DEFAULT_PROVIDER_CONFIG and therefore cannot run.
+// DEFAULT_PROVIDER_CONFIG and therefore carry no connector metadata.
 export const PROVIDER_CONFIG = {
   // 930 endpoints — Authorization: Bearer <token>; docs: "#api-token-introduction"
   tikhub: {

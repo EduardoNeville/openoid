@@ -3,9 +3,14 @@ title: API
 description: "The three POST routes, their request and response shapes, idempotent retries, and the read-only catalog that needs no key."
 ---
 
-The REST surface is three JSON calls and no SDK: discover, inspect, run. Each one takes an
-`application/json` body and answers with JSON; send the key from `POST /v1/keys` as
+The tool REST surface is three JSON calls and no SDK at the gateway
+(`https://gateway.openoid.eduardoneville.com`): discover, inspect, run. Each one takes an
+`application/json` body and answers with JSON; send the key from the site's `POST /v1/keys` as
 `Authorization: Bearer <key>`.
+
+The site (`https://openoid.eduardoneville.com`) serves the catalog and the control plane:
+`GET /public/v1/*`, `POST /v1/keys`, `GET /v1/runs`, `POST /v1/provider-keys`,
+`POST /v1/accounts`, `POST/DELETE /v1/sessions`, `/v1/me`, `POST /v1/publish`.
 
 ## POST /v1/discover
 
@@ -21,7 +26,7 @@ Searches the catalog by need. An empty `query` returns the whole catalog, cheape
 | `offset` | default 0 |
 
 ```bash
-curl -s -X POST https://openoid.eduardoneville.com/v1/discover \
+curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/discover \
   -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"query":"page metadata"}'
 ```
@@ -59,7 +64,7 @@ Returns one endpoint with the input schema that will be enforced on `run`. Call 
 call `run`: the schema is authoritative, and nothing else in the catalog is.
 
 ```bash
-curl -s -X POST https://openoid.eduardoneville.com/v1/inspect \
+curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/inspect \
   -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"endpoint":"webgraph--page_meta"}'
 ```
@@ -103,7 +108,7 @@ unknown id answers `404 endpoint_not_found`.
 Executes one endpoint. `input` defaults to `{}` and must satisfy the schema `inspect` returned.
 
 ```bash
-curl -s -X POST https://openoid.eduardoneville.com/v1/run \
+curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/run \
   -H "Authorization: Bearer $KEY" -H 'idempotency-key: demo-1' \
   -H 'content-type: application/json' \
   -d '{"endpoint":"webgraph--page_meta","input":{"url":"https://example.com"}}'
@@ -151,7 +156,7 @@ key returns the recorded run instead of executing twice, with `idempotent_replay
 same `run_id`.
 
 ```bash
-curl -s -X POST https://openoid.eduardoneville.com/v1/run \
+curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/run \
   -H "Authorization: Bearer $KEY" -H 'idempotency-key: demo-1' \
   -H 'content-type: application/json' \
   -d '{"endpoint":"webgraph--page_meta","input":{"url":"https://example.com"}}'
@@ -198,9 +203,10 @@ curl -s 'https://openoid.eduardoneville.com/public/v1/endpoints?q=page+metadata&
 ```
 
 The list route is the `discover` search with `input_schema` and `spec` stripped, so browse with
-it and switch to `/public/v1/endpoints/{id}` or `/v1/inspect` for the schema. `configured` tells
+it and switch to `/public/v1/endpoints/{id}` or the gateway's `/v1/inspect` for the schema. `configured` tells
 you whether this instance holds the credential a connector needs, which is why a missing key is
 never mistaken for a broken endpoint.
 
-Every error is `{"error":{"code":"…","message":"…","details":{…}}}`, and the full surface is
-published as [OpenAPI](https://openoid.eduardoneville.com/openapi.json).
+Every error is `{"error":{"code":"…","message":"…","details":{…}}}`. The gateway's tool surface is
+published as [OpenAPI](https://gateway.openoid.eduardoneville.com/openapi.json); the site control plane
+is in the [API reference](/docs/api-reference).

@@ -35,15 +35,15 @@ Put the key in `KEY` and send it as a bearer token. Each of the three calls answ
 ```bash
 KEY=ok_...
 
-curl -s -X POST https://openoid.eduardoneville.com/v1/discover \
+curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/discover \
   -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"query":"page metadata"}'
 
-curl -s -X POST https://openoid.eduardoneville.com/v1/inspect \
+curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/inspect \
   -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"endpoint":"webgraph--page_meta"}'
 
-curl -s -X POST https://openoid.eduardoneville.com/v1/run \
+curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/run \
   -H "Authorization: Bearer $KEY" -H 'idempotency-key: demo-1' \
   -H 'content-type: application/json' \
   -d '{"endpoint":"webgraph--page_meta","input":{"url":"https://example.com"}}'
@@ -86,17 +86,16 @@ needs an account of its own.
 
 ## Run a $0 endpoint without a key
 
-The 305 endpoints priced at $0 answer without any key, under a per-IP limit: try the router
-before you mint anything.
+The 236 endpoints priced at $0 answer without any key, under the gateway's per-IP rate limit:
+try the tools before you mint anything.
 
 ```bash
-curl -s -X POST https://openoid.eduardoneville.com/v1/run \
+curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/run \
   -H 'content-type: application/json' \
   -d '{"endpoint":"wikipedia--search","input":{"q":"parchment","limit":2}}'
 ```
 
-The limit is 300 anonymous runs per IP in a five-hour window; a key is free and has no such
-quota. A keyed endpoint called without a key answers `401` instead of running.
+A keyed endpoint called without a key answers `401` instead of running; minting a key is free.
 
 ## Status codes
 
@@ -107,6 +106,7 @@ quota. A keyed endpoint called without a key answers `401` instead of running.
 | 404 | no such endpoint or route; browse the catalog for the ids that exist |
 | 409 | `already_pending` on publish: that repository already has a submission waiting for review |
 | 422 | the tool itself failed, or its provider has no credential on this instance; nothing was returned, and a failed call costs nothing |
-| 429 | rate limited: 120 requests per minute per IP, 240 on `/public/`; the five-hour quotas are 300 anonymous runs, 30 keys, 20 accounts and 40 sign-ins per IP |
+| 429 | rate limited; the gateway and site enforce per-IP limits, and keys, accounts and sign-ins have five-hour quotas |
+| 503 | `upstream_unavailable`: the gateway could not reach the site's control plane to record the run (fail-closed audit) |
 
 Read the error body rather than retrying blind: `{"error":{"code":"...","message":"...","details":{...}}}`.

@@ -1,10 +1,12 @@
 import { randomUUID, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { tx, nowIso, hashKey, createAccount } from './db.mjs';
-import { PROVIDERS, ENDPOINTS, CATEGORIES } from './catalog.mjs';
-import { HANDLERS, ToolError } from './tools.mjs';
-// Credential-free endpoints ship their own handlers; a catalog row is native for
-// both families, so the resolver has to know about both.
-import { ALL_FREE_HANDLERS as FREE_HANDLERS } from './free-registry.mjs';
+
+// The native rows are data-only: tool execution lives at the gateway, but the
+// catalog still carries these 49 endpoints for browse, inspection and stats.
+const { providers: PROVIDERS, endpoints: ENDPOINTS, categories: CATEGORIES } = JSON.parse(
+  readFileSync(new URL('../data/catalog.native.json', import.meta.url), 'utf8'),
+);
 
 // ------------------------------------------------------------------ seeding
 export function seed(db) {
@@ -401,68 +403,15 @@ export function stats(db) {
   };
 }
 
-// ------------------------------------------------------------------ metering
+// ------------------------------------------------------------------ runs
+// Execution lives at the gateway; Node records the claims and finishes the
+// gateway reports through /internal/runs/* so every call keeps an audit trail.
 export class RunError extends Error {
   constructor(status, code, message, details) {
     super(message);
     this.status = status;
     this.code = code;
     this.details = details;
-  }
-}
-
-export function quote(db, endpointId) {
-  const e = inspect(db, endpointId);
-  if (!e) throw new RunError(404, 'endpoint_not_found', `no endpoint ${endpointId}`);
-  // A retired row is a tombstone: the provider dropped the route, or it never
-  // answered without a key we do not hold. Running it would spend a caller's
-  // quota on a call the catalog already knows fails.
-  if (e.retired) throw new RunError(404, 'endpoint_not_found', `endpoint ${endpointId} is retired`);
-  return e;
-}
-
-export async function run(db, { accountId, endpointId, input, idemKey = null }) {
-  const endpoint = quote(db, endpointId);
-  const validation = validateInput(endpoint.input_schema, input);
-  if (!validation.ok) throw new RunError(400, 'invalid_input', 'input does not match the endpoint schema', { issues: validation.issues });
-
-  if (idemKey) {
-    const prior = db.prepare('select * from runs where account_id = ? and idem_key = ?').get(accountId, idemKey);
-    if (prior) return replay(prior);
-  }
-
-  const runId = `run_${randomUUID().slice(0, 16)}`;
-  const startedAt = Date.now();
-
-  // Free for the caller. The catalog price is what the provider charges
-  // upstream; this instance never debits it.
-  tx(db, () => {
-    const acct = db.prepare('select id from accounts where id = ?').get(accountId);
-    if (!acct) throw new RunError(401, 'unauthorized', 'unknown account');
-    db.prepare('insert into runs (id, account_id, endpoint_id, status, cost_micros, input, idem_key, created_at) values (?,?,?,?,?,?,?,?)')
-      .run(runId, accountId, endpoint.id, 'running', 0, JSON.stringify(validation.value), idemKey, nowIso());
-  });
-
-  try {
-    const output = endpoint.kind === 'http'
-      ? await runHttp(db, endpoint, validation.value, accountId)
-      : await (HANDLERS[endpoint.handler] || FREE_HANDLERS[endpoint.handler])(validation.value);
-    if (output === undefined) throw new ToolError('handler_missing', 'endpoint has no implementation');
-    const elapsed = Date.now() - startedAt;
-    tx(db, () => {
-      db.prepare("update runs set status = 'ok', output = ?, finished_at = ?, elapsed_ms = ? where id = ?")
-        .run(JSON.stringify(output), nowIso(), elapsed, runId);
-    });
-    return { run_id: runId, status: 'ok', endpoint: endpoint.id, cost_micros: 0, cost_usd: 0, elapsed_ms: elapsed, output };
-  } catch (err) {
-    const elapsed = Date.now() - startedAt;
-    const code = err instanceof ToolError ? err.code : 'internal_error';
-    const message = err.message || 'run failed';
-    tx(db, () => {
-      db.prepare("update runs set status = 'error', error = ?, finished_at = ?, elapsed_ms = ? where id = ?")
-        .run(`${code}: ${message}`, nowIso(), elapsed, runId);
-    });
-    throw new RunError(err instanceof ToolError ? 422 : 500, code, message, err.details);
   }
 }
 
@@ -478,36 +427,6 @@ export function replay(row) {
     output: row.output ? JSON.parse(row.output) : null,
     error: row.error || undefined,
   };
-}
-
-// HTTP-connector endpoints delegate to src/executor.mjs. The import is lazy so a
-// database full of connector rows still boots when the module is absent.
-async function runHttp(db, endpoint, input, accountId) {
-  const { executeHttp } = await import('./executor.mjs');
-  const { open, isConfigured } = await import('./crypto.mjs');
-  const provider = db.prepare('select * from providers where id = ?').get(endpoint.provider_id);
-  let credential = null;
-  if (provider && provider.auth) {
-    const auth = JSON.parse(provider.auth);
-    if (auth.in !== 'none' && isConfigured()) {
-      const row = db.prepare('select sealed from provider_keys where account_id = ? and provider_id = ?')
-        .get(accountId, provider.id);
-      if (row) credential = open(row.sealed);
-    }
-  }
-  const out = await executeHttp({
-    spec: JSON.parse(db.prepare('select spec from endpoints where id = ?').get(endpoint.id).spec || '{}'),
-    provider: { ...provider, auth: provider.auth ? JSON.parse(provider.auth) : null },
-    input,
-    credential,
-  });
-  // Upstream payloads can be tens of MB. Bound what we store and say we did,
-  // rather than persisting a megabyte of broken JSON per run.
-  const MAX_STORE = 64_000;
-  if (typeof out.body === 'string' && out.body.length > MAX_STORE) {
-    return { ...out, body: out.body.slice(0, MAX_STORE), truncated: true, bytes: out.body.length };
-  }
-  return out;
 }
 
 export function getRun(db, accountId, runId) {

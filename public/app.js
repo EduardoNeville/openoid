@@ -9,6 +9,7 @@ const statusText = document.getElementById('status-text');
 const statusEl = document.querySelector('.status');
 const themeBtn = document.getElementById('theme-toggle');
 const PUBLIC_URL = 'https://openoid.eduardoneville.com';
+const GATEWAY = document.querySelector('meta[name="openoid-gateway"]')?.content || 'https://gateway.openoid.eduardoneville.com';
 
 function setStatus(text, state = 'live') {
   statusText.textContent = text;
@@ -388,7 +389,8 @@ async function runForm(form) {
   if (btn) { btn.disabled = true; btn.textContent = 'running…'; }
   showRun('');
   try {
-    const res = await api('/v1/run', { method: 'POST', body: { endpoint: id, input } });
+    // Tool execution lives at the gateway; it allows this site origin over CORS.
+    const res = await api(GATEWAY + '/v1/run', { method: 'POST', body: { endpoint: id, input } });
     showRun(`<div class="notice"><strong class="ok">ok</strong> · ${esc(res.elapsed_ms)}ms · <span class="mono">${esc(res.run_id)}</span>${res.idempotent_replay ? ' · replayed' : ''}</div>
       <pre class="json">${esc(JSON.stringify(res.output, null, 2))}</pre>`);
   } catch (err) {
@@ -422,7 +424,7 @@ const landing = (search, figures = {}) => `<section class="landing" aria-labelle
         <a class="landing-btn primary" href="#catalog">Browse the catalog</a>
         <a class="landing-btn" href="/publish">Publish your server</a>
       </div>
-      <p class="setup-line"><span class="setup-cmd">$ set up <b>${esc(PUBLIC_URL)}/SKILL.md</b></span><button class="ghost" type="button" data-action="copy" data-value="$ set up ${esc(PUBLIC_URL)}/SKILL.md">Copy</button></p>
+      <p class="setup-line"><span class="setup-cmd">$ set up <b>${esc(GATEWAY)}/SKILL.md</b></span><button class="ghost" type="button" data-action="copy" data-value="$ set up ${esc(GATEWAY)}/SKILL.md">Copy</button></p>
     </div>
     <aside class="hero-panel" aria-label="The catalog at a glance">
       <div class="hero-stats">
@@ -432,7 +434,7 @@ const landing = (search, figures = {}) => `<section class="landing" aria-labelle
       </div>
       <ul class="hero-facts">
         <li>One key for every provider</li>
-        <li>MCP over stdio, REST without an SDK</li>
+        <li>Remote MCP and REST, no SDK</li>
         <li>Every run recorded, nothing charged</li>
       </ul>
       <p class="hero-note">Live from <code>/public/v1/stats</code> · no key to browse</p>
@@ -756,9 +758,9 @@ async function viewEndpoint(id) {
         </div>
         <div class="panel">
           <h2 class="panel-title">Call it</h2>
-          <pre>${sampleNote}curl -s -X POST ${esc(origin)}/v1/run \\
-  -H "Authorization: Bearer $KEY" \\
-  -H 'content-type: application/json' \\
+          <pre>${sampleNote}# keys: ${esc(origin)}/v1/keys
+curl -s -X POST ${esc(GATEWAY)}/v1/run \\
+${e.free ? '' : '  -H "Authorization: Bearer $KEY" \\\n'}  -H 'content-type: application/json' \\
   -d '{"endpoint":"${esc(e.id)}","input":${esc(inputExample)}}'</pre>
         </div>
       </div>
@@ -834,7 +836,7 @@ async function viewPublish() {
 // ------------------------------------------------------------------ agents
 async function viewAgents() {
   setStatus('agents');
-  const o = PUBLIC_URL;
+  const o = PUBLIC_URL, g = GATEWAY;
   return `<header class="page-head">
       <div class="eyebrow">For agents / machine readers</div>
       <h1 class="page-title">Openoid for agents</h1>
@@ -857,35 +859,31 @@ async function viewAgents() {
     </div>
     <div class="panel">
       <h2 class="panel-title">MCP config</h2>
-      <p class="small muted" style="margin:0 0 10px">The stdio server ships in the repository: <code>git clone https://github.com/EduardoNeville/openoid</code>, then point a harness at <code>src/mcp.mjs</code>. Four tools: <code>discover</code>, <code>inspect</code>, <code>run</code>, <code>runs</code>.</p>
-      <pre>{
-  "mcpServers": {
-    "openoid": {
-      "command": "node",
-      "args": ["/path/to/openoid/src/mcp.mjs"],
-      "env": { "OPENOID_API_KEY": "ok_..." }
-    }
-  }
-}</pre>
+      <p class="small muted" style="margin:0 0 10px">Add the remote MCP server at the gateway; it exposes <code>discover</code>, <code>inspect</code> and <code>run</code>.</p>
+      <pre>claude mcp add --transport http openoid ${esc(g)}/mcp</pre>
     </div>
     <div class="panel">
       <h2 class="panel-title">REST endpoints</h2>
-      <pre>POST ${esc(o)}/v1/keys      {"email":"you@example.com"}  → api_key
-POST ${esc(o)}/v1/discover  {"query":"page metadata"}
-POST ${esc(o)}/v1/inspect   {"endpoint":"webgraph--page_meta"}
-POST ${esc(o)}/v1/run       {"endpoint":"webgraph--page_meta","input":{"url":"https://example.com"}}
-
+      <pre># site: control plane and catalog
+POST ${esc(o)}/v1/keys      {"email":"you@example.com"}  → api_key
+GET  ${esc(o)}/v1/runs  POST ${esc(o)}/v1/provider-keys
+POST ${esc(o)}/v1/accounts  /v1/sessions  /v1/me  /v1/publish
 GET  ${esc(o)}/public/v1/endpoints?q=page&amp;limit=30   # no key needed
-GET  ${esc(o)}/public/v1/providers
-GET  ${esc(o)}/public/v1/stats</pre>
+GET  ${esc(o)}/public/v1/providers    GET ${esc(o)}/public/v1/stats
+
+# gateway: tools and machine-readable docs
+POST ${esc(g)}/v1/discover  {"query":"page metadata"}
+POST ${esc(g)}/v1/inspect   {"endpoint":"webgraph--page_meta"}
+POST ${esc(g)}/v1/run       {"endpoint":"webgraph--page_meta","input":{"url":"https://example.com"}}
+MCP  ${esc(g)}/mcp  ·  /SKILL.md  ·  /llms.txt  ·  /openapi.json  ·  /.well-known/*</pre>
     </div>
     <div class="panel">
       <h2 class="panel-title">Machine-readable surface</h2>
       <ul class="page-list">
-        <li><a href="/llms.txt">/llms.txt</a>, the catalog summary written for a model reader.</li>
-        <li><a href="/llms-full.txt">/llms-full.txt</a>, everything in one file: the summary, the skill, the FAQ.</li>
-        <li><a href="/SKILL.md">/SKILL.md</a>, the skill file: when to call, which tools, what the answers look like.</li>
-        <li><a href="/openapi.json">/openapi.json</a>, the REST surface as OpenAPI.</li>
+        <li><a href="${esc(g)}/llms.txt">${esc(g)}/llms.txt</a>, the catalog summary written for a model reader.</li>
+        <li><a href="${esc(g)}/llms-full.txt">/llms-full.txt</a>, everything in one file: the summary, the skill, the FAQ.</li>
+        <li><a href="${esc(g)}/SKILL.md">/SKILL.md</a>, the skill file: when to call, which tools, what the answers look like.</li>
+        <li><a href="${esc(g)}/openapi.json">/openapi.json</a>, the REST surface as OpenAPI.</li>
         <li><a href="/docs">/docs</a>, the same calls for a human reader.</li>
       </ul>
     </div>`;
@@ -1010,7 +1008,7 @@ const PAGES = {
   '/': ['Openoid: the open-source marketplace for MCP servers', 'An open-source catalog of tools for agents, hosted for you. Browse without a login, run free endpoints without a key, and reach it over REST or MCP.'],
   '/publish': ['Publish your MCP server on Openoid', 'One submission form, one review, then we host the server and list its tools in the catalog. Publishing needs an account; the catalog never does.'],
   '/about': ['About Openoid', 'Who runs Openoid, what free means here, why the code is MIT, and the five things we do to keep the gateway safe.'],
-  '/agents': ['Openoid for agents', 'The machine-readable entry point: llms.txt, llms-full.txt, SKILL.md, the OpenAPI document and the MCP connection details.'],
+  '/agents': ['Openoid for agents', 'The machine-readable entry point: the MCP endpoint and REST tools at the gateway, and the catalog at the site.'],
   '/account': ['Your Openoid account', 'Sign in or register to publish a server. Your identity and submissions live here; browsing the catalog and the MCP server never need an account.'],
 };
 // Retired content routes belong to docs-site and the server; brand keeps its meta.

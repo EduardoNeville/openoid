@@ -1,12 +1,11 @@
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, readdirSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { resolve, extname } from 'node:path';
 import { open, createAccount, nowIso } from './db.mjs';
 import * as core from './core.mjs';
 import { handleInternal } from './internal.mjs';
-import { PUBLIC_ORIGIN, openapi, llmsTxt, llmsFullTxt, skillMd } from './docs.mjs';
+import { PUBLIC_ORIGIN, GATEWAY_ORIGIN } from './site.mjs';
 import { ingestLocal } from './ingest.mjs';
 import { syncGateway } from './gateway-sync.mjs';
 import { seal, isConfigured } from './crypto.mjs';
@@ -29,7 +28,6 @@ const SESSION_COOKIE = 'openoid_session';
 const SESSION_MAX_AGE = 2_592_000;
 const MAX_REGISTERS_PER_HOUR = 20;
 const MAX_LOGINS_PER_HOUR = 40;
-const MAX_ANON_RUNS = 300;
 
 const db = open(DB_PATH);
 core.seed(db);
@@ -238,8 +236,8 @@ async function publish(req, res, session) {
 }
 
 // ---------------------------------------------------------------- API: public
-// The three catalog filter params shared by GET /public/v1/endpoints and
-// POST /v1/discover. Absent or empty means no filter.
+// The three catalog filter params on GET /public/v1/endpoints. Absent or
+// empty means no filter.
 function parseFilters({ run, max_price, facets }) {
   const bad = (field, message) => ({ error: { field, message } });
   let runValue = null;
@@ -316,8 +314,6 @@ function publicProviders() {
     .sort((a, b) => b.endpoint_count - a.endpoint_count);
 }
 
-// openapi(), llmsTxt() and skillMd() live in docs.mjs so they can be checked off-socket.
-
 // ---------------------------------------------------------------- API: router
 async function handleApi(req, res, url) {
   const p = url.pathname;
@@ -392,28 +388,16 @@ async function handleApi(req, res, url) {
   }
   if (p === '/v1/publish' && method === 'POST') return await publish(req, res, sessionFor(req));
 
-  // Free endpoints, no key required: 300 calls per five-hour window per IP.
-  if (p === '/v1/run' && method === 'POST' && !bearer(req)) {
-    const body = await readJson(req);
-    const ep = core.inspect(db, body.endpoint);
-    if (!ep) return fail(res, 404, 'endpoint_not_found', `no endpoint ${body.endpoint}`);
-    if (ep.free) {
-      if (!rateLimit(`anon:${clientIp(req)}`, MAX_ANON_RUNS, QUOTA_MS)) {
-        return fail(res, 429, 'anonymous_rate_limited', 'free anonymous calls are 300 per five hours per IP; POST /v1/keys for a free key and no quota');
-      }
-      try {
-        const out = await core.run(db, { accountId: core.ANON_ID, endpointId: ep.id, input: body.input ?? {}, idemKey: null });
-        return send(res, 200, { ...out, anonymous: true, hint: 'runs here are free; POST /v1/keys for a key and higher limits' });
-      } catch (err) {
-        if (err instanceof core.RunError) return fail(res, err.status, err.code, err.message, err.details);
-        throw err;
-      }
-    }
-    return fail(res, 401, 'unauthorized', 'anonymous runs are limited to the $0 catalog; POST /v1/keys mints a free key for everything else');
-  }
-
   // An unknown public path is a 404, not a login prompt.
   if (p.startsWith('/public/')) return fail(res, 404, 'not_found', `no route ${method} ${p}`);
+
+  // Only the remaining keyed routes need an account; anything else under /v1
+  // (the tool routes that moved to the gateway included) is a plain 404.
+  const keyedRoute = (p === '/v1/provider-keys' && (method === 'POST' || method === 'GET'))
+    || (p.startsWith('/v1/provider-keys/') && method === 'DELETE')
+    || (p === '/v1/runs' && method === 'GET')
+    || (p.startsWith('/v1/runs/') && method === 'GET');
+  if (!keyedRoute) return fail(res, 404, 'not_found', `no route ${method} ${p}`);
 
   const acct = requireAccount(req, res);
   if (!acct) return;
@@ -470,40 +454,6 @@ async function handleApi(req, res, url) {
     });
   }
 
-  if (p === '/v1/discover' && method === 'POST') {
-    const body = await readJson(req);
-    const filters = parseFilters({ run: body.run, max_price: body.max_price, facets: body.facets });
-    if (filters.error) return fail(res, 400, 'bad_filter', filters.error.message, filters.error);
-    const found = core.discover(db, {
-      query: body.query || '', category: body.category || null, provider: body.provider || null,
-      tag: body.tag || null, run: filters.value.run, maxPrice: filters.value.maxPrice, facets: filters.value.facets,
-      limit: body.limit || 20, offset: body.offset || 0,
-    });
-    return send(res, 200, {
-      total: found.total, count: found.items.length, offset: found.offset, items: found.items,
-      ...(found.facets ? { facets: found.facets } : {}),
-    });
-  }
-
-  if (p === '/v1/inspect' && method === 'POST') {
-    const body = await readJson(req);
-    const e = core.inspect(db, body.endpoint);
-    if (!e || e.retired) return fail(res, 404, 'endpoint_not_found', `no endpoint ${body.endpoint}`);
-    return send(res, 200, e);
-  }
-
-  if (p === '/v1/run' && method === 'POST') {
-    const body = await readJson(req);
-    const idemKey = req.headers['idempotency-key'] || body.idempotency_key || null;
-    try {
-      const out = await core.run(db, { accountId: acct.id, endpointId: body.endpoint, input: body.input ?? {}, idemKey });
-      return send(res, 200, out);
-    } catch (err) {
-      if (err instanceof core.RunError) return fail(res, err.status, err.code, err.message, err.details);
-      throw err;
-    }
-  }
-
   return fail(res, 404, 'not_found', `no route ${method} ${p}`);
 }
 
@@ -544,13 +494,13 @@ const ROUTES = new Map([
   }],
   ['/agents', {
     title: 'Openoid for agents',
-    description: 'The machine-readable entry point: llms.txt, llms-full.txt, SKILL.md, the OpenAPI document and the MCP connection details.',
+    description: 'The machine-readable entry point: the MCP endpoint and REST tools at the gateway, and the catalog at the site.',
     body: `<section class="landing"><p class="eyebrow">For agents / machine readers</p><h1>Openoid for agents</h1>
 <p class="landing-statement">An open-source, hosted marketplace for MCP servers. Browsing and calls need no login; a key is free and anonymous. Reach for it when a task needs live web data instead of a fetcher you would have to write and maintain.</p>
 <h2>Use Openoid when</h2><ul><li>The task needs third-party web data you do not hold, and the environment speaks MCP or can POST JSON.</li><li>You would otherwise need several provider accounts and several auth styles for one job.</li><li>You want the input schema and the provider's own price before spending anything.</li></ul>
 <h2>Write your own fetcher when</h2><ul><li>There is one known public URL, no auth and no rate limit.</li><li>You need a binary or a streaming response, or the data must never leave your network.</li></ul>
-<h2>Call it</h2><ul><li>REST: POST /v1/discover, /v1/inspect, /v1/run with a bearer key from POST /v1/keys.</li><li>MCP: the stdio server ships in the repository (src/mcp.mjs, tools discover, inspect, run, runs).</li><li>No key needed: GET /public/v1/endpoints, /public/v1/endpoints/:id, /public/v1/providers, /public/v1/categories, /public/v1/stats.</li></ul>
-<nav class="landing-links" aria-label="Read more"><a href="/llms.txt">llms.txt</a><a href="/llms-full.txt">llms-full.txt</a><a href="/SKILL.md">SKILL.md</a><a href="/openapi.json">OpenAPI</a></nav></section>`,
+<h2>Call it</h2><ul><li>MCP: add the remote server at ${GATEWAY_ORIGIN}/mcp.</li><li>Tools (gateway): POST ${GATEWAY_ORIGIN}/v1/discover, /v1/inspect, /v1/run with a bearer key from POST ${SITE}/v1/keys.</li><li>Control plane and catalog (site): GET ${SITE}/public/v1/endpoints, /public/v1/endpoints/:id, /public/v1/providers, /public/v1/categories, /public/v1/stats.</li></ul>
+<nav class="landing-links" aria-label="Read more"><a href="${GATEWAY_ORIGIN}/llms.txt">llms.txt</a><a href="${GATEWAY_ORIGIN}/llms-full.txt">llms-full.txt</a><a href="${GATEWAY_ORIGIN}/SKILL.md">SKILL.md</a><a href="${GATEWAY_ORIGIN}/openapi.json">OpenAPI</a></nav></section>`,
   }],
   ['/account', {
     title: 'Your Openoid account',
@@ -611,50 +561,12 @@ function categoryPageRows() {
 
 const MARKDOWN = 'text/markdown; charset=utf-8';
 
-// The skill's own frontmatter is the description of record; nothing here retypes it.
-function skillDescription(md) {
-  const front = md.split(/^---$/m)[1] || '';
-  const m = front.match(/^description:\s*([\s\S]*)$/m);
-  return m ? m[1].replace(/^>-?/, '').replace(/\s+/g, ' ').trim() : '';
-}
-
-function agentSkillsIndex() {
-  const md = skillMd();
-  return {
-    skills: [{
-      name: 'openoid',
-      description: skillDescription(md),
-      url: `${SITE}/SKILL.md`,
-      sha256: createHash('sha256').update(md).digest('hex'),
-      type: 'skill',
-    }],
-  };
-}
-
-// RFC 9727 linkset. `mcp` is not a registered link relation, so the stdio command
-// travels beside the linkset instead of pretending to be a URL.
-function apiCatalog() {
-  return {
-    linkset: [{
-      anchor: `${SITE}/`,
-      'service-desc': [{ href: `${SITE}/openapi.json`, type: 'application/vnd.oai.openapi+json' }],
-      'service-doc': [{ href: `${SITE}/docs`, type: 'text/html' }],
-      describedby: [{ href: `${SITE}/SKILL.md`, type: 'text/markdown' }],
-      'service-meta': [
-        { href: `${SITE}/llms.txt`, type: 'text/plain' },
-        { href: `${SITE}/.well-known/agent-skills/index.json`, type: 'application/json' },
-      ],
-    }],
-    mcp: { transport: 'stdio', command: 'node', args: ['<openoid-repo>/src/mcp.mjs'] },
-  };
-}
-
 function homeMarkdown() {
   const s = core.stats(db);
   const n = (v) => Number(v || 0).toLocaleString('en-US');
   return `# Openoid
 
-Open-source marketplace for MCP servers: discover, inspect and run hosted tools over REST or MCP, free to use.
+Open-source marketplace for MCP servers: browse the catalog at the site; discover, inspect and run hosted tools over REST or MCP at the gateway.
 
 - ${n(s.endpoint_count)} endpoints
 - ${n(s.provider_count)} providers
@@ -662,16 +574,17 @@ Open-source marketplace for MCP servers: discover, inspect and run hosted tools 
 
 ## discover → inspect → run
 
-1. Discover: \`GET ${SITE}/public/v1/endpoints\` or \`POST ${SITE}/v1/discover\`.
-2. Inspect: \`GET ${SITE}/public/v1/endpoints/:id\` for the input schema the call is validated against.
-3. Run: \`POST ${SITE}/v1/run\` with a free key from \`POST ${SITE}/v1/keys\`.
+1. Browse: \`GET ${SITE}/public/v1/endpoints\` or \`GET ${SITE}/public/v1/endpoints/:id\`.
+2. Discover: \`POST ${GATEWAY_ORIGIN}/v1/discover\`.
+3. Inspect: \`POST ${GATEWAY_ORIGIN}/v1/inspect\`.
+4. Run: \`POST ${GATEWAY_ORIGIN}/v1/run\` with a free key from \`POST ${SITE}/v1/keys\`.
 
 ## Links
 
 - Docs: ${SITE}/docs
-- SKILL.md: ${SITE}/SKILL.md
-- llms.txt: ${SITE}/llms.txt
-- OpenAPI: ${SITE}/openapi.json
+- SKILL.md: ${GATEWAY_ORIGIN}/SKILL.md
+- llms.txt: ${GATEWAY_ORIGIN}/llms.txt
+- OpenAPI: ${GATEWAY_ORIGIN}/openapi.json
 `;
 }
 
@@ -792,8 +705,6 @@ async function contentResponse(path) {
   if (path === '/sitemap.xml') return { type: 'application/xml; charset=utf-8', body: await sitemap() };
   if (path === '/index.md') return { type: MARKDOWN, body: homeMarkdown() };
   if (path === '/blog/feed.xml') return { type: 'application/rss+xml; charset=utf-8', body: blogFeed(SITE) };
-  if (path === '/.well-known/agent-skills/index.json') return { type: 'application/json; charset=utf-8', body: agentSkillsIndex() };
-  if (path === '/.well-known/api-catalog') return { type: 'application/linkset+json; charset=utf-8', body: apiCatalog() };
   return null;
 }
 
@@ -860,6 +771,7 @@ async function serveShell(res, status, path, meta) {
       .replaceAll('{{CANONICAL}}', SITE + path)
       .replaceAll('{{ROBOTS}}', meta.robots || 'index,follow');
   }
+  if (html.includes('{{GATEWAY}}')) html = html.replaceAll('{{GATEWAY}}', GATEWAY_ORIGIN);
   // The landing's three figures are the registry's, not the page's, so a crawler and
   // the app's first render show the same numbers and the swap moves nothing.
   if (html.includes('{{ENDPOINTS}}')) {
@@ -950,10 +862,6 @@ const server = http.createServer(async (req, res) => {
       return fail(res, 429, 'rate_limited', 'too many requests');
     }
     if (url.pathname === '/health') return send(res, 200, { ok: true, uptime_s: Math.round(process.uptime()) });
-    if (url.pathname === '/openapi.json') return send(res, 200, openapi());
-    if (url.pathname === '/llms.txt') return send(res, 200, llmsTxt(db));
-    if (url.pathname === '/llms-full.txt') return send(res, 200, llmsFullTxt(db));
-    if (url.pathname === '/SKILL.md') return send(res, 200, skillMd());
     if (url.pathname.startsWith('/public/') || url.pathname.startsWith('/v1/') || url.pathname.startsWith('/internal/')) {
       // A cookie rides along on every same-origin request, so any cookie-authenticated
       // write has to prove it is JSON. SameSite=Lax is the real boundary; this is the

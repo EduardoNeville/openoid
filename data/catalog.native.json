@@ -1,0 +1,2526 @@
+{
+  "providers": [
+    {
+      "id": "webgraph",
+      "name": "Webgraph",
+      "description": "Turn any live page into structured facts: clean text, social metadata, framework fingerprints and well-known discovery files.",
+      "url": "https://example.invalid/webgraph"
+    },
+    {
+      "id": "sitedata",
+      "name": "SiteData",
+      "description": "Site-level discovery: sitemaps, robots directives and feeds, parsed into JSON.",
+      "url": "https://example.invalid/sitedata"
+    },
+    {
+      "id": "netintel",
+      "name": "NetIntel",
+      "description": "HTTP and DNS reconnaissance: redirect chains, edge and server headers, resolver records.",
+      "url": "https://example.invalid/netintel"
+    },
+    {
+      "id": "compute",
+      "name": "Compute",
+      "description": "Deterministic primitives that cost nothing to run and nothing to trust.",
+      "url": "https://example.invalid/compute"
+    },
+    {
+      "id": "openmeteo",
+      "name": "Open-Meteo",
+      "description": "Free weather forecast and geocoding APIs with 10,000 requests per day per IP, no API key required.",
+      "url": "https://open-meteo.com",
+      "docs_url": "https://open-meteo.com/en/docs"
+    },
+    {
+      "id": "wikipedia",
+      "name": "Wikipedia",
+      "description": "Search Wikipedia articles via the MediaWiki API with no authentication required.",
+      "url": "https://www.wikipedia.org",
+      "docs_url": "https://www.mediawiki.org/wiki/API:Search"
+    },
+    {
+      "id": "openalex",
+      "name": "OpenAlex",
+      "description": "Open scholarly metadata for papers, authors, and institutions with a shared free tier.",
+      "url": "https://openalex.org",
+      "docs_url": "https://docs.openalex.org"
+    },
+    {
+      "id": "crossref",
+      "name": "Crossref",
+      "description": "Search 150M+ scholarly records for titles, authors, DOIs and publication years.",
+      "url": "https://www.crossref.org",
+      "docs_url": "https://api.crossref.org/swagger-ui/index.html"
+    },
+    {
+      "id": "openlibrary",
+      "name": "Open Library",
+      "description": "Book search covering millions of titles with cover images, authors, and publish years.",
+      "url": "https://openlibrary.org",
+      "docs_url": "https://openlibrary.org/developers/api"
+    },
+    {
+      "id": "hackernews",
+      "name": "Hacker News",
+      "description": "Top stories and item details from the Firebase-backed Hacker News API.",
+      "url": "https://news.ycombinator.com",
+      "docs_url": "https://github.com/HackerNews/API"
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "description": "Public repository metadata via the unauthenticated GitHub REST API (60 requests per hour).",
+      "url": "https://github.com",
+      "docs_url": "https://docs.github.com/en/rest"
+    },
+    {
+      "id": "devto",
+      "name": "dev.to",
+      "description": "Latest articles from the developer community platform with tags and reading time.",
+      "url": "https://dev.to",
+      "docs_url": "https://developers.forem.com/api"
+    },
+    {
+      "id": "frankfurter",
+      "name": "Frankfurter",
+      "description": "Latest foreign exchange rates from the European Central Bank with no API key needed.",
+      "url": "https://api.frankfurter.dev",
+      "docs_url": "https://www.frankfurter.app/docs"
+    },
+    {
+      "id": "coingecko",
+      "name": "CoinGecko",
+      "description": "Cryptocurrency prices and health checks via the demo tier (10–30 requests per minute).",
+      "url": "https://www.coingecko.com",
+      "docs_url": "https://www.coingecko.com/en/api/documentation"
+    },
+    {
+      "id": "binance",
+      "name": "Binance",
+      "description": "Real-time spot prices for any trading pair via the public Binance API (1200 requests per minute).",
+      "url": "https://www.binance.com",
+      "docs_url": "https://binance-docs.github.io/apidocs/spot/en"
+    },
+    {
+      "id": "coinbase",
+      "name": "Coinbase",
+      "description": "Spot prices for crypto-fiat pairs via the public Coinbase API (10 requests per second).",
+      "url": "https://www.coinbase.com",
+      "docs_url": "https://docs.cloud.coinbase.com/exchange/reference"
+    },
+    {
+      "id": "nominatim",
+      "name": "Nominatim (OpenStreetMap)",
+      "description": "Geocode place names to coordinates with a strict one request per second limit and mandatory User-Agent.",
+      "url": "https://nominatim.openstreetmap.org",
+      "docs_url": "https://nominatim.org/release-docs/latest/api/Search/"
+    },
+    {
+      "id": "httpbin",
+      "name": "httpbin",
+      "description": "HTTP request and response debugging service that echoes headers, IP, and query parameters.",
+      "url": "https://httpbin.org",
+      "docs_url": "https://httpbin.org"
+    },
+    {
+      "id": "dictionaryapi",
+      "name": "Dictionary API",
+      "description": "Word definitions, phonetics, audio, examples, and synonyms from Wiktionary data.",
+      "url": "https://api.dictionaryapi.dev",
+      "docs_url": "https://dictionaryapi.dev"
+    },
+    {
+      "id": "genderize",
+      "name": "Genderize.io",
+      "description": "Gender probability predictions for a given name on a shared free tier that rate limits callers.",
+      "url": "https://genderize.io",
+      "docs_url": "https://genderize.io"
+    },
+    {
+      "id": "nationalize",
+      "name": "Nationalize.io",
+      "description": "Country probability predictions for a given name on a shared free tier that rate limits callers.",
+      "url": "https://nationalize.io",
+      "docs_url": "https://nationalize.io"
+    },
+    {
+      "id": "defillama-free",
+      "name": "DefiLlama",
+      "description": "DeFi protocol listings with TVL, chains, and descriptions from the community-run API.",
+      "url": "https://defillama.com",
+      "docs_url": "https://defillama.com/docs/api"
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "description": "Public video metadata and channel uploads through oEmbed and the channel RSS feed. No key, no quota.",
+      "url": "https://www.youtube.com",
+      "docs_url": "https://oembed.com"
+    },
+    {
+      "id": "tiktok",
+      "name": "TikTok",
+      "description": "Public TikTok video embed HTML, dimensions and player id through oEmbed. No key required.",
+      "url": "https://www.tiktok.com",
+      "docs_url": "https://oembed.com"
+    },
+    {
+      "id": "vimeo",
+      "name": "Vimeo",
+      "description": "Public video metadata through Vimeo oEmbed. No key required.",
+      "url": "https://vimeo.com",
+      "docs_url": "https://developer.vimeo.com/api/oembed"
+    },
+    {
+      "id": "dailymotion",
+      "name": "Dailymotion",
+      "description": "Public video catalogue and search from the Dailymotion open API. No key required.",
+      "url": "https://www.dailymotion.com",
+      "docs_url": "https://developers.dailymotion.com"
+    },
+    {
+      "id": "mastodon",
+      "name": "Mastodon",
+      "description": "Public timelines from any Mastodon instance by tag or account. No key required.",
+      "url": "https://joinmastodon.org",
+      "docs_url": "https://docs.joinmastodon.org/methods/timelines/"
+    },
+    {
+      "id": "lemmy",
+      "name": "Lemmy",
+      "description": "Communities, posts and comments from any Lemmy instance. No key required.",
+      "url": "https://join-lemmy.org",
+      "docs_url": "https://join-lemmy.org/api/"
+    },
+    {
+      "id": "peertube",
+      "name": "PeerTube",
+      "description": "Public videos, channels and playlists from any PeerTube instance, with views and duration. No key and no quota.",
+      "url": "https://joinpeertube.org",
+      "docs_url": "https://docs.joinpeertube.org/api-rest-reference"
+    },
+    {
+      "id": "openverse",
+      "name": "Openverse",
+      "description": "Search openly licensed images and audio across 90+ sources, with licence and creator. No key required.",
+      "url": "https://openverse.org",
+      "docs_url": "https://api.openverse.org/v1/"
+    },
+    {
+      "id": "jina",
+      "name": "Jina Reader",
+      "description": "Turn any public page into clean Markdown through r.jina.ai, the closest free stand-in for a scraping API. No key.",
+      "url": "https://r.jina.ai",
+      "docs_url": "https://jina.ai/reader/"
+    },
+    {
+      "id": "arbeitnow",
+      "name": "Arbeitnow",
+      "description": "European job board with a fully open JSON API: title, company, location, tags and remote flag. No key required.",
+      "url": "https://www.arbeitnow.com",
+      "docs_url": "https://www.arbeitnow.com/api/job-board-api"
+    },
+    {
+      "id": "sec-edgar",
+      "name": "SEC EDGAR",
+      "description": "Official US filings and XBRL company facts from the Securities and Exchange Commission. Public, no key.",
+      "url": "https://www.sec.gov/edgar",
+      "docs_url": "https://www.sec.gov/edgar/sec-api-documentation"
+    },
+    {
+      "id": "tranco",
+      "name": "Tranco",
+      "description": "Research-grade ranking of the top one million domains, rebuilt daily. Useful as a free Domain Rating proxy.",
+      "url": "https://tranco-list.eu",
+      "docs_url": "https://tranco-list.eu/api_documentation"
+    },
+    {
+      "id": "vies",
+      "name": "EU VIES",
+      "description": "Official EU VAT number validation returning the registered business name and address. No key required.",
+      "url": "https://ec.europa.eu/taxation_customs/vies",
+      "docs_url": "https://ec.europa.eu/taxation_customs/vies/"
+    },
+    {
+      "id": "yahoo-finance-free",
+      "name": "Yahoo Finance",
+      "description": "Public quote and OHLC history endpoint used by the Yahoo Finance site. No key, unofficial and rate limited.",
+      "url": "https://finance.yahoo.com",
+      "docs_url": "https://query1.finance.yahoo.com/v8/finance/chart/AAPL"
+    },
+    {
+      "id": "pollinations",
+      "name": "Pollinations",
+      "description": "Open, keyless text-to-image generation served by Pollinations. No account and no key; prompts are public.",
+      "url": "https://pollinations.ai",
+      "docs_url": "https://github.com/pollinations/pollinations"
+    },
+    {
+      "id": "openrouter-models",
+      "name": "OpenRouter Models",
+      "description": "Live catalogue of models on OpenRouter with context length, modality and per-token pricing. Keyless.",
+      "url": "https://openrouter.ai",
+      "docs_url": "https://openrouter.ai/docs"
+    }
+  ],
+  "endpoints": [
+    {
+      "id": "webgraph--page_meta",
+      "provider": "webgraph",
+      "name": "Page metadata",
+      "description": "Title, description, canonical, Open Graph, Twitter card, JSON-LD types and top headings for one page.",
+      "price_micros": 1000,
+      "category": "web",
+      "tags": [
+        "no-markup",
+        "seo",
+        "scraping"
+      ],
+      "handler": "page_meta",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Absolute http(s) URL"
+          }
+        }
+      }
+    },
+    {
+      "id": "webgraph--fetch_markdown",
+      "provider": "webgraph",
+      "name": "Readable page text",
+      "description": "Fetch a page and reduce it to clean readable text with scripts, styles and markup stripped.",
+      "price_micros": 2000,
+      "category": "web",
+      "tags": [
+        "no-markup",
+        "scraping",
+        "llm"
+      ],
+      "handler": "fetch_markdown",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Absolute http(s) URL"
+          },
+          "max_chars": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 200000,
+            "default": 20000
+          }
+        }
+      }
+    },
+    {
+      "id": "webgraph--tech_fingerprint",
+      "provider": "webgraph",
+      "name": "Technology fingerprint",
+      "description": "Detect the framework, CDN and analytics stack behind a site, with the exact evidence for each finding.",
+      "price_micros": 5000,
+      "category": "web",
+      "tags": [
+        "no-markup",
+        "research",
+        "security"
+      ],
+      "handler": "tech_fingerprint",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Absolute http(s) URL"
+          }
+        }
+      }
+    },
+    {
+      "id": "webgraph--well_known",
+      "provider": "webgraph",
+      "name": "Agent discovery probe",
+      "description": "Probe the machine-readable surface of an origin: llms.txt, SKILL.md, openapi.json, sitemaps and .well-known artefacts, as a status matrix.",
+      "price_micros": 4000,
+      "category": "web",
+      "tags": [
+        "no-markup",
+        "agents",
+        "research"
+      ],
+      "handler": "well_known",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "origin"
+        ],
+        "properties": {
+          "origin": {
+            "type": "string",
+            "format": "uri",
+            "description": "Scheme and host, e.g. https://example.com"
+          }
+        }
+      }
+    },
+    {
+      "id": "sitedata--sitemap",
+      "provider": "sitedata",
+      "name": "Sitemap parser",
+      "description": "Parse a sitemap or sitemap index into URL lists with counts and last-modified.",
+      "price_micros": 1000,
+      "category": "seo",
+      "tags": [
+        "no-markup",
+        "seo"
+      ],
+      "handler": "sitemap",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Absolute http(s) URL"
+          }
+        }
+      }
+    },
+    {
+      "id": "sitedata--robots",
+      "provider": "sitedata",
+      "name": "Robots parser",
+      "description": "Parse robots.txt into per-agent rules, sitemap declarations and any content-signal directives.",
+      "price_micros": 500,
+      "category": "seo",
+      "tags": [
+        "no-markup",
+        "seo",
+        "agents"
+      ],
+      "handler": "robots",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Absolute http(s) URL"
+          }
+        }
+      }
+    },
+    {
+      "id": "sitedata--rss",
+      "provider": "sitedata",
+      "name": "Feed reader",
+      "description": "Parse an RSS or Atom feed into normalized items with title, link and date.",
+      "price_micros": 1000,
+      "category": "web",
+      "tags": [
+        "no-markup",
+        "content"
+      ],
+      "handler": "rss",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Absolute http(s) URL"
+          }
+        }
+      }
+    },
+    {
+      "id": "netintel--http_headers",
+      "provider": "netintel",
+      "name": "Header and redirect audit",
+      "description": "Follow the redirect chain and report status, server, cache policy, HSTS, CSP and the CDN edge in front of a URL.",
+      "price_micros": 1000,
+      "category": "infrastructure",
+      "tags": [
+        "no-markup",
+        "security",
+        "ops"
+      ],
+      "handler": "http_headers",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Absolute http(s) URL"
+          }
+        }
+      }
+    },
+    {
+      "id": "netintel--dns",
+      "provider": "netintel",
+      "name": "DNS records",
+      "description": "Resolve A, AAAA, MX, TXT, NS, CNAME or SOA records for a hostname.",
+      "price_micros": 500,
+      "category": "infrastructure",
+      "tags": [
+        "no-markup",
+        "ops"
+      ],
+      "handler": "dns",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9._-]{1,253}$",
+            "description": "Bare hostname, no scheme"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "A",
+              "AAAA",
+              "MX",
+              "TXT",
+              "NS",
+              "CNAME",
+              "SOA"
+            ],
+            "default": "A"
+          }
+        }
+      }
+    },
+    {
+      "id": "compute--hash",
+      "provider": "compute",
+      "name": "Hash text",
+      "description": "Digest a string with sha256, sha1, md5 or sha512.",
+      "price_micros": 100,
+      "category": "compute",
+      "tags": [
+        "no-markup",
+        "deterministic"
+      ],
+      "handler": "hash",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Text to digest"
+          },
+          "algorithm": {
+            "type": "string",
+            "enum": [
+              "sha256",
+              "sha1",
+              "md5",
+              "sha512"
+            ],
+            "default": "sha256"
+          }
+        }
+      }
+    },
+    {
+      "id": "compute--uuid",
+      "provider": "compute",
+      "name": "UUID generator",
+      "description": "Generate up to 100 random version-4 UUIDs. Free, because it is a local computation.",
+      "price_micros": 0,
+      "category": "compute",
+      "tags": [
+        "free",
+        "deterministic"
+      ],
+      "handler": "uuid",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "openmeteo--forecast",
+      "provider": "openmeteo",
+      "name": "Weather Forecast",
+      "description": "Current weather conditions including temperature, humidity, and wind for any latitude and longitude.",
+      "price_micros": 0,
+      "category": "weather",
+      "tags": [
+        "free",
+        "no-markup",
+        "weather"
+      ],
+      "handler": "openmeteo--forecast",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Latitude in decimal degrees, e.g. 52.52"
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "description": "Longitude in decimal degrees, e.g. 13.41"
+          },
+          "current": {
+            "type": "string",
+            "pattern": "^[a-z0-9_,]{1,200}$",
+            "default": "temperature_2m,relative_humidity_2m,wind_speed_10m",
+            "description": "Comma-separated weather variables"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Latitude in decimal degrees, e.g. 52.52"
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "description": "Longitude in decimal degrees, e.g. 13.41"
+          },
+          "current": {
+            "type": "string",
+            "pattern": "^[a-z0-9_,]{1,200}$",
+            "default": "temperature_2m,relative_humidity_2m,wind_speed_10m",
+            "description": "Comma-separated weather variables"
+          }
+        }
+      }
+    },
+    {
+      "id": "openmeteo--geocoding",
+      "provider": "openmeteo",
+      "name": "Geocoding Search",
+      "description": "Search for places by name and get coordinates, timezone, population, and administrative hierarchy.",
+      "price_micros": 0,
+      "category": "geo",
+      "tags": [
+        "free",
+        "no-markup",
+        "geocoding"
+      ],
+      "handler": "openmeteo--geocoding",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Place name to search for, e.g. berlin"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10,
+            "description": "Maximum number of results"
+          },
+          "language": {
+            "type": "string",
+            "description": "Language code for results",
+            "default": "en"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Place name to search for, e.g. berlin"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10,
+            "description": "Maximum number of results"
+          },
+          "language": {
+            "type": "string",
+            "description": "Language code for results",
+            "default": "en"
+          }
+        }
+      }
+    },
+    {
+      "id": "wikipedia--search",
+      "provider": "wikipedia",
+      "name": "Wikipedia Search",
+      "description": "Search Wikipedia articles and get titles, snippets, and page IDs for any query.",
+      "price_micros": 0,
+      "category": "reference",
+      "tags": [
+        "free",
+        "no-markup",
+        "encyclopedia"
+      ],
+      "handler": "wikipedia--search",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Search query, e.g. quantum computing"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Maximum number of results"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Search query, e.g. quantum computing"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Maximum number of results"
+          }
+        }
+      }
+    },
+    {
+      "id": "openalex--works-search",
+      "provider": "openalex",
+      "name": "OpenAlex Works Search",
+      "description": "Search scholarly works including papers, books, and datasets with open access metadata.",
+      "price_micros": 0,
+      "category": "reference",
+      "tags": [
+        "free",
+        "no-markup",
+        "scholarly"
+      ],
+      "handler": "openalex--works-search",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Search query for works, e.g. machine learning"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Results per page"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Search query for works, e.g. machine learning"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Results per page"
+          }
+        }
+      }
+    },
+    {
+      "id": "crossref--works-search",
+      "provider": "crossref",
+      "name": "Scholarly Works Search",
+      "description": "Search scholarly records and get title, authors, year, DOI and the canonical link.",
+      "price_micros": 0,
+      "category": "reference",
+      "tags": [
+        "free",
+        "no-markup",
+        "research"
+      ],
+      "handler": "crossref--works-search",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Search query, e.g. transformer architecture"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "default": 10,
+            "description": "Maximum results to return"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Search query, e.g. transformer architecture"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "default": 10,
+            "description": "Maximum results to return"
+          }
+        }
+      }
+    },
+    {
+      "id": "openlibrary--search",
+      "provider": "openlibrary",
+      "name": "Open Library Book Search",
+      "description": "Search millions of books by title, author, or subject with cover images and publish years.",
+      "price_micros": 0,
+      "category": "reference",
+      "tags": [
+        "free",
+        "no-markup",
+        "books"
+      ],
+      "handler": "openlibrary--search",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Search query, e.g. harry potter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20,
+            "description": "Maximum number of results"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Search query, e.g. harry potter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20,
+            "description": "Maximum number of results"
+          }
+        }
+      }
+    },
+    {
+      "id": "hackernews--topstories",
+      "provider": "hackernews",
+      "name": "Hacker News Top Stories",
+      "description": "Get the current top story IDs from Hacker News (up to 500, returns first 20).",
+      "price_micros": 0,
+      "category": "news",
+      "tags": [
+        "free",
+        "no-markup",
+        "tech-news"
+      ],
+      "handler": "hackernews--topstories",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {}
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "id": "github--repo",
+      "provider": "github",
+      "name": "GitHub Repository Info",
+      "description": "Fetch public repository metadata including stars, forks, license, topics, and owner.",
+      "price_micros": 0,
+      "category": "dev",
+      "tags": [
+        "free",
+        "no-markup",
+        "github"
+      ],
+      "handler": "github--repo",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "owner",
+          "repo"
+        ],
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner, e.g. nodejs"
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name, e.g. node"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "owner",
+          "repo"
+        ],
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner, e.g. nodejs"
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name, e.g. node"
+          }
+        }
+      }
+    },
+    {
+      "id": "devto--articles",
+      "provider": "devto",
+      "name": "Devto Articles",
+      "description": "Get latest articles from dev.to with optional tag filtering, including reading time and cover image.",
+      "price_micros": 0,
+      "category": "dev",
+      "tags": [
+        "free",
+        "no-markup",
+        "articles"
+      ],
+      "handler": "devto--articles",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "description": "Optional tag to filter articles, e.g. javascript"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20,
+            "description": "Articles per page"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "description": "Optional tag to filter articles, e.g. javascript"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20,
+            "description": "Articles per page"
+          }
+        }
+      }
+    },
+    {
+      "id": "frankfurter--latest",
+      "provider": "frankfurter",
+      "name": "Frankfurter Latest FX Rates",
+      "description": "Latest foreign exchange rates from the European Central Bank with base currency and optional symbols.",
+      "price_micros": 0,
+      "category": "finance",
+      "tags": [
+        "free",
+        "no-markup",
+        "fx"
+      ],
+      "handler": "frankfurter--latest",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "description": "Base currency code (ISO 4217)",
+            "default": "EUR"
+          },
+          "symbols": {
+            "type": "string",
+            "description": "Comma-separated target currency codes, e.g. USD,GBP,JPY"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "description": "Base currency code (ISO 4217)",
+            "default": "EUR"
+          },
+          "symbols": {
+            "type": "string",
+            "description": "Comma-separated target currency codes, e.g. USD,GBP,JPY"
+          }
+        }
+      }
+    },
+    {
+      "id": "coingecko--ping",
+      "provider": "coingecko",
+      "name": "CoinGecko Health Check",
+      "description": "Simple health check endpoint that returns the API status message.",
+      "price_micros": 0,
+      "category": "crypto",
+      "tags": [
+        "free",
+        "no-markup",
+        "health"
+      ],
+      "handler": "coingecko--ping",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {}
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "id": "coingecko--simple-price",
+      "provider": "coingecko",
+      "name": "CoinGecko Simple Price",
+      "description": "Get cryptocurrency prices in fiat currencies for one or more coin IDs.",
+      "price_micros": 0,
+      "category": "crypto",
+      "tags": [
+        "free",
+        "no-markup",
+        "prices"
+      ],
+      "handler": "coingecko--simple-price",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "string",
+            "description": "Comma-separated coin IDs, e.g. bitcoin,ethereum"
+          },
+          "vs_currencies": {
+            "type": "string",
+            "description": "Comma-separated target currencies, e.g. usd,eur",
+            "default": "usd"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "string",
+            "description": "Comma-separated coin IDs, e.g. bitcoin,ethereum"
+          },
+          "vs_currencies": {
+            "type": "string",
+            "description": "Comma-separated target currencies, e.g. usd,eur",
+            "default": "usd"
+          }
+        }
+      }
+    },
+    {
+      "id": "binance--ticker-price",
+      "provider": "binance",
+      "name": "Binance Ticker Price",
+      "description": "Real-time spot price for any trading pair on Binance.",
+      "price_micros": 0,
+      "category": "crypto",
+      "tags": [
+        "free",
+        "no-markup",
+        "spot-price"
+      ],
+      "handler": "binance--ticker-price",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "description": "Trading pair symbol, e.g. BTCUSDT",
+            "default": "BTCUSDT"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "description": "Trading pair symbol, e.g. BTCUSDT",
+            "default": "BTCUSDT"
+          }
+        }
+      }
+    },
+    {
+      "id": "coinbase--spot-price",
+      "provider": "coinbase",
+      "name": "Coinbase Spot Price",
+      "description": "Spot price for a crypto-fiat pair from Coinbase Exchange.",
+      "price_micros": 0,
+      "category": "crypto",
+      "tags": [
+        "free",
+        "no-markup",
+        "spot-price"
+      ],
+      "handler": "coinbase--spot-price",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "description": "Base currency, e.g. BTC",
+            "default": "BTC"
+          },
+          "currency": {
+            "type": "string",
+            "description": "Quote currency, e.g. USD",
+            "default": "USD"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "description": "Base currency, e.g. BTC",
+            "default": "BTC"
+          },
+          "currency": {
+            "type": "string",
+            "description": "Quote currency, e.g. USD",
+            "default": "USD"
+          }
+        }
+      }
+    },
+    {
+      "id": "nominatim--search",
+      "provider": "nominatim",
+      "name": "Nominatim Geocoding Search",
+      "description": "Geocode place names to latitude and longitude with address details using OpenStreetMap data.",
+      "price_micros": 0,
+      "category": "geo",
+      "tags": [
+        "free",
+        "no-markup",
+        "geocoding"
+      ],
+      "handler": "nominatim--search",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Place name or address to geocode, e.g. berlin"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "jsonv2"
+            ],
+            "default": "json",
+            "description": "Response format; json or jsonv2 only"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 10,
+            "description": "Maximum results"
+          },
+          "addressdetails": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 1,
+            "description": "Include address breakdown (0 or 1)"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Place name or address to geocode, e.g. berlin"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "jsonv2"
+            ],
+            "default": "json",
+            "description": "Response format; json or jsonv2 only"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 10,
+            "description": "Maximum results"
+          },
+          "addressdetails": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 1,
+            "description": "Include address breakdown (0 or 1)"
+          }
+        }
+      }
+    },
+    {
+      "id": "httpbin--get",
+      "provider": "httpbin",
+      "name": "HTTPBin GET Echo",
+      "description": "Echo the request headers, query parameters, and origin IP for connectivity testing.",
+      "price_micros": 0,
+      "category": "debug",
+      "tags": [
+        "free",
+        "no-markup",
+        "debug"
+      ],
+      "handler": "httpbin--get",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {}
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "id": "dictionaryapi--define",
+      "provider": "dictionaryapi",
+      "name": "Dictionary Definition",
+      "description": "Get word definitions, phonetics, audio, examples, synonyms, and antonyms from Wiktionary.",
+      "price_micros": 0,
+      "category": "reference",
+      "tags": [
+        "free",
+        "no-markup",
+        "dictionary"
+      ],
+      "handler": "dictionaryapi--define",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "word"
+        ],
+        "properties": {
+          "word": {
+            "type": "string",
+            "description": "English word to define, e.g. serendipity"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "word"
+        ],
+        "properties": {
+          "word": {
+            "type": "string",
+            "description": "English word to define, e.g. serendipity"
+          }
+        }
+      }
+    },
+    {
+      "id": "genderize--predict",
+      "provider": "genderize",
+      "name": "Genderize Prediction",
+      "description": "Predict gender probability for a given name with count and confidence.",
+      "price_micros": 0,
+      "category": "demographics",
+      "tags": [
+        "free",
+        "no-markup",
+        "names"
+      ],
+      "handler": "genderize--predict",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "First name to analyze, e.g. alex"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "First name to analyze, e.g. alex"
+          }
+        }
+      }
+    },
+    {
+      "id": "nationalize--predict",
+      "provider": "nationalize",
+      "name": "Nationalize Prediction",
+      "description": "Predict country probabilities for a given name with top 5 countries and confidence.",
+      "price_micros": 0,
+      "category": "demographics",
+      "tags": [
+        "free",
+        "no-markup",
+        "names"
+      ],
+      "handler": "nationalize--predict",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "First name to analyze, e.g. alex"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "First name to analyze, e.g. alex"
+          }
+        }
+      }
+    },
+    {
+      "id": "defillama-free--protocols",
+      "provider": "defillama-free",
+      "name": "DefiLlama Protocols",
+      "description": "List all DeFi protocols with TVL, chains, and categories, returning the top 20 by TVL.",
+      "price_micros": 0,
+      "category": "crypto",
+      "tags": [
+        "free",
+        "no-markup",
+        "defi"
+      ],
+      "handler": "defillama-free--protocols",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {}
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "id": "youtube--video-metadata",
+      "provider": "youtube",
+      "name": "Video Metadata",
+      "description": "Title, author, thumbnail and dimensions for one public YouTube video.",
+      "price_micros": 0,
+      "category": "social-media",
+      "tags": [
+        "free",
+        "no-markup",
+        "video"
+      ],
+      "handler": "youtube--video-metadata",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "description": "Public YouTube watch URL"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "description": "Public YouTube watch URL"
+          }
+        }
+      }
+    },
+    {
+      "id": "youtube--channel-uploads",
+      "provider": "youtube",
+      "name": "Channel Uploads",
+      "description": "The latest videos from a public YouTube channel, newest first.",
+      "price_micros": 0,
+      "category": "social-media",
+      "tags": [
+        "free",
+        "no-markup",
+        "feed"
+      ],
+      "handler": "youtube--channel-uploads",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "channel_id"
+        ],
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "pattern": "^UC[A-Za-z0-9_-]{20,24}$",
+            "example": "UCBa659QWEk1AI4Tg--mrJ2A",
+            "description": "Channel id beginning with UC"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "channel_id"
+        ],
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "pattern": "^UC[A-Za-z0-9_-]{20,24}$",
+            "example": "UCBa659QWEk1AI4Tg--mrJ2A",
+            "description": "Channel id beginning with UC"
+          }
+        }
+      }
+    },
+    {
+      "id": "tiktok--oembed",
+      "provider": "tiktok",
+      "name": "Video Embed",
+      "description": "Embed HTML and player dimensions for one public TikTok video URL. TikTok no longer returns a title or thumbnail.",
+      "price_micros": 0,
+      "category": "social-media",
+      "tags": [
+        "free",
+        "no-markup",
+        "video"
+      ],
+      "handler": "tiktok--oembed",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://www.tiktok.com/@scout2015/video/6718335390845095173",
+            "description": "Public TikTok video URL"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://www.tiktok.com/@scout2015/video/6718335390845095173",
+            "description": "Public TikTok video URL"
+          }
+        }
+      }
+    },
+    {
+      "id": "vimeo--oembed",
+      "provider": "vimeo",
+      "name": "Video Embed",
+      "description": "Title, author and thumbnail for one public Vimeo video URL.",
+      "price_micros": 0,
+      "category": "social-media",
+      "tags": [
+        "free",
+        "no-markup",
+        "video"
+      ],
+      "handler": "vimeo--oembed",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://vimeo.com/76979871",
+            "description": "Public Vimeo URL"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://vimeo.com/76979871",
+            "description": "Public Vimeo URL"
+          }
+        }
+      }
+    },
+    {
+      "id": "dailymotion--videos",
+      "provider": "dailymotion",
+      "name": "Video Search",
+      "description": "Search public Dailymotion videos with id, title, url, duration and view count.",
+      "price_micros": 0,
+      "category": "social-media",
+      "tags": [
+        "free",
+        "no-markup",
+        "search"
+      ],
+      "handler": "dailymotion--videos",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Free-text query; omit for the front page"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Free-text query; omit for the front page"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        }
+      }
+    },
+    {
+      "id": "hackernews--search",
+      "provider": "hackernews",
+      "name": "Story Search",
+      "description": "Full-text search over Hacker News stories and comments, with points and dates.",
+      "price_micros": 0,
+      "category": "news",
+      "tags": [
+        "free",
+        "no-markup",
+        "search"
+      ],
+      "handler": "hackernews--search",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "string",
+            "enum": [
+              "story",
+              "comment",
+              "show_hn",
+              "ask_hn"
+            ],
+            "default": "story"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "string",
+            "enum": [
+              "story",
+              "comment",
+              "show_hn",
+              "ask_hn"
+            ],
+            "default": "story"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        }
+      }
+    },
+    {
+      "id": "mastodon--tag-timeline",
+      "provider": "mastodon",
+      "name": "Hashtag Timeline",
+      "description": "Recent public posts for a hashtag on any Mastodon instance.",
+      "price_micros": 0,
+      "category": "social-media",
+      "tags": [
+        "free",
+        "no-markup",
+        "fediverse"
+      ],
+      "handler": "mastodon--tag-timeline",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tag"
+        ],
+        "properties": {
+          "tag": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_]{1,60}$"
+          },
+          "instance": {
+            "type": "string",
+            "default": "mastodon.social",
+            "description": "Instance hostname"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tag"
+        ],
+        "properties": {
+          "tag": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_]{1,60}$"
+          },
+          "instance": {
+            "type": "string",
+            "default": "mastodon.social",
+            "description": "Instance hostname"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        }
+      }
+    },
+    {
+      "id": "lemmy--communities",
+      "provider": "lemmy",
+      "name": "Communities",
+      "description": "Communities on a Lemmy instance with subscriber counts and local names.",
+      "price_micros": 0,
+      "category": "social-media",
+      "tags": [
+        "free",
+        "no-markup",
+        "fediverse"
+      ],
+      "handler": "lemmy--communities",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "instance": {
+            "type": "string",
+            "default": "lemmy.world"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "instance": {
+            "type": "string",
+            "default": "lemmy.world"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        }
+      }
+    },
+    {
+      "id": "peertube--videos",
+      "provider": "peertube",
+      "name": "Instance Videos",
+      "description": "Public videos from a PeerTube instance with views, duration and channel.",
+      "price_micros": 0,
+      "category": "social-media",
+      "tags": [
+        "free",
+        "no-markup",
+        "fediverse"
+      ],
+      "handler": "peertube--videos",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "instance": {
+            "type": "string",
+            "default": "framatube.org"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "instance": {
+            "type": "string",
+            "default": "framatube.org"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        }
+      }
+    },
+    {
+      "id": "openverse--images",
+      "provider": "openverse",
+      "name": "Open Image Search",
+      "description": "Search openly licensed images with creator, licence and full-size URL.",
+      "price_micros": 0,
+      "category": "web",
+      "tags": [
+        "free",
+        "no-markup",
+        "media"
+      ],
+      "handler": "openverse--images",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        }
+      }
+    },
+    {
+      "id": "jina--reader",
+      "provider": "jina",
+      "name": "Read Page As Markdown",
+      "description": "Fetch any public URL and return its main content as clean Markdown, with links preserved.",
+      "price_micros": 0,
+      "category": "web",
+      "tags": [
+        "free",
+        "no-markup",
+        "scraping"
+      ],
+      "handler": "jina--reader",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://example.com",
+            "description": "Public http(s) URL"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://example.com",
+            "description": "Public http(s) URL"
+          }
+        }
+      }
+    },
+    {
+      "id": "arbeitnow--jobs",
+      "provider": "arbeitnow",
+      "name": "Job Search",
+      "description": "Search open jobs by keyword, returning title, company, location, tags and the remote flag.",
+      "price_micros": 0,
+      "category": "jobs",
+      "tags": [
+        "free",
+        "no-markup",
+        "jobs"
+      ],
+      "handler": "arbeitnow--jobs",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "example": "engineer",
+            "description": "Keyword filter; omit for the newest postings"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "example": "engineer",
+            "description": "Keyword filter; omit for the newest postings"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        }
+      }
+    },
+    {
+      "id": "sec-edgar--company-facts",
+      "provider": "sec-edgar",
+      "name": "Company Facts",
+      "description": "XBRL facts for one SEC registrant by CIK, optionally filtered to a single tag such as Revenues.",
+      "price_micros": 0,
+      "category": "finance",
+      "tags": [
+        "free",
+        "no-markup",
+        "filings"
+      ],
+      "handler": "sec-edgar--company-facts",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cik"
+        ],
+        "properties": {
+          "cik": {
+            "type": "string",
+            "pattern": "^[0-9]{1,10}$",
+            "example": "320193",
+            "description": "SEC central index key, digits only"
+          },
+          "tag": {
+            "type": "string",
+            "example": "Revenues",
+            "description": "Optional XBRL tag to return in full"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cik"
+        ],
+        "properties": {
+          "cik": {
+            "type": "string",
+            "pattern": "^[0-9]{1,10}$",
+            "example": "320193",
+            "description": "SEC central index key, digits only"
+          },
+          "tag": {
+            "type": "string",
+            "example": "Revenues",
+            "description": "Optional XBRL tag to return in full"
+          }
+        }
+      }
+    },
+    {
+      "id": "tranco--rank",
+      "provider": "tranco",
+      "name": "Domain Rank",
+      "description": "Tranco rank for a domain, with the list date. A free stand-in for a proprietary Domain Rating.",
+      "price_micros": 0,
+      "category": "seo",
+      "tags": [
+        "free",
+        "no-markup",
+        "seo"
+      ],
+      "handler": "tranco--rank",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "domain"
+        ],
+        "properties": {
+          "domain": {
+            "type": "string",
+            "pattern": "^[a-z0-9.-]{3,253}$",
+            "example": "example.com",
+            "description": "Bare domain, no scheme"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "domain"
+        ],
+        "properties": {
+          "domain": {
+            "type": "string",
+            "pattern": "^[a-z0-9.-]{3,253}$",
+            "example": "example.com",
+            "description": "Bare domain, no scheme"
+          }
+        }
+      }
+    },
+    {
+      "id": "vies--vat-check",
+      "provider": "vies",
+      "name": "VAT Number Check",
+      "description": "Validate an EU VAT number and return the registered business name and address when valid.",
+      "price_micros": 0,
+      "category": "company-enrichment",
+      "tags": [
+        "free",
+        "no-markup",
+        "verification"
+      ],
+      "handler": "vies--vat-check",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "country",
+          "vat"
+        ],
+        "properties": {
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "example": "DE",
+            "description": "Two-letter member state code"
+          },
+          "vat": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9+*.]{2,14}$",
+            "example": "DE123456789",
+            "description": "VAT number including the country prefix"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "country",
+          "vat"
+        ],
+        "properties": {
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "example": "DE",
+            "description": "Two-letter member state code"
+          },
+          "vat": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9+*.]{2,14}$",
+            "example": "DE123456789",
+            "description": "VAT number including the country prefix"
+          }
+        }
+      }
+    },
+    {
+      "id": "yahoo-finance-free--chart",
+      "provider": "yahoo-finance-free",
+      "name": "Quote History",
+      "description": "Daily closes and volume for a ticker over a range, from the public Yahoo Finance chart endpoint.",
+      "price_micros": 0,
+      "category": "finance",
+      "tags": [
+        "free",
+        "no-markup",
+        "quotes"
+      ],
+      "handler": "yahoo-finance-free--chart",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "symbol"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9.^=-]{1,15}$",
+            "example": "AAPL",
+            "description": "Ticker symbol"
+          },
+          "range": {
+            "type": "string",
+            "enum": [
+              "5d",
+              "1mo",
+              "3mo",
+              "1y"
+            ],
+            "default": "1mo"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "symbol"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9.^=-]{1,15}$",
+            "example": "AAPL",
+            "description": "Ticker symbol"
+          },
+          "range": {
+            "type": "string",
+            "enum": [
+              "5d",
+              "1mo",
+              "3mo",
+              "1y"
+            ],
+            "default": "1mo"
+          }
+        }
+      }
+    },
+    {
+      "id": "pollinations--image",
+      "provider": "pollinations",
+      "name": "Generate Image",
+      "description": "Text-to-image from a prompt, returning the image URL and the byte count that was actually served.",
+      "price_micros": 0,
+      "category": "ai",
+      "tags": [
+        "free",
+        "no-markup",
+        "image"
+      ],
+      "handler": "pollinations--image",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "example": "a red cube on white",
+            "description": "What to draw; prompts are public"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 128,
+            "maximum": 1024,
+            "default": 512
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 128,
+            "maximum": 1024,
+            "default": 512
+          },
+          "model": {
+            "type": "string",
+            "example": "flux",
+            "description": "Model name served by Pollinations, e.g. flux or turbo"
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "example": "a red cube on white",
+            "description": "What to draw; prompts are public"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 128,
+            "maximum": 1024,
+            "default": 512
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 128,
+            "maximum": 1024,
+            "default": 512
+          },
+          "model": {
+            "type": "string",
+            "example": "flux",
+            "description": "Model name served by Pollinations, e.g. flux or turbo"
+          }
+        }
+      }
+    },
+    {
+      "id": "openrouter-models--list",
+      "provider": "openrouter-models",
+      "name": "Model Catalogue",
+      "description": "Every model on OpenRouter with context window, modality and per-token price, optionally only free ones.",
+      "price_micros": 0,
+      "category": "ai",
+      "tags": [
+        "free",
+        "no-markup",
+        "models"
+      ],
+      "handler": "openrouter-models--list",
+      "input": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "free_only": {
+            "type": "boolean",
+            "default": true,
+            "description": "Return only models priced at zero"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "free_only": {
+            "type": "boolean",
+            "default": true,
+            "description": "Return only models priced at zero"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        }
+      }
+    }
+  ],
+  "categories": [
+    {
+      "id": "web",
+      "name": "Web",
+      "description": "Extract facts from live pages."
+    },
+    {
+      "id": "seo",
+      "name": "Search & discovery",
+      "description": "Sitemaps, robots and feeds."
+    },
+    {
+      "id": "infrastructure",
+      "name": "Infrastructure",
+      "description": "HTTP, DNS and edge behaviour."
+    },
+    {
+      "id": "compute",
+      "name": "Compute",
+      "description": "Deterministic primitives."
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "description": "Current conditions and forecasts."
+    },
+    {
+      "id": "geo",
+      "name": "Geocoding",
+      "description": "Place search and coordinate lookup."
+    },
+    {
+      "id": "reference",
+      "name": "Reference",
+      "description": "Encyclopedias, scholarly works, and books."
+    },
+    {
+      "id": "news",
+      "name": "News",
+      "description": "Tech news and community stories."
+    },
+    {
+      "id": "dev",
+      "name": "Developer",
+      "description": "Code platforms and technical content."
+    },
+    {
+      "id": "finance",
+      "name": "Finance",
+      "description": "FX rates and market data."
+    },
+    {
+      "id": "crypto",
+      "name": "Crypto",
+      "description": "Cryptocurrency prices and DeFi data."
+    },
+    {
+      "id": "debug",
+      "name": "Debug",
+      "description": "HTTP and connectivity testing."
+    },
+    {
+      "id": "demographics",
+      "name": "Demographics",
+      "description": "Name-based gender and nationality analytics."
+    }
+  ]
+}

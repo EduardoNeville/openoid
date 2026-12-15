@@ -7,10 +7,9 @@
   "scripts": {
     "seed": "node src/seed.mjs",
     "start": "node src/server.mjs",
-    "mcp": "node src/mcp.mjs",
     "key": "node src/key.mjs",
     "test": "node test/smoke.mjs",
-    "prebuild": "node -e \"import('./src/docs.mjs').then(m => process.stdout.write(JSON.stringify(m.openapi())))\" > openapi.json",
+    "prebuild": "node tools/openapi.mjs",
     "build": "zudoku build",
     "postbuild": "node deploy/docs-postbuild.mjs",
     "predocs:dev": "npm run prebuild",

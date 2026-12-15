@@ -19,7 +19,10 @@ cd openoid
 | `PORT` | `8787` | the port the HTTP server listens on |
 | `HOST` | `0.0.0.0` | the address it binds |
 | `OPENOID_DB` | `data/openoid.db` | the SQLite file: catalog, accounts, sessions, runs and sealed provider keys |
-| `OPENOID_PUBLIC_ORIGIN` | `https://openoid.eduardoneville.com` | the origin printed in `/llms.txt`, `/llms-full.txt`, `/SKILL.md` and `/openapi.json`; never taken from the request `Host` header |
+| `OPENOID_PUBLIC_ORIGIN` | `https://openoid.eduardoneville.com` | the site's canonical origin (links, sitemap, `{{GATEWAY}}` substitution); never taken from the request `Host` header |
+| `OPENOID_GATEWAY_PUBLIC_ORIGIN` | `https://gateway.openoid.eduardoneville.com` | the gateway origin printed into the site's pages and meta tag |
+| `OPENOID_GATEWAY_URL` | `http://gateway:8892` | where the gateway registry sync fetches `/registry.json` |
+| `OPENOID_INTERNAL_TOKEN` | unset | required for `/internal/*`, the token-gated API the gateway calls for catalog, auth, BYOK and run claim/finish |
 | `OPENOID_SECRET` | unset | seals stored provider keys. 32 bytes as 64 hex characters or base64, or any passphrase, which is hashed with SHA-256. Without it, `POST /v1/provider-keys` answers `501 byok_unavailable` |
 | `OPENOID_ALLOW_SIGNUP` | `1` | set to `0` to close public key minting: `POST /v1/keys` then answers `403 signup_disabled`, and keys come from the operator |
 
@@ -64,17 +67,18 @@ not point two server processes at the same file, and scale by giving each instan
 database.
 
 Keys, passwords and session tokens are stored as hashes, never as plaintext. Provider keys are
-the exception that needs `OPENOID_SECRET`, because the executor has to send them upstream.
+the exception that needs `OPENOID_SECRET`, because the gateway fetches them through
+`/internal/provider-key` to send them upstream.
 
 ## Known limits
 
 - No password reset and no email delivery. A forgotten password means a new account, and a
   submission's record is the account page, not an inbox.
-- A connector call is bounded by a 20 s timeout, and there is no streaming or async run: the
-  request holds the connection until the tool answers.
-- Rate limits are per process and in memory, so restarting the process resets them and two
+- Tool execution lives at the gateway; Node serves the site, the catalog and the control plane.
+  If Node is down, the gateway's `/v1/run` answers `503 upstream_unavailable` (fail-closed audit).
+- Rate limits are per process and in memory, so restarting a process resets them and two
   instances do not share a budget. Put a proxy in front if you need hard limits.
-- The MCP server is stdio only; there is no remote transport to expose.
+- MCP is served by the gateway at `/mcp` (Streamable HTTP); Node no longer ships a stdio bridge.
 - Nested object schemas and `anyOf`/`items` are not enforced on inputs, though the documented
   formats are.
 - Catalog coverage is what the enumerator reached: upstream cursor paging stops after roughly 200
