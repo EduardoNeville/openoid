@@ -109,6 +109,62 @@
     "api.kadec0.xyz": {
       "note": "x402 pay-per-call only: every route answers a payment challenge, so no route is free and there is no key scheme to configure.",
       "hosts": []
+    },
+    "aaa-gas-prices": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "artificial-analysis": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "carfax": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "edmunds": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "finviz": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "idealist": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "iqair": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "nasdaq": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "secform4": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "the-companies-api": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "weather-underground": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "web3.career": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "yahoo-finance": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
+    },
+    "ycombinator": {
+      "note": "Paid catalog rows retired: no connector is configured here; the free stand-in is hosted at the gateway (https://gateway.openoid.eduardoneville.com).",
+      "hosts": []
     }
   }
 }

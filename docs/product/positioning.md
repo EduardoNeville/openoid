@@ -54,8 +54,8 @@ the same order.
 
 ## Why not call providers directly
 
-1. **One origin, one key.** 151 providers behind a single key, instead of 151
-   accounts and 152 auth styles.
+1. **One origin, one key.** 137 providers behind a single key, instead of 137
+   accounts and 137 auth styles.
 2. **Unified contracts.** Every endpoint validates input against its JSON Schema
    before the network call; failures are structured errors, not vendor HTML.
 3. **A run log.** Every run is recorded and nothing is charged for it; the
@@ -82,7 +82,7 @@ a listing must never link to them.
 ## Above the fold at 1440×900 (first CTA above 700 px)
 
 1. **Value line**, "The open-source marketplace for MCP servers" plus
-   "4,388 endpoints · 151 providers · 114 free", y ≈ 96 px.
+   "4,266 endpoints · 137 providers · 114 free", y ≈ 96 px.
 2. **GitHub mark and MIT badge** in the top-right header.
 3. **Search box** over the catalog, y ≈ 150 px.
 4. **A real tool row** with its price and provider, y ≈ 210 px.
