@@ -30,7 +30,7 @@ flowchart LR
   B[Browser] -->|HTTPS| CF[Cloudflare edge]
   CF -->|tunnel 01627bec| CD[cloudflared container]
   CD -->|http://traefik:80| TR[Traefik container]
-  TR -->|Host openoid.eduardoneville.com| O[openoid container :8890]
+  TR -->|Host openoid.dev| O[openoid container :8890]
   O --- V[(openoid-data volume)]
 ```
 
@@ -60,7 +60,7 @@ The existing Node process serves `/docs`, `/blog` and `/changelog` from
 `/app/docs-site`. The tool plane has moved to the gateway: Node answers `404` on
 `/v1/discover`, `/v1/inspect`, `/v1/run`, `/SKILL.md`, `/llms.txt`,
 `/llms-full.txt`, `/openapi.json` and `/.well-known/*`; those live at
-`https://gateway.openoid.eduardoneville.com`.
+`https://gateway.openoid.dev`.
 
 ## Shared env file and gateway origin
 
@@ -71,11 +71,11 @@ and provider credentials and stays out of the image and the repository.
 
 `deploy/docker-compose.yml` also sets `OPENOID_GATEWAY_URL: http://gateway:8892`
 over `proxy-net` and takes `OPENOID_GATEWAY_PUBLIC_ORIGIN` from the env file or the
-compose default `https://gateway.openoid.eduardoneville.com`. The gateway's own
+compose default `https://gateway.openoid.dev`. The gateway's own
 compose publishes `127.0.0.1:8892:8892` on the host loopback only (for host curl
-and tailscale serve) while Traefik routes `gateway.openoid.eduardoneville.com` on
+and tailscale serve) while Traefik routes `gateway.openoid.dev` on
 `proxy-net`. `OPENOID_PUBLIC_ORIGIN` (compose default
-`https://openoid.eduardoneville.com`) is never derived from the request's `Host`
+`https://openoid.dev`) is never derived from the request's `Host`
 header, which would print the proxy's own address to visitors.
 
 ## Runner
@@ -172,16 +172,16 @@ Then add this two-line block to
 before the final `- service: http_status:404` entry:
 
 ```yaml
-  - hostname: openoid.eduardoneville.com
+  - hostname: openoid.dev
     service: http://traefik:80
 ```
 
 ```bash
 docker restart cloudflare
 docker exec cloudflare cloudflared tunnel route dns \
-  01627bec-9f81-4672-9452-5e748bbdd4c2 openoid.eduardoneville.com
+  01627bec-9f81-4672-9452-5e748bbdd4c2 openoid.dev
 # "record already exists" is fine on a rerun.
-curl -fsS https://openoid.eduardoneville.com/ | grep -q Openoid && echo live
+curl -fsS https://openoid.dev/ | grep -q Openoid && echo live
 ```
 
 Traefik discovers the container from its labels, so no Traefik restart is

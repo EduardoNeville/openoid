@@ -171,7 +171,7 @@ try {
   assert.equal(missing.status, 404, 'an unknown page is 404');
   const missingHtml = await missing.text();
   assert.match(missingHtml, /<title>Not found<\/title>/, 'an unknown page says Not found');
-  assert.match(missingHtml, /<meta name="openoid-gateway" content="https:\/\/gateway\.openoid\.eduardoneville\.com" \/>/, '{{GATEWAY}} is substituted for the meta tag');
+  assert.match(missingHtml, /<meta name="openoid-gateway" content="https:\/\/gateway\.openoid\.dev" \/>/, '{{GATEWAY}} is substituted for the meta tag');
   console.log('✓ placeholder shell renders a per-route title, description, canonical, gateway and status');
 } finally {
   if (seoChild) {

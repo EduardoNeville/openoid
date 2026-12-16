@@ -3,7 +3,7 @@
 # Runs inside a throwaway root container with the host config directory at /work:
 #   docker run --rm -u 0:0 -v /home/eduardoneville/deepblue-flux:/work \
 #     -v "$PWD/deploy:/scripts:ro" alpine:3.21 \
-#     sh /scripts/cloudflare-ingress.sh openoid.eduardoneville.com
+#     sh /scripts/cloudflare-ingress.sh openoid.dev
 #
 # The edit is idempotent and only inserts a two-line block before the
 # http_status:404 catch-all. Every other entry is copied through untouched.

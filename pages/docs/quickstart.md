@@ -14,7 +14,7 @@ the key is not tied to it. It is stored only as a hash, so copy it when it is re
 shown once.
 
 ```bash
-curl -s -X POST https://openoid.eduardoneville.com/v1/keys \
+curl -s -X POST https://openoid.dev/v1/keys \
   -H 'content-type: application/json' -d '{}'
 ```
 
@@ -35,15 +35,15 @@ Put the key in `KEY` and send it as a bearer token. Each of the three calls answ
 ```bash
 KEY=ok_...
 
-curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/discover \
+curl -s -X POST https://gateway.openoid.dev/v1/discover \
   -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"query":"page metadata"}'
 
-curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/inspect \
+curl -s -X POST https://gateway.openoid.dev/v1/inspect \
   -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"endpoint":"webgraph--page_meta"}'
 
-curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/run \
+curl -s -X POST https://gateway.openoid.dev/v1/run \
   -H "Authorization: Bearer $KEY" -H 'idempotency-key: demo-1' \
   -H 'content-type: application/json' \
   -d '{"endpoint":"webgraph--page_meta","input":{"url":"https://example.com"}}'
@@ -90,7 +90,7 @@ The 236 endpoints priced at $0 answer without any key, under the gateway's per-I
 try the tools before you mint anything.
 
 ```bash
-curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/run \
+curl -s -X POST https://gateway.openoid.dev/v1/run \
   -H 'content-type: application/json' \
   -d '{"endpoint":"wikipedia--search","input":{"q":"parchment","limit":2}}'
 ```

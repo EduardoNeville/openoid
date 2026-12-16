@@ -8,8 +8,8 @@ const app = document.getElementById('app');
 const statusText = document.getElementById('status-text');
 const statusEl = document.querySelector('.status');
 const themeBtn = document.getElementById('theme-toggle');
-const PUBLIC_URL = 'https://openoid.eduardoneville.com';
-const GATEWAY = document.querySelector('meta[name="openoid-gateway"]')?.content || 'https://gateway.openoid.eduardoneville.com';
+const PUBLIC_URL = 'https://openoid.dev';
+const GATEWAY = document.querySelector('meta[name="openoid-gateway"]')?.content || 'https://gateway.openoid.dev';
 
 function setStatus(text, state = 'live') {
   statusText.textContent = text;

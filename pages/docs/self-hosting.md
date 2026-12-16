@@ -19,8 +19,8 @@ cd openoid
 | `PORT` | `8787` | the port the HTTP server listens on |
 | `HOST` | `0.0.0.0` | the address it binds |
 | `OPENOID_DB` | `data/openoid.db` | the SQLite file: catalog, accounts, sessions, runs and sealed provider keys |
-| `OPENOID_PUBLIC_ORIGIN` | `https://openoid.eduardoneville.com` | the site's canonical origin (links, sitemap, `{{GATEWAY}}` substitution); never taken from the request `Host` header |
-| `OPENOID_GATEWAY_PUBLIC_ORIGIN` | `https://gateway.openoid.eduardoneville.com` | the gateway origin printed into the site's pages and meta tag |
+| `OPENOID_PUBLIC_ORIGIN` | `https://openoid.dev` | the site's canonical origin (links, sitemap, `{{GATEWAY}}` substitution); never taken from the request `Host` header |
+| `OPENOID_GATEWAY_PUBLIC_ORIGIN` | `https://gateway.openoid.dev` | the gateway origin printed into the site's pages and meta tag |
 | `OPENOID_GATEWAY_URL` | `http://gateway:8892` | where the gateway registry sync fetches `/registry.json` |
 | `OPENOID_INTERNAL_TOKEN` | unset | required for `/internal/*`, the token-gated API the gateway calls for catalog, auth, BYOK and run claim/finish |
 | `OPENOID_SECRET` | unset | seals stored provider keys. 32 bytes as 64 hex characters or base64, or any passphrase, which is hashed with SHA-256. Without it, `POST /v1/provider-keys` answers `501 byok_unavailable` |

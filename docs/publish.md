@@ -22,7 +22,7 @@ them rather than restating them.
 
 ## What a submission needs
 
-Sign in at [`/publish`](https://openoid.eduardoneville.com/publish), then submit
+Sign in at [`/publish`](https://openoid.dev/publish), then submit
 the form. One submission is one object:
 
 | field | rule |

@@ -4,13 +4,13 @@ An open-source marketplace for MCP servers. Publishers submit a server, we revie
 it and add it to the catalog; people and agents then call every hosted tool through
 the gateway, free, with no account.
 
-Live at **https://openoid.eduardoneville.com** · tools and MCP at
-**https://gateway.openoid.eduardoneville.com** ·
+Live at **https://openoid.dev** · tools and MCP at
+**https://gateway.openoid.dev** ·
 [GitHub](https://github.com/EduardoNeville/openoid) · MIT licensed · Node 22
 built-ins only, no build step, no runtime dependencies.
 
 **4,388 endpoints · 151 providers · 236 free to run** on the live instance. Counts:
-[`/public/v1/stats`](https://openoid.eduardoneville.com/public/v1/stats) (a fresh
+[`/public/v1/stats`](https://openoid.dev/public/v1/stats) (a fresh
 offline seed with no gateway connection shows fewer rows).
 
 ## The split
@@ -19,7 +19,7 @@ This repository is the **website and control plane**: the UI, the catalog
 (`/public/v1/*`), accounts and sessions, free API keys, the run audit log, the BYOK
 vault and publishing. It has no tool execution and no MCP bridge.
 
-The **gateway** (`https://gateway.openoid.eduardoneville.com`) is the data plane:
+The **gateway** (`https://gateway.openoid.dev`) is the data plane:
 it serves the full catalog and executes tools over `POST /v1/discover`,
 `/v1/inspect`, `/v1/run`, the remote MCP endpoint at `/mcp`, and the generated
 agent docs `/SKILL.md`, `/llms.txt`, `/llms-full.txt`, `/openapi.json` and
@@ -36,25 +36,25 @@ MCP is a remote server at the gateway (Streamable HTTP), with three tools:
 `discover`, `inspect` and `run`.
 
 ```bash
-claude mcp add --transport http openoid https://gateway.openoid.eduardoneville.com/mcp
+claude mcp add --transport http openoid https://gateway.openoid.dev/mcp
 ```
 
 REST:
 
 ```bash
 # browse with no key (site)
-curl -s 'https://openoid.eduardoneville.com/public/v1/endpoints?q=page+metadata'
+curl -s 'https://openoid.dev/public/v1/endpoints?q=page+metadata'
 
 # run a free endpoint with no key (gateway)
-curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/run \
+curl -s -X POST https://gateway.openoid.dev/v1/run \
   -H 'content-type: application/json' \
   -d '{"endpoint":"wikipedia--search","input":{"q":"parchment","limit":2}}'
 
 # mint a key at the site, then use the full catalog at the gateway
-KEY=$(curl -s -X POST https://openoid.eduardoneville.com/v1/keys \
+KEY=$(curl -s -X POST https://openoid.dev/v1/keys \
   -H 'content-type: application/json' -d '{}' | jq -r .api_key)
 
-curl -s -X POST https://gateway.openoid.eduardoneville.com/v1/discover \
+curl -s -X POST https://gateway.openoid.dev/v1/discover \
   -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"query":"page metadata"}'
 ```
@@ -67,7 +67,7 @@ reach the control plane.
 ## Publishing your MCP server
 
 The catalog grows because publishers add to it. Publishing needs an identifiable
-account: open [`/publish`](https://openoid.eduardoneville.com/publish), register
+account: open [`/publish`](https://openoid.dev/publish), register
 with an email and a password, and submit one form.
 
 The form asks for a small, reviewed record, no SDK, no build, no fee:
@@ -142,7 +142,7 @@ an inbox.
 | `GET /categories`, `/brand`, `/agents`, `/publish`, `/about`, `/account` | UI pages (plus `/e/{id}`, `/p/{id}`, `/c/{id}`) |
 | `GET /sitemap.xml`, `/index.md`, `/palette-index.json` | generated site surfaces |
 
-Moved to the gateway (`https://gateway.openoid.eduardoneville.com`):
+Moved to the gateway (`https://gateway.openoid.dev`):
 `POST /v1/discover`, `POST /v1/inspect`, `POST /v1/run`, `/mcp`, `/SKILL.md`,
 `/llms.txt`, `/llms-full.txt`, `/openapi.json` and `/.well-known/*`. Unknown
 paths under `/v1/` answer `404 not_found`.
@@ -180,8 +180,8 @@ Environment variables:
 |---|---|---|
 | `PORT` / `HOST` | `8787` / `0.0.0.0` | listen address |
 | `OPENOID_DB` | `data/openoid.db` | SQLite file |
-| `OPENOID_PUBLIC_ORIGIN` | `https://openoid.eduardoneville.com` | canonical site origin for links, sitemap and shell placeholders |
-| `OPENOID_GATEWAY_PUBLIC_ORIGIN` | `https://gateway.openoid.eduardoneville.com` | gateway origin substituted into `{{GATEWAY}}` (the `openoid-gateway` meta tag and copy) |
+| `OPENOID_PUBLIC_ORIGIN` | `https://openoid.dev` | canonical site origin for links, sitemap and shell placeholders |
+| `OPENOID_GATEWAY_PUBLIC_ORIGIN` | `https://gateway.openoid.dev` | gateway origin substituted into `{{GATEWAY}}` (the `openoid-gateway` meta tag and copy) |
 | `OPENOID_GATEWAY_URL` | `http://gateway:8892` | where `syncGateway` fetches `/registry.json` |
 | `OPENOID_INTERNAL_TOKEN` | unset | enables `/internal/*`; without it those routes answer `403 internal_disabled` |
 | `OPENOID_SECRET` | unset | seals provider keys for BYOK |

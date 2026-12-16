@@ -33,7 +33,7 @@ come from the caller.
 The home page states what an agent does to connect, and lets you copy it:
 
 ```
-$ set up https://openoid.eduardoneville.com/SKILL.md
+$ set up https://openoid.dev/SKILL.md
 ```
 
 - One line, mono, on a `--subtle` strip with a copy button (the existing `data-action="copy"`

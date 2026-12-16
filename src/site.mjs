@@ -6,11 +6,11 @@ const origin = (raw, fallback) => {
 };
 
 export const PUBLIC_ORIGIN = origin(
-  process.env.OPENOID_PUBLIC_ORIGIN || 'https://openoid.eduardoneville.com',
-  'https://openoid.eduardoneville.com',
+  process.env.OPENOID_PUBLIC_ORIGIN || 'https://openoid.dev',
+  'https://openoid.dev',
 );
 
 export const GATEWAY_ORIGIN = origin(
-  process.env.OPENOID_GATEWAY_PUBLIC_ORIGIN || 'https://gateway.openoid.eduardoneville.com',
-  'https://gateway.openoid.eduardoneville.com',
+  process.env.OPENOID_GATEWAY_PUBLIC_ORIGIN || 'https://gateway.openoid.dev',
+  'https://gateway.openoid.dev',
 );

@@ -23,7 +23,7 @@ docs stay the source of truth, and the entry points at them rather than restatin
 
 ## The six fields
 
-Sign in at [/publish](https://openoid.eduardoneville.com/publish), then submit the form. One
+Sign in at [/publish](https://openoid.dev/publish), then submit the form. One
 submission is one object:
 
 | field | rule |
