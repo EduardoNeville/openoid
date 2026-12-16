@@ -1,5 +1,7 @@
 # 01 — The Atlas: the catalog as a zoomable place
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 **Thesis.** Openoid becomes a map, not a list: 4,456 tools sit in 67 districts on one
 continuous canvas where district area equals catalog share, adjacency equals lexical
 similarity, and zoom swaps representation — dot → card → dossier — instead of replacing

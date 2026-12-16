@@ -1,5 +1,7 @@
 # 13 — Feasibility bench
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 Measured on this host, not estimated. Scripts in `/tmp/bench/` (scratch).
 
 ## Method

@@ -1,5 +1,7 @@
 # 15 — Visual system v2: the instrument
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 Supersedes §2 of `14-home-personality-and-motion.md` (serif display, uppercase mono labels, 50 px field
 are deleted here, not tuned). Values marked *(borrowed)* are quoted in `docs/design/research/01` and `/06`.
 No webfonts, images, decorative gradients or build step. Light is the default; `[data-theme="night"]` is a

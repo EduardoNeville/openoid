@@ -1,5 +1,7 @@
 # 04 — Terminal ledger
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 ## Thesis
 
 Openoid becomes a data instrument: a persistent command line, a dense sortable ledger of every

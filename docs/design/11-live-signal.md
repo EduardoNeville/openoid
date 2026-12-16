@@ -1,5 +1,7 @@
 # 11 — Live Signal: the bench, not the register
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 **Thesis.** The register is a list of claims; this is a bench with three instruments pointed at the same 4,463 tools — one intent line re-projects the catalog (price depth / categories / provider wiring), and every latency or success figure is either a run on *this* instance or is drawn as unknown, never zero. That makes one thing possible the register cannot: it says *205 of 4,463 tools will run on this machine right now*, lets you probe one for $0.0010, and remembers what happened.
 
 ## References

@@ -23,8 +23,8 @@ do not rewrite them.
     Website:     https://openoid.dev/
     GitHub:      https://github.com/EduardoNeville/openoid
     Docs:        https://openoid.dev/docs
-    For agents:  https://openoid.dev/llms.txt
-    OpenAPI:     https://openoid.dev/openapi.json
+    For agents:  https://gateway.openoid.dev/llms.txt
+    OpenAPI:     https://gateway.openoid.dev/openapi.json
     Sign-in:     Not required to browse the catalog or to call the MCP server; an
                  account is needed only to publish a tool.
     License:     MIT
@@ -70,7 +70,8 @@ Status: **to do** (repo exists, description/topics still carry the old positioni
 Status: **to do**. The registry is the upstream list other directories read from, so do
 this one first.
 
-- Add a `server.json` for the stdio server (`node src/mcp.mjs`, run from the repo).
+- Add a `server.json` for the remote MCP server (`https://gateway.openoid.dev/mcp`,
+  Streamable HTTP). Node no longer ships a local stdio server.
   Follow the current schema in the registry repository:
   <https://github.com/modelcontextprotocol/registry>, its README has the exact
   `server.json` fields and the publish command. Do not copy a stale example from a blog.
@@ -88,11 +89,9 @@ Status: **to do**.
 - Server name: `Openoid`
 - Description: the block above.
 - Repository: `https://github.com/EduardoNeville/openoid`
-- If it asks for a run command / config, the stdio server is:
-
-      node src/mcp.mjs
-
-  with `OPENOID_API_KEY` set to a free anonymous key from <https://openoid.dev/docs>.
+- If it asks for a run command / config, the remote MCP endpoint is
+  `https://gateway.openoid.dev/mcp` (Streamable HTTP), with a free anonymous key
+  from `POST https://openoid.dev/v1/keys`.
 - Category: Developer Tools / Search & Data.
 - Tags: `mcp`, `marketplace`, `open-source`, `agents`, `openapi`.
 

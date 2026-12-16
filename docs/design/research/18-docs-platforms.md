@@ -1,5 +1,7 @@
 # 18 — Documentation platforms for 2026: one system for docs, blog and changelog
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 Evidence cut: **2026-12-14**. Every price and capability below was fetched from the vendor's own pricing/docs pages (URLs in the table), not from blog posts; local build proof for Zudoku 0.94.1 was run in `/tmp/ztest` on Node v24.23.0. Repo evidence: the main checkout has no `content/` yet; the live `:8890` server is worktree `…/worktrees/openoid/agent-surface` at `bcc5892` — `content/docs/` (5 files), `content/blog/` (3 files), `src/content.mjs`, `public/views-content.mjs`, `src/server.mjs` `/public/v1/content/:kind`, `.md` twins, `/blog/feed.xml`, `/docs/llms.txt`. Monid's `/docs` is Mintlify: `x-mint-proxy-version: 1.0.0-prod`, 131 indexed pages (`reports/06-docs-and-discovery.md`).
 
 ## Headline

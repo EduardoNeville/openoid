@@ -1,5 +1,7 @@
 # 18 — The polish pass: catalog rows, rail, header, set-up line
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 The operator's verdict: the navigation is a step in the right direction but the site "still looks
 amateur", including the catalog pages. The set-up line is fine in content but not in form; the docs and
 the palette are approved. Evidence: screenshots of `/c/scrapers` and `/e/agentline--calls_id` at

@@ -1,5 +1,7 @@
 # 08 — The Bench: a composable workspace
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 **Thesis.** Openoid is a workbench, not a register: six instruments — catalog, filters, tool, runs, wallet, reference — live in one split tree, all bound to a single bench cursor, and the user arranges them by dragging a header or typing a one-line layout. It makes comparison possible: pin two tools side by side, diff their schemas and prices, run either, and keep the catalog and the receipt on screen — the register can only show one page at a time and throws the list away when you open a tool.
 
 **References**
