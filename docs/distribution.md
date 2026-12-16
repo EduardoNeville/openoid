@@ -1,5 +1,8 @@
 # Getting Openoid found
 
+The evidence behind this checklist, and what not to bother with, is in
+[`agent-visibility.md`](agent-visibility.md).
+
 A copy-paste checklist for distribution. The canonical positioning is one sentence:
 **Openoid is the open-source marketplace for MCP servers: publish yours, we host it,
 one key, free to use.** Keep every listing on that line: no headline about running it yourself, no
