@@ -2,6 +2,8 @@
 
 The evidence behind this checklist, and what not to bother with, is in
 [`agent-visibility.md`](agent-visibility.md).
+Directory-specific steps are in
+[`checklists/chatgpt-app-directory.md`](checklists/chatgpt-app-directory.md).
 
 A copy-paste checklist for distribution. The canonical positioning is one sentence:
 **Openoid is the open-source marketplace for MCP servers: publish yours, we host it,
