@@ -121,8 +121,10 @@ an inbox.
 - Provider keys (bring-your-own-key) are sealed at rest with `OPENOID_SECRET`,
   never logged or echoed back, and fetched by the gateway only through the
   token-gated `/internal/provider-key` route.
-- Rate limits: 120 req/min per IP, 240 on `/public/*`; key/account/sign-in quotas
-  reset every five hours (30 keys, 20 accounts, 40 sign-ins per IP).
+- Rate limits: Node enforces 120 req/min per IP, 240 on `/public/*`, plus
+  five-hour per-IP quotas of 30 keys, 20 accounts and 40 sign-ins; the gateway
+  applies its own per-IP burst limit. There is no long-window anonymous run
+  quota.
 - No analytics, no third-party scripts, no external assets in the UI.
 
 ## Routes on Node
@@ -228,7 +230,8 @@ mounted by both the Node and gateway services.
 - Catalog coverage is what the enumerator reached: upstream cursor paging stops
   after roughly 200 to 300 documents per provider, so `catalog_complete` is
   reported by `/public/v1/stats` rather than assumed.
-- Rate limiting is per process and in-memory; restarting resets it.
+- Rate limiting is per process and in-memory; restarting resets it. Anonymous
+  keys have no long-window run quota beyond these per-IP limits.
 - Single-writer SQLite with `journal_mode=wal`: fine for one host, not a cluster.
 
 ## License

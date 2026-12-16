@@ -77,7 +77,10 @@ the exception that needs `OPENOID_SECRET`, because the gateway fetches them thro
 - Tool execution lives at the gateway; Node serves the site, the catalog and the control plane.
   If Node is down, the gateway's `/v1/run` answers `503 upstream_unavailable` (fail-closed audit).
 - Rate limits are per process and in memory, so restarting a process resets them and two
-  instances do not share a budget. Put a proxy in front if you need hard limits.
+  instances do not share a budget. Put a proxy in front if you need hard limits. Node enforces
+  120 req/min per IP (240 on `/public/*`) and five-hour per-IP quotas of 30 keys, 20 accounts
+  and 40 sign-ins; the gateway applies its own per-IP burst limit. There is no long-window
+  anonymous run quota.
 - MCP is served by the gateway at `/mcp` (Streamable HTTP); Node no longer ships a stdio bridge.
 - Nested object schemas and `anyOf`/`items` are not enforced on inputs, though the documented
   formats are.
