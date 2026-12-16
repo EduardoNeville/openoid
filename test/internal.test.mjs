@@ -84,6 +84,9 @@ const call = (base, path, { method = 'GET', token = TOKEN, body, rawBody, header
     '{"type":"object"}', 'http', 'http', '{"method":"GET","path":"/gone"}', 'local', 'gone', 1, 'fixed');
   insert.run('internaltest--hosted', 'tikhub', 'Hosted test endpoint', 'hosted', 0, 'test', '[]',
     '{"type":"object"}', 'gateway', 'hosted', null, 'gateway', 'hosted', 0, 'fixed');
+  seeded.prepare('insert into providers (id, name, description) values (?,?,?)').run('internaltestempty', '', '');
+  insert.run('internaltest--empty', 'internaltestempty', '', '', 0, '', '[]',
+    '{"type":"object"}', 'http', 'http', '{"method":"GET","path":"/empty"}', 'local', 'empty', 0, 'fixed');
   seeded.close();
 }
 
@@ -165,9 +168,38 @@ try {
   assert.ok(Array.isArray(connector.tags));
   assert.equal(connector.price_type, 'fixed');
   assert.equal(connector.free, connector.price_micros === 0);
+  assert.ok(Array.isArray(connector.keywords) && connector.keywords.length > 0, 'connector has heuristic keywords');
+  assert.ok(Array.isArray(connector.aliases) && connector.aliases.length > 0, 'connector has heuristic aliases');
   const native = catalog.endpoints.find((e) => e.kind === 'native');
   assert.ok(native, 'native endpoints are exported');
   assert.equal(native.spec, null, 'native endpoints carry spec:null');
+  assert.ok(Array.isArray(native.keywords), 'native endpoint has keywords array');
+  assert.ok(Array.isArray(native.aliases), 'native endpoint has aliases array');
+  for (const row of catalog.endpoints) {
+    assert.ok(Array.isArray(row.keywords), `${row.id} keywords is an array`);
+    assert.ok(Array.isArray(row.aliases), `${row.id} aliases is an array`);
+    assert.ok(row.keywords.every((k) => typeof k === 'string' && k.length > 0), `${row.id} keywords are strings`);
+    assert.ok(row.aliases.every((a) => typeof a === 'string' && a.length > 0), `${row.id} aliases are strings`);
+  }
+  const vin = catalog.endpoints.find((e) => e.id === 'bid_cars--get_vehicle_by_vin');
+  assert.ok(vin, 'VIN lookup connector endpoint is exported');
+  assert.ok(
+    [...vin.keywords, ...vin.aliases].some((term) => /vin decode/i.test(term)),
+    'VIN decode query matches the vehicle-by-VIN connector row',
+  );
+  const stockQuote = catalog.endpoints.find((e) => e.id === 'api_strale_io--x402_stock_quote');
+  assert.ok(stockQuote, 'stock quote connector endpoint is exported');
+  assert.ok(stockQuote.keywords.includes('stock quote'), 'curated connector row carries the stock quote need');
+  const secFilings = catalog.endpoints.find((e) => e.id === 'anyapi--v1_run_sec_filings');
+  assert.ok(secFilings, 'SEC filings connector endpoint is exported');
+  assert.ok(secFilings.keywords.includes('sec filings'), 'curated connector row carries the SEC filings need');
+  const domainRank = catalog.endpoints.find((e) => e.id === 'tranco--rank');
+  assert.ok(domainRank, 'native domain rank endpoint is exported');
+  assert.ok(domainRank.keywords.includes('domain rank'), 'curated native row carries the domain rank need');
+  const emptyRow = catalog.endpoints.find((e) => e.id === 'internaltest--empty');
+  assert.ok(emptyRow, 'empty endpoint is exported');
+  assert.deepEqual(emptyRow.keywords, [], 'unknown/empty row gets empty keywords');
+  assert.deepEqual(emptyRow.aliases, [], 'unknown/empty row gets empty aliases');
 
   const quoted = await call(base, '/internal/catalog', { headers: { 'if-none-match': `"${catalog.version}"` } });
   assert.equal(quoted.status, 304, 'quoted If-None-Match returns 304');
@@ -185,6 +217,19 @@ try {
   assert.equal(rebuilt.status, 200);
   assert.equal(rebuilt.headers.get('etag'), firstEtag, 'rebuilt catalog keeps the same ETag');
   assert.equal((await rebuilt.json()).version, catalog.version, 'rebuilt catalog keeps the same version');
+  const writer = open(DB);
+  try {
+    writer.prepare('update endpoints set name = ?, description = ? where id = ?')
+      .run('Quantum widget lookup', 'Find a quantum widget by identifier.', 'internaltest--empty');
+  } finally {
+    writer.close();
+  }
+  await sleep(2200);
+  const changedRes = await call(base, '/internal/catalog');
+  assert.equal(changedRes.status, 200);
+  assert.notEqual(changedRes.headers.get('etag'), firstEtag, 'content change updates the catalog ETag');
+  const changedRow = (await changedRes.json()).endpoints.find((e) => e.id === 'internaltest--empty');
+  assert.ok(changedRow.keywords.length > 0, 'heuristic keywords update when row content changes');
   const docsRes = await fetch(`${base}/openapi.json`);
   assert.equal(docsRes.status, 404, 'the tool OpenAPI moved to the gateway');
   console.log(`✓ catalog: ${catalog.endpoints.length} endpoints, ${catalog.providers.length} providers, ETag/304`);

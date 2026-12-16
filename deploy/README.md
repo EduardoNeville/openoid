@@ -139,15 +139,18 @@ OPENOID_TAG=sha-<previous-commit> docker compose -f deploy/docker-compose.yml up
 ## Boot
 
 `deploy/entrypoint.sh` copies the image's `catalog.json`, `catalog.local.json`,
-`providers.curation.json` and `catalog.native.json` from `/app/seed` into
-`/app/data` on every boot, runs `node src/ingest.mjs` (4,501 catalog rows, retired
-rows tombstoned), then starts `node src/server.mjs`; the gateway registry sync then
-adds hosted rows on the live network. The ingest is idempotent and never touches the
-native endpoints, so a new image's retirements, prices and curated hosts reach an
-existing volume instead of only a fresh one. If the ingest fails the site still
-starts on the catalog the volume already holds; a failed ingest on an empty
-database exits non-zero. The server seeds the native endpoints itself. The
-database and its WAL files live on the `openoid-data` volume, not in the image.
+`providers.curation.json`, `catalog.native.json` and `catalog.keywords.json` from
+`/app/seed` into `/app/data` on every boot, runs `node src/ingest.mjs` (4,501
+catalog rows, retired rows tombstoned), then starts `node src/server.mjs`; the
+gateway registry sync then adds hosted rows on the live network. The ingest is
+idempotent and never touches the native endpoints, so a new image's retirements,
+prices and curated hosts reach an existing volume instead of only a fresh one.
+`src/internal.mjs` reads the copied `catalog.keywords.json` for the curated
+`keywords`/`aliases` on `/internal/catalog`, falling back to a deterministic
+heuristic if the file is missing. If the ingest fails the site still starts on
+the catalog the volume already holds; a failed ingest on an empty database exits
+non-zero. The server seeds the native endpoints itself. The database and its WAL
+files live on the `openoid-data` volume, not in the image.
 
 ## Manual fallback
 
