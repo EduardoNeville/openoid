@@ -3,23 +3,23 @@ title: MCP server
 description: "The remote MCP endpoint at the gateway, its connection command, and the three tools it exposes."
 ---
 
-MCP lives at the gateway: `https://gateway.openoid.eduardoneville.com/mcp` (Streamable HTTP).
+MCP lives at the gateway: `https://gateway.openoid.dev/mcp` (Streamable HTTP).
 It exposes three tools — `discover`, `inspect` and `run` — from the same catalog the site
-browses, so a key minted at `https://openoid.eduardoneville.com` works here unchanged.
+browses, so a key minted at `https://openoid.dev` works here unchanged.
 
 ## Connect
 
 Add the remote server to your MCP harness. For Claude Code:
 
 ```bash
-claude mcp add --transport http openoid https://gateway.openoid.eduardoneville.com/mcp
+claude mcp add --transport http openoid https://gateway.openoid.dev/mcp
 ```
 
 Pass a key if you call anything that needs one (free endpoints also run keyless); mint a
 free anonymous key at the site:
 
 ```bash
-curl -s -X POST https://openoid.eduardoneville.com/v1/keys \
+curl -s -X POST https://openoid.dev/v1/keys \
   -H 'content-type: application/json' -d '{}'
 ```
 

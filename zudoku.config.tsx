@@ -173,8 +173,8 @@ const config: ZudokuConfig = {
     },
     customCss: ledgerCss,
   },
-  canonicalUrlOrigin: "https://openoid.eduardoneville.com",
-  sitemap: { siteUrl: "https://openoid.eduardoneville.com" },
+  canonicalUrlOrigin: "https://openoid.dev",
+  sitemap: { siteUrl: "https://openoid.dev" },
 };
 
 export default config;

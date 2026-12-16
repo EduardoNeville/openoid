@@ -58,7 +58,7 @@ jobs:
       packages: read
     env:
       OPENOID_TAG: sha-${{ github.sha }}
-      OPENOID_HOST: openoid.eduardoneville.com
+      OPENOID_HOST: openoid.dev
       TUNNEL_ID: 01627bec-9f81-4672-9452-5e748bbdd4c2
       CONFIG_ROOT: /home/eduardoneville/deepblue-flux
     steps:

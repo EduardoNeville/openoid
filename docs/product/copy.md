@@ -20,7 +20,7 @@ Primary CTA: **Browse the catalog** · Secondary: **Publish your tool**
 Search the hosted catalog by need: web, search, social, finance, jobs, gen-AI.
 
 ```bash
-curl -X POST https://gateway.openoid.eduardoneville.com/v1/discover \
+curl -X POST https://gateway.openoid.dev/v1/discover \
   -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
   -d '{"query": "page metadata"}'
@@ -31,7 +31,7 @@ curl -X POST https://gateway.openoid.eduardoneville.com/v1/discover \
 Read the authoritative input schema for one endpoint before you call it.
 
 ```bash
-curl -X POST https://gateway.openoid.eduardoneville.com/v1/inspect \
+curl -X POST https://gateway.openoid.dev/v1/inspect \
   -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
   -d '{"endpoint": "jina--reader"}'
@@ -43,7 +43,7 @@ Execute the endpoint and get typed JSON back. A run costs nothing, a failure
 costs nothing, and `Idempotency-Key` prevents a duplicate run.
 
 ```bash
-curl -X POST https://gateway.openoid.eduardoneville.com/v1/run \
+curl -X POST https://gateway.openoid.dev/v1/run \
   -H "Authorization: Bearer $KEY" \
   -H "Idempotency-Key: idem-1" \
   -H "Content-Type: application/json" \
@@ -78,7 +78,7 @@ The provider's price is the provider's; the marketplace adds nothing to it.
 Add the remote MCP server at the gateway:
 
 ```bash
-claude mcp add --transport http openoid https://gateway.openoid.eduardoneville.com/mcp
+claude mcp add --transport http openoid https://gateway.openoid.dev/mcp
 ```
 
 `discover` · `inspect` · `run`. Or call REST directly at the gateway:

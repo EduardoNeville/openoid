@@ -17,11 +17,11 @@ do not rewrite them.
                  free to use, MCP-native, works with Claude Code, Cursor, and any MCP
                  harness. BYOK where a tool needs the provider's own account; you pay
                  that provider directly. MIT licensed.
-    Website:     https://openoid.eduardoneville.com/
+    Website:     https://openoid.dev/
     GitHub:      https://github.com/EduardoNeville/openoid
-    Docs:        https://openoid.eduardoneville.com/docs
-    For agents:  https://openoid.eduardoneville.com/llms.txt
-    OpenAPI:     https://openoid.eduardoneville.com/openapi.json
+    Docs:        https://openoid.dev/docs
+    For agents:  https://openoid.dev/llms.txt
+    OpenAPI:     https://openoid.dev/openapi.json
     Sign-in:     Not required to browse the catalog or to call the MCP server; an
                  account is needed only to publish a tool.
     License:     MIT
@@ -38,7 +38,7 @@ Status: **to do** (repo exists, description/topics still carry the old positioni
 
       The open-source marketplace for MCP servers. Publish your server, we host it. One key for every tool in the catalog, free to use, MCP-native, works with Claude Code and Cursor. MIT.
 
-- Website field: `https://openoid.eduardoneville.com/`
+- Website field: `https://openoid.dev/`
 - Topics (paste one at a time; GitHub caps at 20):
 
       mcp
@@ -72,9 +72,9 @@ this one first.
   <https://github.com/modelcontextprotocol/registry>, its README has the exact
   `server.json` fields and the publish command. Do not copy a stale example from a blog.
 - Name/namespace: `com.openoid/openoid` (the registry requires a domain you control;
-  `openoid.eduardoneville.com` qualifies).
+  `openoid.dev` qualifies).
 - Description: the block above, trimmed to the field limit.
-- Homepage: `https://openoid.eduardoneville.com/`
+- Homepage: `https://openoid.dev/`
 - Repository: `https://github.com/EduardoNeville/openoid`
 
 ## 3. Smithery
@@ -89,7 +89,7 @@ Status: **to do**.
 
       node src/mcp.mjs
 
-  with `OPENOID_API_KEY` set to a free anonymous key from <https://openoid.eduardoneville.com/docs>.
+  with `OPENOID_API_KEY` set to a free anonymous key from <https://openoid.dev/docs>.
 - Category: Developer Tools / Search & Data.
 - Tags: `mcp`, `marketplace`, `open-source`, `agents`, `openapi`.
 
@@ -112,7 +112,7 @@ Status: **to do**.
 - Repository URL: `https://github.com/EduardoNeville/openoid`
 - Glama indexes from the repo, so the README carries the positioning; it does now.
 - Claim the listing once it appears and set the homepage to
-  `https://openoid.eduardoneville.com/`.
+  `https://openoid.dev/`.
 
 ## 6. awesome-mcp-servers
 
@@ -130,18 +130,18 @@ Status: **to do**.
 
 Status: **done** (in this change).
 
-- `https://openoid.eduardoneville.com/robots.txt` allows everything and names GPTBot,
+- `https://openoid.dev/robots.txt` allows everything and names GPTBot,
   OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-Web, anthropic-ai, PerplexityBot,
   Google-Extended, Applebot-Extended, CCBot, cohere-ai, meta-externalagent.
-- `https://openoid.eduardoneville.com/sitemap.xml` lists `/`, `/docs`, `/publish`,
+- `https://openoid.dev/sitemap.xml` lists `/`, `/docs`, `/publish`,
   `/about`, `/agents`, `/account`.
 - The shell carries title/description/OG/Twitter/JSON-LD statically, so a crawler that
   never runs JS still sees the positioning.
 - Verify after deploy:
 
-      curl -s https://openoid.eduardoneville.com/robots.txt
-      curl -s https://openoid.eduardoneville.com/sitemap.xml
-      curl -s https://openoid.eduardoneville.com/ | grep -o 'open-source marketplace for MCP servers'
+      curl -s https://openoid.dev/robots.txt
+      curl -s https://openoid.dev/sitemap.xml
+      curl -s https://openoid.dev/ | grep -o 'open-source marketplace for MCP servers'
 
 ## Do not
 

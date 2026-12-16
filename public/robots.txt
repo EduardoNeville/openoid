@@ -37,4 +37,4 @@ Allow: /
 User-agent: meta-externalagent
 Allow: /
 
-Sitemap: https://openoid.eduardoneville.com/sitemap.xml
+Sitemap: https://openoid.dev/sitemap.xml

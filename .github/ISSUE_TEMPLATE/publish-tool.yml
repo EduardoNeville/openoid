@@ -10,7 +10,7 @@ body:
         and use are free, and using the catalog needs no account.
 
         The normal path is the form at
-        [openoid.eduardoneville.com/publish](https://openoid.eduardoneville.com/publish),
+        [openoid.dev/publish](https://openoid.dev/publish),
         where the account signs in and the submission is tracked. Use this issue
         only if you would rather not register; read
         [docs/publish.md](https://github.com/EduardoNeville/openoid/blob/main/docs/publish.md)
