@@ -7,6 +7,9 @@ One free key and three calls: `discover` to search the catalog, `inspect` to rea
 authoritative input schema, `run` to execute the tool and get typed JSON back. Browsing the
 catalog never needs a key, and the $0 endpoints run without one.
 
+Connecting from a client instead? The per-client Claude, Cursor and VS Code install paths are
+on the [MCP server](/docs/mcp) page.
+
 ## Mint a free key
 
 A key is anonymous: no password, no card, no account page to visit. The email is optional and

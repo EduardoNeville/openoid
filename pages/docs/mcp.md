@@ -9,10 +9,49 @@ browses, so a key minted at `https://openoid.dev` works here unchanged.
 
 ## Connect
 
-Add the remote server to your MCP harness. For Claude Code:
+Add the remote server to your MCP harness.
+
+### Claude
+
+[Add Openoid as a custom connector](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Openoid&connectorUrl=https%3A%2F%2Fgateway.openoid.dev%2Fmcp), or in Claude Code:
 
 ```bash
 claude mcp add --transport http openoid https://gateway.openoid.dev/mcp
+```
+
+### Cursor
+
+[Install in Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=openoid&config=eyJ1cmwiOiJodHRwczovL2dhdGV3YXkub3Blbm9pZC5kZXYvbWNwIn0%3D), or add `openoid` under `mcpServers` in `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "openoid": {
+      "url": "https://gateway.openoid.dev/mcp"
+    }
+  }
+}
+```
+
+### VS Code
+
+One command adds it to your VS Code user profile (Copilot agent mode); for a portable config, add the `mcpServers` entry below to `~/.copilot/mcp-config.json` or `.mcp.json`:
+
+```bash
+code --add-mcp '{"name":"openoid","type":"http","url":"https://gateway.openoid.dev/mcp"}'
+```
+
+### Any MCP client
+
+```json
+{
+  "mcpServers": {
+    "openoid": {
+      "type": "http",
+      "url": "https://gateway.openoid.dev/mcp"
+    }
+  }
+}
 ```
 
 Pass a key if you call anything that needs one (free endpoints also run keyless); mint a
