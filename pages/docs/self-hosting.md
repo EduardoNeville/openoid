@@ -70,6 +70,12 @@ Keys, passwords and session tokens are stored as hashes, never as plaintext. Pro
 the exception that needs `OPENOID_SECRET`, because the gateway fetches them through
 `/internal/provider-key` to send them upstream.
 
+Back up with `npm run backup`: for a local `OPENOID_DB`, run
+`OPENOID_BACKUP_MODE=local npm run backup` to write `~/openoid-backups/<YYYY-MM-DD>/openoid.db`
+with a consistent `VACUUM INTO` copy (never a raw copy while WAL is active). Keep the database
+and `OPENOID_SECRET` together: without the same secret the sealed provider keys are
+unreadable. The container restore runbook is in `deploy/README.md`.
+
 ## Known limits
 
 - No password reset and no email delivery. A forgotten password means a new account, and a

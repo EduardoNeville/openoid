@@ -194,6 +194,18 @@ The live compose stack reads its shared secrets (including
 `OPENOID_INTERNAL_TOKEN`) from `/home/eduardoneville/.config/openoid-shared/env`,
 mounted by both the Node and gateway services.
 
+## Backups
+
+`npm run backup` writes a dated snapshot to `~/openoid-backups/<YYYY-MM-DD>/`
+(directory `0700`) from the live `openoid` container: a consistent `openoid.db`
+made with `VACUUM INTO`, plus `openoid-shared.env` and `openoid-secret.env`
+(each `0600`; values are never printed). Existing snapshots are never
+overwritten, and the newest `OPENOID_BACKUP_KEEP` (default `14`) dated dirs are
+kept. For a local database use
+`OPENOID_BACKUP_MODE=local OPENOID_DB=data/openoid.db npm run backup`; other
+overrides and the restore runbook are in
+[deploy/README.md](deploy/README.md#backups-and-restore).
+
 ## Layout
 
 | path | role |

@@ -9,6 +9,7 @@
     "start": "node src/server.mjs",
     "key": "node src/key.mjs",
     "test": "node test/smoke.mjs",
+    "backup": "node tools/backup.mjs",
     "prebuild": "node tools/openapi.mjs",
     "build": "zudoku build",
     "postbuild": "node deploy/docs-postbuild.mjs",
