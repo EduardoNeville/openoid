@@ -124,6 +124,7 @@ jobs:
     timeout-minutes: 15
     env:
       CONTAINER: openoid-ci-${{ github.run_id }}
+      IMAGE: openoid:ci-${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
 
@@ -133,14 +134,14 @@ jobs:
           path: docs-site
 
       - name: Build image
-        run: docker build -t openoid:ci .
+        run: docker build -t "$IMAGE" .
 
       - name: Run image
         run: |
           docker rm -f "$CONTAINER" 2>/dev/null || true
           docker run -d --name "$CONTAINER" -p 8894:8890 \
             --security-opt no-new-privileges --cap-drop ALL \
-            -e OPENOID_DB=/app/data/openoid.db openoid:ci
+            -e OPENOID_DB=/app/data/openoid.db "$IMAGE"
 
       - name: Health check
         run: |
@@ -177,3 +178,6 @@ jobs:
         run: |
           if [ "${{ job.status }}" != success ]; then docker logs "$CONTAINER" 2>/dev/null || true; fi
           docker rm -f "$CONTAINER" 2>/dev/null || true
+          docker rmi "$IMAGE" 2>/dev/null || true
+          # Best effort: drop the shared tag left by CI runs before unique tags.
+          docker rmi openoid:ci 2>/dev/null || true
