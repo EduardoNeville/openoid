@@ -188,6 +188,9 @@ Environment variables:
 | `OPENOID_INTERNAL_TOKEN` | unset | enables `/internal/*`; without it those routes answer `403 internal_disabled` |
 | `OPENOID_SECRET` | unset | seals provider keys for BYOK |
 | `OPENOID_ALLOW_SIGNUP` | `1` | set to `0` to close public key minting |
+| `OPENOID_IDEM_TTL_DAYS` | `7` | days an `Idempotency-Key` replays; older keys are cleared (`idem_key = null`) and the run row stays. `0` disables expiry |
+| `OPENOID_RUN_RETENTION_DAYS` | `0` | `0` keeps all run history; a positive N deletes run rows older than N days (`ledger` rows are not deleted) |
+| `OPENOID_RETENTION_INTERVAL_MINUTES` | `60` | how often the retention/expiry job runs; it also runs once on boot. Malformed values fall back to the defaults |
 
 `deploy/` carries the container entrypoint, a compose file and a systemd unit.
 The live compose stack reads its shared secrets (including
@@ -206,6 +209,7 @@ mounted by both the Node and gateway services.
 | `src/describe.mjs` | catalog description cleaning and generation |
 | `src/core.mjs` | seed, discover / inspect, accounts, sessions, publishing, runs |
 | `src/gateway-sync.mjs` | pulls the gateway hosted registry into the catalog |
+| `src/retention.mjs` | boot-time and scheduled run-log retention and idempotency-key expiry |
 | `src/internal.mjs` | the token-gated `/internal/*` API for the gateway |
 | `src/site.mjs` | canonical site and gateway origins from the environment |
 | `src/db.mjs` | SQLite schema, transactions, key and password hashing, sessions |
@@ -229,6 +233,10 @@ mounted by both the Node and gateway services.
   after roughly 200 to 300 documents per provider, so `catalog_complete` is
   reported by `/public/v1/stats` rather than assumed.
 - Rate limiting is per process and in-memory; restarting resets it.
+- Run history is kept forever by default (`OPENOID_RUN_RETENTION_DAYS=0`). With
+  pruning enabled, `ledger` rows are left in place and can reference a deleted
+  `run_id`. Idempotency keys expire after `OPENOID_IDEM_TTL_DAYS` (default 7); a
+  retry after expiry runs fresh with a new `run_id`.
 - Single-writer SQLite with `journal_mode=wal`: fine for one host, not a cluster.
 
 ## License
