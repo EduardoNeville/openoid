@@ -10,7 +10,12 @@ services:
     cap_drop:
       - ALL
     env_file:
+      # Shared by both compose projects (Node + gateway): OPENOID_INTERNAL_TOKEN
+      # and provider credentials. Must not hold OPENOID_SECRET.
       - /home/eduardoneville/.config/openoid-shared/env
+      # Node-only secret: OPENOID_SECRET (BYOK sealing key). The gateway never
+      # reads this file.
+      - /home/eduardoneville/.config/openoid-secret/env
     environment:
       HOST: 0.0.0.0
       PORT: "8890"

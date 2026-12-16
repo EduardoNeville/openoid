@@ -190,9 +190,14 @@ Environment variables:
 | `OPENOID_ALLOW_SIGNUP` | `1` | set to `0` to close public key minting |
 
 `deploy/` carries the container entrypoint, a compose file and a systemd unit.
-The live compose stack reads its shared secrets (including
-`OPENOID_INTERNAL_TOKEN`) from `/home/eduardoneville/.config/openoid-shared/env`,
-mounted by both the Node and gateway services.
+The live stacks read shared secrets (`OPENOID_INTERNAL_TOKEN` and provider
+credentials) from `/home/eduardoneville/.config/openoid-shared/env` (both the
+Node and gateway compose projects). `OPENOID_SECRET` lives separately in
+`/home/eduardoneville/.config/openoid-secret/env`, read only by the Node
+`openoid` service; the gateway never receives it. Both are `0640
+eduardoneville:docker` (secret parent dir `0750`), and editing them requires
+recreating the affected containers. Rotating `OPENOID_SECRET` invalidates all
+stored BYOK provider keys.
 
 ## Layout
 
