@@ -13,6 +13,8 @@ built-ins only, no build step, no runtime dependencies.
 [`/public/v1/stats`](https://openoid.dev/public/v1/stats) (a fresh
 offline seed with no gateway connection shows fewer rows).
 
+Remaining work for future agents: see [ROADMAP.md](ROADMAP.md).
+
 ## The split
 
 This repository is the **website and control plane**: the UI, the catalog
