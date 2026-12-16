@@ -207,6 +207,13 @@ it and switch to `/public/v1/endpoints/{id}` or the gateway's `/v1/inspect` for 
 you whether this instance holds the credential a connector needs, which is why a missing key is
 never mistaken for a broken endpoint.
 
-Every error is `{"error":{"code":"…","message":"…","details":{…}}}`. The gateway's tool surface is
-published as [OpenAPI](https://gateway.openoid.dev/openapi.json); the site control plane
-is in the [API reference](/docs/api-reference).
+Every error is `{"error":{"code":"…","message":"…","details":{…}}}`.
+
+## OpenAPI specs
+
+The gateway's tool surface is published as
+[OpenAPI](https://gateway.openoid.dev/openapi.json); the gateway owns
+`/openapi.json` for tool routes. The site control-plane spec is published only
+as the interactive [API reference](/docs/api-reference) (generated at docs
+build time from `tools/openapi.mjs`). Node intentionally returns `404` for
+`/openapi.json`; the old tool OpenAPI route is not reintroduced.

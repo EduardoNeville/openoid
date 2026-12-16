@@ -34,7 +34,8 @@ execution surface. Design history: `/home/eduardoneville/projects/openoid-gatewa
 - **Routes removed from Node (404 by design)**: `POST /v1/discover|inspect|run`,
   `/mcp`, `/SKILL.md`, `/llms.txt`, `/llms-full.txt`, `/openapi.json`,
   `/.well-known/*`. Unknown `/v1/*` and `/public/*` paths answer JSON 404
-  `not_found`. Tool routes live at the gateway.
+  `not_found`. Tool routes live at the gateway; the control-plane spec is only
+  the interactive `/docs/api-reference` page (item 4, decision b).
 - **Catalog data flow**: `data/catalog.native.json` (data-only metadata for 38
   providers / 49 native endpoints, handlers live in the `openoid-native` repo) is
   seeded on boot by `src/server.mjs` → `core.seed()`; `src/ingest.mjs` loads
@@ -262,7 +263,7 @@ only if env docs/behavior assumptions change.
 - Verify BYOK still round-trips on live or with the existing test suite
   (`node test/byok.test.mjs` with a test secret, `test/internal.test.mjs`).
 
-### 4. P2 — Decide and expose the control-plane OpenAPI URL (optional)
+### 4. P2 — Decide and expose the control-plane OpenAPI URL (resolved)
 
 **Problem**: `tools/openapi.mjs` generates the control-plane spec only at
 prebuild into repo-root `openapi.json` (gitignored), consumed by Zudoku at
@@ -270,19 +271,18 @@ prebuild into repo-root `openapi.json` (gitignored), consumed by Zudoku at
 after the cutover (tested in `test/internal.test.mjs`), and
 `deploy/docs-postbuild.mjs` does not copy the spec into `dist/`.
 
-**Files**: `deploy/docs-postbuild.mjs` and/or `src/server.mjs`, `test/boot.test.mjs`,
-`test/internal.test.mjs`, `deploy/README.md`, `pages/docs/api.md`.
+**Decision: (b)** — docs-only. The control-plane spec is published only as the
+interactive API reference at `https://openoid.dev/docs/api-reference`; the
+gateway owns the tool OpenAPI at `https://gateway.openoid.dev/openapi.json`;
+Node intentionally answers `404` for `/openapi.json`. No Node route, postbuild
+copy or test change was made; the existing 404 tests stay as the guard against
+reintroducing the old tool OpenAPI route.
 
-**Acceptance criteria**: pick one and record the decision here:
-- (a) Serve the generated control-plane spec at `https://openoid.dev/openapi.json`
-  (copy `openapi.json` into `dist/` during postbuild and expose it via the docs
-  static route or an explicit Node route), clearly labelled as the site/control
-  plane API (the gateway owns the tool spec at
-  `https://gateway.openoid.dev/openapi.json`); update the tests that currently
-  assert Node `/openapi.json` is 404 and the docs references; or
-- (b) Document in `pages/docs/api.md` and `README.md` that the control-plane
-  spec lives only on the `/docs/api-reference` page and the gateway owns
-  `/openapi.json`. Do not accidentally reintroduce the old tool OpenAPI route.
+**What was done**: recorded the decision here and clarified in `README.md` and
+`pages/docs/api.md` that the control-plane spec lives only at
+`/docs/api-reference` and `/openapi.json` on Node is 404 by design
+(`pages/docs/index.md` and `pages/docs/mcp.md` already matched and were left
+unchanged).
 
 ### 5. P2 — Enrich connector/native catalog export for agent discovery
 
