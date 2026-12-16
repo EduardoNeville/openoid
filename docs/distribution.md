@@ -8,6 +8,9 @@ A copy-paste checklist for distribution. The canonical positioning is one senten
 one key, free to use.** Keep every listing on that line: no headline about running it yourself, no
 price tables, no gateway jargon.
 
+Claude Connectors Directory: owner-run submission checklist in
+[`checklists/claude-connectors-directory.md`](checklists/claude-connectors-directory.md).
+
 Everything below uses the same block. If a form asks for fewer fields, drop fields;
 do not rewrite them.
 
