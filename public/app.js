@@ -1,6 +1,6 @@
 // Openoid web UI, plain ES module, no build step. Lists are filtered and paginated
 // on the server; every API string goes through esc() because the catalog is untrusted.
-import { viewBrand } from './views-content.mjs';
+import { viewBrand, endpointPageMeta } from './views-content.mjs';
 import { GROUPS, groupOf, withCounts } from './taxonomy.mjs';
 import { initPalette } from './palette-ui.mjs';
 
@@ -701,8 +701,9 @@ async function viewEndpoint(id) {
     cached('/public/v1/providers').catch(() => null),
   ]);
   const prov = Array.isArray(provs?.items) ? provs.items.find((p) => p.id === e.provider_id) : null;
-  // Same string entityMeta() renders server-side for /e/:id.
-  loadedPage = [clipped(`${e.name} · ${e.provider_id} · Openoid`, 60), clipped(e.description, 155)];
+  // Same template entityMeta() renders server-side for /e/:id.
+  const pageMeta = endpointPageMeta(e);
+  loadedPage = [pageMeta.title, pageMeta.description];
   const providerName = prov?.name || e.provider?.name || e.provider_id;
   const configured = prov?.configured;
   const schema = e.input_schema && typeof e.input_schema === 'object' ? e.input_schema : {};
@@ -728,7 +729,7 @@ async function viewEndpoint(id) {
 
   return `<header class="page-head">
       <div class="eyebrow"><a href="/">Catalog</a> / <a href="/p/${enc(e.provider_id)}">${esc(providerName)}</a> / <span class="mono">${esc(e.id)}</span></div>
-      <h1 class="page-title">${esc(e.name)}</h1>
+      <h1 class="page-title">${esc(pageMeta.h1)}</h1>
       <p class="lede">${esc(desc)}</p>
       <div class="badge-row">${kindBadge(e)} ${configuredBadge(e.kind === 'http' ? configured : null)} <span class="badge"><a href="/c/${enc(e.category)}">${esc(e.category)}</a></span>${source}</div>
       <div class="stats compact">

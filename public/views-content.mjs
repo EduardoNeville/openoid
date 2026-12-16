@@ -3,7 +3,70 @@
 // body), so a page is byte-identical however it arrives. Pure string functions:
 // no DOM, no fetch, no imports.
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = escapeHtml;
+
+// ---------------------------------------------------------- endpoint page
+// One template for /e/:id, imported by both the server shell and the client so
+// the title, H1 and description cannot drift. Phrased as the need a model fans
+// out to (free/paid + name + API for agents), never the raw endpoint id.
+const TITLE_SUFFIX = ' · Openoid';
+const AGENT_SUFFIX = ' for agents';
+const TITLE_MAX = 65;
+const H1_MAX = TITLE_MAX - TITLE_SUFFIX.length;
+const DESC_MAX = 160;
+
+const cleanText = (s) => String(s ?? '')
+  .replace(/[\u0000-\u001f\u007f]/g, ' ')
+  .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+  .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+  .replace(/`([^`]+)`/g, '$1')
+  .replace(/\*\*([^*]+)\*\*/g, '$1')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+const clipWords = (s, max) => {
+  const t = cleanText(s);
+  if (t.length <= max) return t;
+  if (max <= 1) return '…';
+  const cut = t.slice(0, max - 1);
+  const at = cut.lastIndexOf(' ');
+  const head = at > max * 0.6 ? cut.slice(0, at) : cut;
+  return `${head.trimEnd()}…`;
+};
+
+const isFree = (e) => (typeof e?.free === 'boolean' ? e.free : e?.price_micros === 0 && (e?.price_type || 'fixed') === 'fixed');
+
+export function endpointPageMeta(e = {}) {
+  const name = cleanText(e.name) || 'Endpoint';
+  const free = isFree(e);
+  const prefix = free ? 'Free ' : '';
+  const api = /api$/i.test(name) ? '' : ' API';
+  const trailing = `${api}${AGENT_SUFFIX}`;
+  const room = Math.max(8, H1_MAX - prefix.length - trailing.length);
+  const shownName = clipWords(name, room);
+  const h1 = `${prefix}${shownName}${trailing}`;
+  const title = `${h1}${TITLE_SUFFIX}`;
+
+  const provider = clipWords(cleanText(e.provider?.name || e.provider_id || 'Openoid'), 30);
+  const category = clipWords(cleanText(String(e.category || 'general').replace(/[-_]+/g, ' ')), 24);
+  const tail = `${free ? 'Free' : 'Paid'} ${category} endpoint from ${provider}; call it over MCP or REST.`;
+  const raw = cleanText(e.description);
+  let lead = `${name}: `;
+  let budget = DESC_MAX - tail.length - 2 - lead.length;
+  if (!raw || budget < 40) {
+    lead = '';
+    budget = DESC_MAX - tail.length - 2;
+  }
+  const summary = raw
+    ? clipWords(raw, Math.max(20, budget))
+    : clipWords(`${name}${AGENT_SUFFIX}`, Math.max(20, budget));
+  const body = `${lead}${summary}`;
+  const punct = /[.!?…]$/.test(body) ? '' : '.';
+  const description = `${body}${punct} ${tail}`;
+
+  return { title, h1, description };
+}
 
 // ------------------------------------------------------------------ brand
 const SWATCHES = [
