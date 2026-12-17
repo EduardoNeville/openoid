@@ -188,7 +188,9 @@ as the contract rather than assuming a deep check.
 
 ## The read-only catalog
 
-Five GET routes answer without a key, at 240 requests per minute per IP instead of 120:
+Five GET routes answer without a key, at 240 requests per minute per IP instead of 120
+(Node also enforces five-hour per-IP quotas of 30 keys, 20 accounts and 40 sign-ins, the
+gateway applies its own per-IP burst limit, and there is no long-window anonymous run quota):
 
 | route | answers |
 |---|---|

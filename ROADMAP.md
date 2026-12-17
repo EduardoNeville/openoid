@@ -311,25 +311,23 @@ poorly. Coordinate with the gateway lane item 5.
 - If a new data file is added, update `Dockerfile` / `deploy/entrypoint.sh`
   and `deploy/README.md` "Boot" section so the live container ships it.
 
-### 6. P2 — Anonymous quota semantics (product decision)
+### 6. P2 — Anonymous quota semantics (product decision) — DONE (decision (b))
 
-**Problem**: the old 300-runs-per-5h per-IP anonymous run quota was dropped when
-execution moved to the gateway; Node enforces only 120 req/min per IP (240 on
-`/public/*`) plus five-hour quotas for keys/accounts/sign-ins, and the gateway
-enforces its own per-IP burst limit (see gateway lane item 3). Docs today
-(`pages/docs/quickstart.md`: "the gateway and site enforce per-IP limits, and
-keys, accounts and sign-ins have five-hour quotas"; `README.md` Security) do not
-claim a run quota, and no 300/5h text remains in `pages/`, `docs/` or `README.md`.
+**Decision: (b)** — accept per-IP burst limits as the only anonymous control; do
+not add a long-window anonymous run quota in Node or the gateway.
 
-**Files**: decision record here + `README.md`, `pages/docs/quickstart.md`,
-`pages/docs/api.md`, `pages/docs/self-hosting.md`; gateway repo if enforced there.
+**Rationale**: Node already enforces per-IP burst limits (120 req/min, 240 on
+`/public/*`) and five-hour abuse quotas for keys/accounts/sign-ins (30/20/40),
+and the gateway enforces its own per-IP burst limit. No 300-runs-per-5h anonymous
+run quota exists in code, and none should be claimed in docs.
 
-**Acceptance criteria**:
-- Decide the product policy: either (a) add a long-window anonymous run quota
-  in the gateway (coordinate gateway lane) with documented config/tests, or
-  (b) accept per-IP burst limits as the only anonymous control. Record the
-  decision in this file (replace this item) and make `pages/docs/` + `README.md`
-  state exactly what is enforced; no claim without an implementation.
+**Enforced today** (verified in `src/server.mjs`): Node 120 req/min per IP and
+240 on `/public/*`; five-hour per-IP quotas of 30 keys, 20 accounts, 40
+sign-ins; gateway applies its own per-IP burst limit; there is no long-window
+anonymous run quota.
+
+**Files**: `README.md`, `pages/docs/quickstart.md`, `pages/docs/api.md`,
+`pages/docs/self-hosting.md` state the limits above; no code change.
 
 ### 7. P3 — Remove `public-v3/` and stale pre-cutover references
 

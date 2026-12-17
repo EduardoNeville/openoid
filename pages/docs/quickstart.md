@@ -86,8 +86,8 @@ needs an account of its own.
 
 ## Run a $0 endpoint without a key
 
-The 236 endpoints priced at $0 answer without any key, under the gateway's per-IP rate limit:
-try the tools before you mint anything.
+The 236 endpoints priced at $0 answer without any key, under the gateway's own per-IP burst
+limit: try the tools before you mint anything. There is no long-window anonymous run quota.
 
 ```bash
 curl -s -X POST https://gateway.openoid.dev/v1/run \
@@ -106,7 +106,7 @@ A keyed endpoint called without a key answers `401` instead of running; minting 
 | 404 | no such endpoint or route; browse the catalog for the ids that exist |
 | 409 | `already_pending` on publish: that repository already has a submission waiting for review |
 | 422 | the tool itself failed, or its provider has no credential on this instance; nothing was returned, and a failed call costs nothing |
-| 429 | rate limited; the gateway and site enforce per-IP limits, and keys, accounts and sign-ins have five-hour quotas |
+| 429 | rate limited; the site enforces 120 req/min per IP (240 on `/public/*`) and five-hour per-IP quotas of 30 keys, 20 accounts and 40 sign-ins, and the gateway enforces its own per-IP burst limit; there is no long-window anonymous run quota |
 | 503 | `upstream_unavailable`: the gateway could not reach the site's control plane to record the run (fail-closed audit) |
 
 Read the error body rather than retrying blind: `{"error":{"code":"...","message":"...","details":{...}}}`.
