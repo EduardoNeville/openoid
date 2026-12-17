@@ -26,7 +26,7 @@ ENV NODE_ENV=production \
 COPY package.json ./
 COPY src ./src
 COPY public ./public
-COPY data/catalog.json data/catalog.local.json data/providers.curation.json data/catalog.native.json ./seed/
+COPY data/catalog.json data/catalog.local.json data/providers.curation.json data/catalog.native.json data/catalog.keywords.json ./seed/
 COPY --from=docs /app/dist ./docs-site
 COPY deploy/entrypoint.sh /usr/local/bin/openoid-entrypoint
 

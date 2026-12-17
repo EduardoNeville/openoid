@@ -2,6 +2,7 @@
 // lookups, BYOK key retrieval, and run audit bookkeeping. Not documented or
 // exposed to browsers; every route requires OPENOID_INTERNAL_TOKEN.
 import { createHash, timingSafeEqual, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { nowIso } from './db.mjs';
 import * as core from './core.mjs';
 import { isConfigured, open as decrypt } from './crypto.mjs';
@@ -14,6 +15,93 @@ const parseJson = (raw, fallback) => {
   if (raw === null || raw === undefined || raw === '') return fallback;
   try { return JSON.parse(raw); } catch { return fallback; }
 };
+
+const KEYWORDS_FILE = new URL('../data/catalog.keywords.json', import.meta.url);
+const STOPWORDS = new Set([
+  'a', 'an', 'and', 'any', 'api', 'are', 'as', 'at', 'be', 'by', 'create', 'data', 'find',
+  'for', 'from', 'get', 'in', 'into', 'is', 'it', 'list', 'look', 'new', 'of', 'on', 'one',
+  'or', 'read', 'return', 'returns', 'search', 'that', 'the', 'this', 'to', 'up', 'use',
+  'using', 'via', 'with', 'you', 'your',
+]);
+
+const normalizeTerm = (value) => (typeof value === 'string'
+  ? value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim()
+  : '');
+const cleanCurated = (value) => (typeof value === 'string'
+  ? value.toLowerCase().replace(/\s+/g, ' ').trim()
+  : '');
+
+function listTerms(value, clean = normalizeTerm) {
+  const out = [];
+  const seen = new Set();
+  for (const item of Array.isArray(value) ? value : []) {
+    const term = clean(item);
+    if (!term || seen.has(term)) continue;
+    seen.add(term);
+    out.push(term);
+  }
+  return out;
+}
+
+// Curated overrides are read relative to this module so the repo and the image
+// (/app/src -> /app/data) work from any cwd. A missing file falls back to the heuristic.
+const CURATED_KEYWORDS = (() => {
+  try {
+    const raw = JSON.parse(readFileSync(KEYWORDS_FILE, 'utf8'));
+    const rows = raw && typeof raw === 'object' ? raw.endpoints : null;
+    const map = new Map();
+    for (const [id, entry] of Object.entries(rows && typeof rows === 'object' ? rows : {})) {
+      if (!entry || typeof entry !== 'object') continue;
+      map.set(id, { keywords: listTerms(entry.keywords, cleanCurated), aliases: listTerms(entry.aliases, cleanCurated) });
+    }
+    return map;
+  } catch {
+    return new Map();
+  }
+})();
+
+function deriveSearchTerms(row, providerName) {
+  const curated = CURATED_KEYWORDS.get(row.id);
+  if (curated) return { keywords: curated.keywords, aliases: curated.aliases };
+  const name = normalizeTerm(row.name);
+  const description = normalizeTerm(row.description);
+  const category = normalizeTerm(row.category);
+  const tags = listTerms(parseJson(row.tags, []));
+  const provider = normalizeTerm(row.provider_id);
+  const providerLabel = normalizeTerm(providerName);
+  if (!name && !description && !category && !tags.length) return { keywords: [], aliases: [] };
+  const keywords = [];
+  const aliases = [];
+  const seen = new Set();
+  const aliasSeen = new Set();
+  const addKeyword = (value) => {
+    if (!value || seen.has(value) || keywords.length >= 12) return;
+    seen.add(value);
+    keywords.push(value);
+  };
+  const addAlias = (value) => {
+    if (!value || aliasSeen.has(value) || aliases.length >= 5) return;
+    aliasSeen.add(value);
+    aliases.push(value);
+  };
+  addKeyword(name);
+  addKeyword(category);
+  for (const tag of tags) addKeyword(tag);
+  if (provider) addKeyword(provider);
+  if (providerLabel && providerLabel !== provider) addKeyword(providerLabel);
+  for (const word of name.split(' ')) {
+    if (word.length >= 3 && !STOPWORDS.has(word)) addKeyword(word);
+  }
+  const descriptionWords = description.split(' ').filter((w) => w.length >= 3 && !STOPWORDS.has(w));
+  for (const word of descriptionWords.slice(0, 8)) addKeyword(word);
+  const unverb = name.replace(/^(get|look up|create|fetch|search|list|read|find|check|query|build|make|run)\s+/, '');
+  addAlias(name);
+  if (unverb && unverb !== name) addAlias(unverb);
+  if (provider && name) addAlias(`${provider} ${name}`);
+  if (providerLabel && name) addAlias(`${providerLabel} ${name}`);
+  if (!aliases.length && category) addAlias(category);
+  return { keywords, aliases };
+}
 
 function tokenState(req) {
   const expected = process.env.OPENOID_INTERNAL_TOKEN || '';
@@ -35,6 +123,7 @@ function buildCatalog(db) {
     order by id
   `).all();
   const providerRows = db.prepare('select id, name, description, url, docs_url, base_url, auth from providers').all();
+  const providerNames = new Map(providerRows.map((p) => [p.id, p.name]));
   const usedProviders = new Set(endpointRows.map((e) => e.provider_id));
   const providers = providerRows
     .filter((p) => usedProviders.has(p.id))
@@ -51,6 +140,7 @@ function buildCatalog(db) {
   const endpoints = endpointRows.map((row) => {
     const kind = row.kind || 'native';
     const priceType = row.price_type || 'fixed';
+    const { keywords, aliases } = deriveSearchTerms(row, providerNames.get(row.provider_id));
     return {
       id: row.id,
       provider: row.provider_id,
@@ -58,6 +148,8 @@ function buildCatalog(db) {
       description: row.description,
       category: row.category,
       tags: parseJson(row.tags, []),
+      keywords,
+      aliases,
       price_micros: row.price_micros,
       price_type: priceType,
       free: row.price_micros === 0 && priceType === 'fixed',

@@ -1,0 +1,82 @@
+{
+  "updated_at": "2026-12-16",
+  "note": "Curated natural-language discovery needs per endpoint id for the /internal/catalog snapshot. Entries override the deterministic heuristic in src/internal.mjs; rows without an entry fall back to heuristic keywords/aliases derived from name, description, tags, category and provider.",
+  "endpoints": {
+    "bid_cars--get_vehicle_by_vin": {
+      "keywords": ["vin decode", "vin lookup", "vehicle by vin", "vehicle identification number", "car history", "decode vin"],
+      "aliases": ["vin decoder", "lookup vehicle by vin", "vehicle lookup by vin", "bid.cars vin"]
+    },
+    "api_strale_io--x402_stock_quote": {
+      "keywords": ["stock quote", "stock price", "share price", "ticker quote", "equity quote"],
+      "aliases": ["quote stock ticker", "stock ticker lookup", "live stock price"]
+    },
+    "api_strale_io--x402_v2_stock_quote": {
+      "keywords": ["stock quote", "stock price", "share price", "ticker quote", "equity quote"],
+      "aliases": ["quote stock ticker", "stock ticker lookup", "live stock price"]
+    },
+    "anyapi--v1_run_sec_filings": {
+      "keywords": ["sec filings", "sec edgar filings", "edgar filings", "company filings", "annual report", "10-k", "10-q"],
+      "aliases": ["sec edgar", "filings search", "public company filings"]
+    },
+    "sec-edgar--company-facts": {
+      "keywords": ["sec filings", "company facts", "sec company facts", "public company filings", "edgar company facts"],
+      "aliases": ["sec edgar company facts", "cik company facts"]
+    },
+    "tranco--rank": {
+      "keywords": ["domain rank", "domain ranking", "website rank", "site rank", "domain popularity"],
+      "aliases": ["tranco rank", "domain rating", "website ranking"]
+    },
+    "openmeteo--forecast": {
+      "keywords": ["weather forecast", "weather", "temperature forecast", "rain forecast"],
+      "aliases": ["current weather", "forecast weather"]
+    },
+    "openmeteo--geocoding": {
+      "keywords": ["geocoding", "geocode address", "latitude longitude lookup", "city coordinates"],
+      "aliases": ["address geocoder", "place geocoding"]
+    },
+    "nominatim--search": {
+      "keywords": ["geocoding", "geocode address", "place search", "lat lon lookup"],
+      "aliases": ["nominatim geocoding", "openstreetmap geocoding"]
+    },
+    "webgraph--page_meta": {
+      "keywords": ["page metadata", "page title", "meta description", "open graph tags", "page preview"],
+      "aliases": ["url metadata", "link preview metadata", "og tags"]
+    },
+    "wikipedia--search": {
+      "keywords": ["wikipedia search", "encyclopedia lookup", "wiki article search"],
+      "aliases": ["wiki lookup", "wikipedia article"]
+    },
+    "coingecko--simple-price": {
+      "keywords": ["crypto price", "cryptocurrency price", "bitcoin price", "token price", "coin price"],
+      "aliases": ["coin price lookup", "crypto spot price"]
+    },
+    "frankfurter--latest": {
+      "keywords": ["fx rates", "exchange rate", "currency conversion", "foreign exchange rates"],
+      "aliases": ["currency exchange", "forex rates"]
+    },
+    "netintel--dns": {
+      "keywords": ["dns lookup", "dns records", "mx records", "nameserver lookup"],
+      "aliases": ["domain dns records", "resolve dns"]
+    },
+    "crossref--works-search": {
+      "keywords": ["scholarly papers", "academic paper search", "citation search", "doi lookup", "research papers"],
+      "aliases": ["crossref search", "paper metadata search"]
+    },
+    "openalex--works-search": {
+      "keywords": ["scholarly papers", "academic paper search", "research works", "citation lookup"],
+      "aliases": ["openalex search", "academic works search"]
+    },
+    "github--repo": {
+      "keywords": ["github repository", "repo info", "repository metadata"],
+      "aliases": ["github repo info", "repository lookup"]
+    },
+    "vies--vat-check": {
+      "keywords": ["vat number check", "vat validation", "eu vat lookup"],
+      "aliases": ["validate vat number", "vat checker"]
+    },
+    "mobyrick--search": {
+      "keywords": ["sec reporting owners", "sec ownership search", "13f filer search", "insider ownership search"],
+      "aliases": ["sec owner lookup", "reporting owner search"]
+    }
+  }
+}
