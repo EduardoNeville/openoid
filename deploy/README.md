@@ -1,26 +1,5 @@
 # Deploying Openoid
 
-## Serving on the tailnet (this host)
-
-The host runs the same server as a systemd **user** unit on loopback, with `tailscale serve`
-terminating TLS in front of it. No published port, no tunnel, valid certificate, tailnet only.
-
-| | |
-| unit | `~/.config/systemd/user/openoid.service` (installed from `deploy/openoid.service`) |
-| env | `~/.config/openoid/env`, mode 600: `PORT`, `HOST`, `OPENOID_PUBLIC_ORIGIN`, `OPENOID_GATEWAY_PUBLIC_ORIGIN`, `OPENOID_SECRET` |
-| log | `~/.local/state/openoid.log` |
-| URL | `https://phalanx.tail281a7a.ts.net:8890/` |
-| expose | `sudo tailscale serve --bg --https=8890 http://127.0.0.1:8890` |
-| restart | `systemctl --user restart openoid` · status: `systemctl --user status openoid` |
-
-`OPENOID_PUBLIC_ORIGIN` must equal the served URL: it is what the `rel=canonical` link,
-sitemap and shell placeholders report. `OPENOID_GATEWAY_PUBLIC_ORIGIN` is the gateway origin
-substituted into `{{GATEWAY}}` (the site's `openoid-gateway` meta tag and copy). Linger is enabled, so the unit starts at boot without a login, and the
-serve config is persisted by tailscaled. The unit's `ExecStart` names an nvm node by absolute path —
-if that version is removed, point it at the current one.
-
-## The container path
-
 Openoid is one stateless Node container plus a SQLite volume. Cloudflare Tunnel
 terminates TLS, Traefik routes by hostname, and the container serves port 8890
 on the external `proxy-net`. No host port is published.
@@ -34,62 +13,415 @@ flowchart LR
   O --- V[(openoid-data volume)]
 ```
 
+The legacy tailnet systemd unit is **not** the serving path any more; see
+[Legacy tailnet unit](#legacy-tailnet-unit-cleanup) for its current state and
+cleanup.
+
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | `Dockerfile` | Multi-stage `node:24-bookworm-slim`: a Node stage builds the Zudoku docs into `docs-site`, the runtime stage copies only `docs-site` (no `node_modules`) and runs as `node`, healthcheck on `/` |
-| `deploy/entrypoint.sh` | Refreshes `/app/data` from `/app/seed` (including `catalog.native.json`) and ingests the catalog on every boot, then `exec`s the server |
-| `deploy/docker-compose.yml` | `openoid` service, `openoid-data` volume, Traefik labels, `proxy-net`, no published ports; reads the shared and Node-only secret env files below |
-| `deploy/cloudflare-ingress.sh` | Idempotently inserts the one hostname before the `http_status:404` catch-all |
-| `.github/workflows/deploy.yml` | Builds on every PR/main push, deploys only on main push or manual dispatch |
+| `deploy/entrypoint.sh` | Refreshes `/app/data` from `/app/seed` on every boot and ingests the catalog, then `exec`s the server |
+| `deploy/docker-compose.yml` | `openoid` service, `openoid-data` volume, Traefik labels, `proxy-net`, no published ports; reads the shared env file plus the Node-only secret env file (see [Env files](#env-files-and-secret-split)) |
+| `deploy/cloudflare-ingress.sh` | Fallback only: inserts the `openoid.dev` hostname into a local `config.yml` if the tunnel is ever switched back from dashboard management |
+| `deploy/prune-images.sh` | Post-deploy local image retention: keeps the newest `OPENOID_KEEP_IMAGES` (default 5) `sha-*` tags plus current, previous and `:latest`, and prunes dangling layers |
+| `tools/backup.mjs` | Snapshot tool behind `npm run backup` (see [Backup and restore](#backup-and-restore)) |
+| `deploy/openoid.service` | Legacy tailnet user unit, kept for reference; not the deployed service |
+| `.github/workflows/deploy.yml` | PRs build an image only; `main` pushes and manual dispatches build locally on the runner and deploy |
+| `.github/workflows/ci.yml` | `test`, `docs` and `image` jobs; builds, verifies and runs the image to prove it serves |
+
+## Deploy
+
+The deploy workflow runs on the self-hosted runner
+`[self-hosted, linux, x64, phalanx]`. Everything is built locally on the host:
+there is **no GHCR push and no GHCR pull** (host egress to GHCR's upload endpoint
+intermittently black-holes in SYN-SENT). The image name keeps the
+`ghcr.io/eduardoneville/openoid` prefix as a local tag only.
+
+- A pull request runs the `build` job: `docker build --platform linux/amd64 -t
+  ghcr.io/eduardoneville/openoid:pr-<number> .`. It never deploys and never
+  pushes.
+- A push to `main` or a `workflow_dispatch` runs the `deploy` job (concurrency
+  group `deploy-openoid`, not cancel-in-progress):
+  1. Checks that the runner can reach Docker and the `proxy-net` network.
+  2. Builds `ghcr.io/eduardoneville/openoid:sha-<commit>` locally with
+     `docker build --platform linux/amd64 -t ... .`. No host docs build step is
+     needed: the `Dockerfile` runs its own docs stage.
+  3. Records the currently running image for rollback via
+     `docker inspect -f '{{.Config.Image}}' openoid` (empty when nothing runs).
+  4. Runs
+     `docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180`
+     with `OPENOID_TAG=sha-<commit>`.
+  5. If the `up` step fails (container never becomes healthy), rolls back to the
+     recorded previous local image by deriving its tag and running the same
+     `OPENOID_TAG=<previous-tag> ... up -d --wait --wait-timeout 180`. The
+     previous image must still exist on the host; rollback refuses if there was
+     no previous container, if it is already the failed tag, or if the image is
+     missing. `--wait-timeout 180` bounds the wait; expect up to 180 s of
+     5xx/connection errors during a failed deploy because the new container
+     replaces the old one before `--wait` gives up on it.
+  6. Creates the DNS route with
+     `docker exec cloudflare cloudflared tunnel route dns 01627bec-9f81-4672-9452-5e748bbdd4c2 openoid.dev`
+     ("record already exists/configured" counts as success). It does **not**
+     edit tunnel ingress or restart `cloudflared`; ingress is dashboard-managed.
+  7. Verifies the public site by curling `https://openoid.dev/` through
+     Cloudflare DoH (`--doh-url https://cloudflare-dns.com/dns-query`) until the
+     Openoid HTML appears: 30 attempts × 10 s. DoH avoids a stale negative cache
+     in the host resolver.
+
+After a deploy, confirm the container before trusting the site:
+
+```bash
+docker inspect -f '{{.State.Health.Status}}' openoid   # want: healthy
+docker logs openoid --tail=100
+```
+
+### Manual fallback
+
+Use this if the runner cannot be started. Run as a user with Docker access,
+from a checkout of `main` after merge. No registry login or pull is needed:
+build locally, or reuse an existing local tag.
+
+```bash
+cd ~/projects/openoid
+git pull
+
+# Build locally.
+docker build --platform linux/amd64 -t ghcr.io/eduardoneville/openoid:sha-<commit> .
+# Or reuse an existing local tag: docker images ghcr.io/eduardoneville/openoid
+
+OPENOID_TAG=sha-<commit> docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
+
+# DNS route only (ingress is managed in the Cloudflare dashboard).
+docker exec cloudflare cloudflared tunnel route dns \
+  01627bec-9f81-4672-9452-5e748bbdd4c2 openoid.dev || true   # "already exists" is fine
+
+curl -fsS --doh-url https://cloudflare-dns.com/dns-query https://openoid.dev/ | grep -q Openoid && echo live
+```
+
+Traefik discovers the container from its labels on `proxy-net`, so no Traefik
+restart is needed. Do not edit
+`/home/eduardoneville/deepblue-flux/cloudflared/config.yml` or restart
+`cloudflared` as part of a deploy; see [Tunnel management](#tunnel-management).
+
+### Rollback by hand
+
+Read the running image and the previous local image recorded from
+`docker inspect`, then redeploy the previous tag with the same health wait. No
+registry access is involved; any local tag present on the host can be used:
+
+```bash
+docker inspect -f '{{.Config.Image}}' openoid           # ghcr.io/eduardoneville/openoid:sha-<commit>
+docker images ghcr.io/eduardoneville/openoid            # tags present locally
+OPENOID_TAG=sha-<previous-commit> docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
+```
+
+Tunnel ingress is untouched by a rollback; the DNS record stays.
+
+## Env files and secret split
+
+The gateway never needs the BYOK sealing key, so the environment is split:
+
+| File | Owner / mode | Read by | Contents |
+| --- | --- | --- | --- |
+| `/home/eduardoneville/.config/openoid-shared/env` | `eduardoneville:docker`, `0640` (dir `0750`) | Node and gateway | `OPENOID_INTERNAL_TOKEN` and provider credentials |
+| `/home/eduardoneville/.config/openoid-secret/env` | `eduardoneville:docker`, `0640` (dir `0750`) | Node only | `OPENOID_SECRET` (same value, do not rotate) |
+
+`deploy/docker-compose.yml` adds both `env_file` entries on the `openoid`
+service only:
+
+```yaml
+env_file:
+  - /home/eduardoneville/.config/openoid-shared/env
+  - /home/eduardoneville/.config/openoid-secret/env
+```
+
+The gateway compose project reads only the shared env. Both files stay out of
+the image and the repository.
+
+Editing an env file requires **recreating** the affected container (compose
+does not notice content changes on its own): use
+`OPENOID_TAG=sha-<commit> docker compose -f deploy/docker-compose.yml up -d --force-recreate --wait --wait-timeout 180`
+(or the gateway's own equivalent). Rotating `OPENOID_SECRET` invalidates every
+stored BYOK provider key; rotating `OPENOID_INTERNAL_TOKEN` requires
+recreating both Node and the gateway with the same new value or `/internal/*`
+returns `403`.
+
+### Owner migration (one-time, item 3)
+
+Move the value without changing it, then verify the gateway no longer sees the
+secret:
+
+```bash
+# 1. Create the Node-only env file with the SAME value (do not regenerate it).
+install -d -m 0750 -o eduardoneville -g docker ~/.config/openoid-secret
+umask 027
+grep '^OPENOID_SECRET=' ~/.config/openoid-shared/env > ~/.config/openoid-secret/env
+chown eduardoneville:docker ~/.config/openoid-secret/env
+chmod 0640 ~/.config/openoid-secret/env
+test -s ~/.config/openoid-secret/env   # must be non-empty before removing the line
+
+# 2. Remove OPENOID_SECRET from the shared env.
+sed -i '/^OPENOID_SECRET=/d' ~/.config/openoid-shared/env
+
+# 3. Recreate the containers (compose does not detect env_file content edits).
+docker compose -f deploy/docker-compose.yml up -d --force-recreate --wait --wait-timeout 180
+# recreate the gateway container with its compose project the same way
+
+# 4. Verify: gateway must print nothing, Node must have the value.
+docker exec openoid-gateway-gateway-1 env | grep OPENOID_SECRET || echo "gateway: absent (ok)"
+docker exec openoid env | grep '^OPENOID_SECRET=' >/dev/null && echo "node: present (ok)"
+```
+
+Existing sealed provider keys stay readable only if the moved value is
+byte-for-byte the old `OPENOID_SECRET`.
+
+`deploy/docker-compose.yml` also sets `OPENOID_GATEWAY_URL: http://gateway:8892`
+over `proxy-net` and takes `OPENOID_GATEWAY_PUBLIC_ORIGIN` from the env file or
+the compose default `https://gateway.openoid.dev`. The gateway's own compose
+publishes `127.0.0.1:8892:8892` on the host loopback only (for host curl) while
+Traefik routes `gateway.openoid.dev` on `proxy-net`. `OPENOID_PUBLIC_ORIGIN`
+(compose default `https://openoid.dev`) is never derived from the request's
+`Host` header, which would print the proxy's own address to visitors.
 
 ## Docs build
 
 Docs, blog and changelog are a static Zudoku build from `pages/`, `blog/` and
 `changelog/` (the `docs:build` script, with `openapi.json` generated from
-`tools/openapi.mjs` pre-build for the site control plane; the gateway publishes its
-own `/openapi.json` for the tool routes). CI runs `npm ci && npm run docs:build` in the `docs`
-job, verifies the routes and copies `dist` to `docs-site`; the `image` job
-downloads that `docs-site` before `docker build`. The `Dockerfile` also builds
-the docs in its own Node stage and copies only `docs-site` into the runtime
-stage, so a plain `docker build` (as the deploy workflow does) needs no
-host build step and the runtime image keeps no `node_modules`.
+`tools/openapi.mjs` pre-build for the site control plane; the gateway publishes
+its own `/openapi.json` for the tool routes).
 
-The existing Node process serves `/docs`, `/blog` and `/changelog` from
+CI (`.github/workflows/ci.yml`) has two related jobs:
+
+- `docs` (Node `22.22.0`): `npm ci`, `npm run docs:build`, verifies the
+  expected output files and absence of `*.map`, copies `dist` to `docs-site`
+  and uploads it as the `docs-site` artifact (1 day retention).
+- `image` (`needs: docs`): downloads the `docs-site` artifact, builds
+  `openoid:ci`, runs it on `127.0.0.1:8894` and proves it serves: `/health`,
+  non-root uid, app shell, docs at `/app/docs-site/docs/quickstart.html`, and
+  no `/app/node_modules`.
+
+The deploy workflow does **not** build docs on the host or depend on the CI
+artifact: a plain `docker build` (as `deploy.yml` runs) executes the
+`Dockerfile`'s own Node docs stage and copies only `docs-site` into the runtime
+stage, so the runtime image keeps no `node_modules`.
+
+The Node process serves `/docs`, `/blog` and `/changelog` from
 `/app/docs-site`. The tool plane has moved to the gateway: Node answers `404` on
 `/v1/discover`, `/v1/inspect`, `/v1/run`, `/SKILL.md`, `/llms.txt`,
 `/llms-full.txt`, `/openapi.json` and `/.well-known/*`; those live at
 `https://gateway.openoid.dev`.
 
-## Env files and gateway origin
+## Boot
 
-There are two env files on the host, both outside the image and the repository:
+`deploy/entrypoint.sh` copies the image's seed files from `/app/seed` into
+`/app/data` on every boot — `catalog.json`, `catalog.local.json`,
+`providers.curation.json`, `catalog.native.json`, plus `catalog.keywords.json`
+from the keyword enrichment — then runs `node src/ingest.mjs` on every boot and
+starts `node src/server.mjs`; the gateway registry sync then adds hosted rows on
+the live network. The ingest is idempotent, tombstones stale rows and never
+touches the native endpoints, so a new image's retirements, prices, keywords
+and curated hosts reach an existing volume instead of only a fresh one. If the
+ingest fails the site still starts on the catalog the volume already holds; a
+failed ingest on an empty database exits non-zero. The server seeds the native
+endpoints itself.
 
-| File | Permissions | Read by | Holds |
-| --- | --- | --- | --- |
-| `/home/eduardoneville/.config/openoid-shared/env` | `0640 eduardoneville:docker` | Node (`openoid`) and the gateway compose project | `OPENOID_INTERNAL_TOKEN` and provider credentials; must **not** hold `OPENOID_SECRET` |
-| `/home/eduardoneville/.config/openoid-secret/env` | `0640 eduardoneville:docker`, parent dir `0750` | Node (`openoid`) only, as the second `env_file` | `OPENOID_SECRET`, the BYOK sealing key |
+The database is gitignored and lives on the `openoid-data` volume at
+`/app/data/openoid.db` (with its WAL files), not in the image. To inspect it:
 
-The gateway never needs `OPENOID_SECRET`: it fetches stored provider keys
-through the token-gated `POST /internal/provider-key`. The Node-only file must
-carry the **same** `OPENOID_SECRET` value that previously lived in the shared
-file — do not rotate it, or every sealed provider key in the database becomes
-unreadable. Rotating `OPENOID_SECRET` invalidates all stored BYOK keys.
+```bash
+docker exec openoid sh -c 'ls -la /app/data'
+```
 
-Editing either env file requires recreating the affected containers
-(`docker compose -f deploy/docker-compose.yml up -d --force-recreate --wait`
-for Openoid, and the same for the gateway compose project); compose does not
-reload env-file content into a running container on its own.
+## Backup and restore
 
-`deploy/docker-compose.yml` also sets `OPENOID_GATEWAY_URL: http://gateway:8892`
-over `proxy-net` and takes `OPENOID_GATEWAY_PUBLIC_ORIGIN` from the env file or the
-compose default `https://gateway.openoid.dev`. The gateway's own
-compose publishes `127.0.0.1:8892:8892` on the host loopback only (for host curl
-and tailscale serve) while Traefik routes `gateway.openoid.dev` on
-`proxy-net`. `OPENOID_PUBLIC_ORIGIN` (compose default
-`https://openoid.dev`) is never derived from the request's `Host`
-header, which would print the proxy's own address to visitors.
+Snapshots are produced by `tools/backup.mjs` through `npm run backup`:
+
+- **Container mode (default):** runs against the live `openoid` container and
+  `openoid-data` volume, making a consistent SQLite copy with `VACUUM INTO`
+  (never a raw copy of a WAL-active DB) and copying both env files.
+- **Local mode:** set `OPENOID_BACKUP_MODE=local` (and optionally
+  `OPENOID_DB=/path/to/openoid.db`) to snapshot a local checkout database for
+  testing.
+
+```bash
+npm run backup    # owner action: run once on the host after item 1 lands
+```
+
+Each run writes `~/openoid-backups/<YYYY-MM-DD>/` containing `openoid.db` (a
+consistent SQLite copy made with `VACUUM INTO`), `openoid-shared.env`, and
+`openoid-secret.env` when present — files at `0600` inside a `0700` directory.
+It refuses to overwrite an existing snapshot. After a successful snapshot it
+keeps the newest `OPENOID_BACKUP_KEEP` dated directories (default 14) and prunes
+older `YYYY-MM-DD` directories; it never prunes the snapshot just written.
+
+Overrides and the optional daily cron owner action:
+
+| Variable | Default | Purpose |
+| `OPENOID_BACKUP_MODE` | `container` | `container` (live Docker) or `local` (`OPENOID_DB`) |
+| `OPENOID_BACKUP_DIR` | `~/openoid-backups` | parent directory for dated snapshot dirs |
+| `OPENOID_BACKUP_KEEP` | `14` | dated snapshots kept after a successful snapshot |
+| `OPENOID_DB` | `data/openoid.db` | local-mode SQLite file |
+
+```cron
+17 3 * * * cd /home/eduardoneville/projects/openoid && npm run backup >> /home/eduardoneville/.local/state/openoid-backup.log 2>&1
+```
+
+### Restore
+
+The database and `OPENOID_SECRET` must come from the same point in time.
+Restoring an old database with a different secret leaves every stored provider
+key undecryptable; losing or rotating `OPENOID_SECRET` breaks existing provider
+keys even if the database is intact.
+
+1. Stop and remove the container, **keeping** the `openoid-data` volume:
+
+   ```bash
+   OPENOID_TAG=sha-<running-commit> docker compose -f deploy/docker-compose.yml down
+   ```
+
+2. Put the snapshot's SQLite file into the volume as `/app/data/openoid.db`,
+   remove the old `-wal`/`-shm` files so SQLite cannot replay a stale WAL, and
+   keep the file owned by `node` (uid `1000`):
+
+   ```bash
+   SNAPSHOT=~/openoid-backups/<YYYY-MM-DD>
+   ls -la "$SNAPSHOT"
+   docker run --rm -v openoid-data:/data -v "$SNAPSHOT":/snapshot:ro \
+     node:24-bookworm-slim \
+     sh -c 'cp /snapshot/openoid.db /data/openoid.db && rm -f /data/openoid.db-wal /data/openoid.db-shm && chown 1000:1000 /data/openoid.db'
+   ```
+
+
+3. Restore both env files from the snapshot copies to their host paths
+   (`0640 eduardoneville:docker`, parent dirs `0750`):
+
+   ```bash
+   install -m 0640 -o eduardoneville -g docker "$SNAPSHOT/openoid-shared.env" ~/.config/openoid-shared/env
+   install -m 0640 -o eduardoneville -g docker "$SNAPSHOT/openoid-secret.env" ~/.config/openoid-secret/env
+   ```
+
+   Verify the shared file has no `OPENOID_SECRET` and the secret file has the
+   matching value. If restoring a pre-split snapshot, `openoid-shared.env` still
+   carries `OPENOID_SECRET`; split it into the two files after restoring.
+
+4. Recreate the container with the local tag that was running, then verify:
+
+   ```bash
+   OPENOID_TAG=sha-<running-commit> docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
+   curl -fsS https://openoid.dev/health
+   curl -fsS https://openoid.dev/public/v1/stats
+   ```
+
+## Retention policies
+
+### Run log and idempotency keys
+
+The retention job runs in-process on boot and on an interval (unref'd timer),
+is idempotent and does not block requests:
+
+| Variable | Default | Behavior |
+| --- | --- | --- |
+| `OPENOID_IDEM_TTL_DAYS` | `7` | Idempotency keys older than the TTL are set to `null`; run rows are kept, and a replay after expiry executes fresh with a new `run_id` |
+| `OPENOID_RUN_RETENTION_DAYS` | `0` | `0` keeps all run history; a positive value prunes run rows older than N days |
+| `OPENOID_RETENTION_INTERVAL_MINUTES` | `60` | How often the job runs after boot |
+
+`ledger` has no foreign key to `runs` but stores `run_id` references, so
+pruning old runs leaves ledger rows pointing at removed run ids.
+
+### Images
+
+After a successful deploy (not before the rollback window), the deploy job
+runs `deploy/prune-images.sh`. It keeps the newest `OPENOID_KEEP_IMAGES` local
+`sha-*` tags (job env, default `5`, integer `>= 2`), always protects the
+current `OPENOID_TAG`, the previous image recorded from `docker inspect`
+before the swap, and `:latest` if present, then removes older `ghcr.io/eduardoneville/openoid:sha-*`
+tags with best-effort `docker rmi` and prunes dangling images with
+`docker image prune -f` (never `-a`). PR build tags and the CI image job's
+`openoid:ci-<run_id>` image are cleaned up separately (the CI cleanup also
+best-effort removes the legacy shared `openoid:ci` tag). Manual cleanup one-liner (keeps the
+newest six local `sha-*` images; verify the current tag is among them and the
+previous tag remains):
+
+```bash
+docker images --filter=reference='ghcr.io/eduardoneville/openoid:sha-*' \
+  --format '{{.CreatedAt}} {{.Tag}}' | sort -r | tail -n +7 |
+  awk '{print $NF}' | xargs -r -I{} docker rmi "ghcr.io/eduardoneville/openoid:{}"
+for img in openoid:ci openoid:pr17; do docker rmi "$img" 2>/dev/null || true; done
+docker image prune -f
+```
+
+### Backups
+
+One dated directory per day under `~/openoid-backups/<YYYY-MM-DD>/`; existing
+snapshots are never overwritten. The backup tool keeps the newest
+`OPENOID_BACKUP_KEEP` dated directories (default 14) and prunes older
+`YYYY-MM-DD` directories after a successful snapshot; you can also prune old
+dated directories manually.
+
+## Tunnel, DNS and domains
+
+### Tunnel management
+
+The `01627bec-9f81-4672-9452-5e748bbdd4c2` tunnel (`deepblue-tunnel`) is
+managed from the Cloudflare dashboard, not from the local `config.yml`. Ingress
+hostnames live under **deepblue-tunnel → Public Hostname → `http://traefik:80`**;
+`openoid.dev` was added on 2026-12-11. The live ingress is the remote
+configuration; `/home/eduardoneville/deepblue-flux/cloudflared/config.yml` is a
+fallback ignored while remote management is enabled.
+
+Do **not** edit the local `config.yml` or restart `cloudflared` as part of a
+deploy. The deploy workflow only creates the DNS route
+(`cloudflared tunnel route dns`, idempotent); Traefik discovers the container
+from its labels on `proxy-net`. If the tunnel is ever switched back to a local
+configuration, `deploy/cloudflare-ingress.sh` provides the matching entry:
+
+```bash
+docker run --rm -u 0:0 -v /home/eduardoneville/deepblue-flux:/work \
+  -v "$PWD/deploy:/scripts:ro" alpine:3.21 \
+  sh /scripts/cloudflare-ingress.sh openoid.dev
+```
+
+### Old domain cleanup (owner action)
+
+The repo code and docs contain no `openoid.eduardoneville.com` or
+`gateway.eduardoneville.com` references any more (verified; the remaining
+`eduardoneville.com` strings are an unrelated provider host). Remove the old
+public hostnames and DNS records in the Cloudflare dashboard:
+
+1. **deepblue-tunnel → Public Hostnames:** delete `openoid.eduardoneville.com`
+   and `gateway.eduardoneville.com`.
+2. **DNS → Records:** delete their CNAME records. (`cloudflared tunnel route dns`
+   creates records but does not delete them.)
+
+See the plan `DOMAIN-OPENOID-DEV.md` for the migration history.
+
+## Legacy tailnet unit (cleanup)
+
+The old tailnet path is legacy/optional, not the serving site. On the host as
+of 2026-12-16:
+
+- `~/.config/systemd/user/openoid.service` (installed from
+  `deploy/openoid.service`, `ExecStart` names an nvm node by absolute path) is
+  **enabled and active** on `127.0.0.1:8890`, with its own database at
+  `~/projects/openoid/data/openoid.db`, its own env `~/.config/openoid/env`
+  (mode 600, still contains `OPENOID_SECRET`), and log
+  `~/.local/state/openoid.log`.
+- `tailscale serve` no longer exposes `:8890` (no `:8890` entry in
+  `tailscale serve status` as of 2026-12-16).
+
+The container publishes no host ports, so the unit does not conflict with it,
+but it should be cleanly disabled. Owner cleanup:
+
+```bash
+systemctl --user disable --now openoid
+tailscale serve --https=8890 off   # only if the serve entry was re-enabled
+```
+
+The unit's `~/.config/openoid/env` still holds `OPENOID_SECRET`; its database is
+separate from the `openoid-data` volume and is not part of the container
+backup. Only remove the old DB or env after confirming you do not need them.
 
 ## Runner
 
@@ -104,280 +436,6 @@ cd /opt/actions-runner/EduardoNeville-openoid && sudo ./svc.sh install ghrunner 
 
 Check it with `sudo ./svc.sh status`. The site does not depend on the runner;
 the runner is needed only to build and deploy future changes.
-
-## Tunnel management
-
-The `01627bec-9f81-4672-9452-5e748bbdd4c2` tunnel is managed from the
-Cloudflare dashboard, not from the local `config.yml`. The live ingress is the
-remote configuration; `deepblue-flux/cloudflared/config.yml` is a fallback that
-is ignored while remote management is enabled. The Openoid hostname was added
-to the remote ingress on 2026-12-11. If the tunnel is ever switched back to a
-local configuration, `deploy/cloudflare-ingress.sh` provides the matching
-entry.
-
-## Deploy
-
-- A pull request builds the image but never pushes or deploys. Fork PRs keep
-  their read-only token and do not touch `:latest`.
-- A push to `main` builds and pushes `ghcr.io/eduardoneville/openoid:latest`
-  and `:sha-<commit>`, then deploys the exact SHA image.
-- `workflow_dispatch` does the same for the selected ref.
-- The deploy job pulls the SHA image, runs `docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180`
-  with `OPENOID_TAG=sha-<commit>`, edits only the local fallback ingress block,
-  validates it when cloudflared supports `tunnel ingress validate`, restarts
-  cloudflared only if that file changed, creates the DNS route, and curls the
-  public URL through Cloudflare DoH until the Openoid HTML appears.
-- If the new container never reports healthy, that `up --wait` step fails and
-  the workflow redeploys the image that was running before the swap, so a
-  broken image does not stay live. `--wait-timeout 180` bounds the wait.
-  Expect up to 180 s of 5xx/connection errors during a failed deploy: the new
-  container replaces the old one before `--wait` gives up on it.
-
-After a deploy, confirm the container before trusting the site:
-
-```bash
-docker inspect -f '{{.State.Health.Status}}' openoid   # want: healthy
-docker logs openoid --tail=100
-```
-
-To roll back by hand to the image of an earlier commit (any `sha-<commit>` tag
-still in GHCR), read the tag the container is running, then replace it with
-that tag and the same health wait:
-
-```bash
-docker inspect -f '{{.Config.Image}}' openoid   # ghcr.io/eduardoneville/openoid:sha-<commit>
-OPENOID_TAG=sha-<previous-commit> docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
-```
-
-## Image retention on the deploy host
-
-`.github/workflows/deploy.yml` builds `ghcr.io/eduardoneville/openoid:sha-<commit>`
-locally and never pushes to GHCR. After the public site verify step succeeds, the deploy
-job runs `deploy/prune-images.sh`; a failed deploy never reaches it, so the image the
-rollback step needs is still present.
-
-The prune script:
-
-- Keeps the newest `OPENOID_KEEP_IMAGES` local `sha-*` tags (job env, default `5`, must
-  be an integer `>= 2`) and always protects the current `OPENOID_TAG`, the previous image
-  recorded from `docker inspect openoid` before the swap, and `:latest` if present. The
-  previous tag therefore stays on the host for the automatic and manual rollback paths.
-- Removes older `sha-*` tags with best-effort `docker rmi` (an in-use tag or shared
-  layers do not fail the job), then runs `docker image prune -f` for dangling layers
-  only (never `-a`, so unrelated host images are untouched).
-- Leaves `ghcr.io/eduardoneville/openoid:pr-<n>` PR build images alone; prune obsolete
-  ones by hand if needed.
-
-The CI `image` job tags its image `openoid:ci-<run_id>`, removes that image and its
-container in the `always()` cleanup step, and best-effort removes the legacy shared
-`openoid:ci` tag. Container logs are still printed before cleanup.
-
-Manual cleanup on the host is an owner action (the repository never runs it on the
-live host). Check the running image first; the snippet protects it while removing old
-`sha-*` tags beyond the five newest, plus the legacy ad-hoc images:
-
-```bash
-current="$(docker inspect -f '{{.Config.Image}}' openoid)"
-
-docker image ls --format '{{.CreatedAt}}|{{.Repository}}:{{.Tag}}' \
-  --filter 'reference=ghcr.io/eduardoneville/openoid:sha-*' \
-  | sort -r | cut -d'|' -f2- | tail -n +6 | grep -vxF "$current" \
-  | xargs -r -n1 docker rmi
-
-for img in openoid:ci openoid:pr17; do docker rmi "$img" 2>/dev/null || true; done
-docker image prune -f
-```
-
-On 2026-12-16 the host held 33 `sha-*` tags plus `:pr-24` and the non-GHCR
-`openoid:ci` / `openoid:pr17`. The first successful deploy after this workflow change
-prunes the old `sha-*` tags automatically; the legacy ad-hoc tags are removed by hand.
-Do not run `docker image prune -a` and do not remove the running or previous rollback
-tag.
-
-## Boot
-
-`deploy/entrypoint.sh` copies the image's `catalog.json`, `catalog.local.json`,
-`providers.curation.json`, `catalog.native.json` and `catalog.keywords.json` from
-`/app/seed` into `/app/data` on every boot, runs `node src/ingest.mjs` (4,501
-catalog rows, retired rows tombstoned), then starts `node src/server.mjs`; the
-gateway registry sync then adds hosted rows on the live network. The ingest is
-idempotent and never touches the native endpoints, so a new image's retirements,
-prices and curated hosts reach an existing volume instead of only a fresh one.
-`src/internal.mjs` reads the copied `catalog.keywords.json` for the curated
-`keywords`/`aliases` on `/internal/catalog`, falling back to a deterministic
-heuristic if the file is missing. If the ingest fails the site still starts on
-the catalog the volume already holds; a failed ingest on an empty database exits
-non-zero. The server seeds the native endpoints itself. The database and its WAL
-files live on the `openoid-data` volume, not in the image.
-
-## Backups and restore
-
-`npm run backup` takes a dated snapshot into `~/openoid-backups/<YYYY-MM-DD>/`
-(directory mode `0700`). It never overwrites an existing snapshot for that date:
-a second run on the same day exits non-zero and leaves the existing directory
-untouched. By default it backs up the live container: `docker exec` runs
-`VACUUM INTO` inside `openoid` to a temp file, `docker cp` copies it out, and
-the temp file is removed. A consistent SQLite copy is never made with a raw
-`cp` of a WAL-active database.
-
-Snapshot contents (env files `0600`; values are never printed):
-
-| file | source |
-| --- | --- |
-| `openoid.db` | `/app/data/openoid.db` in the `openoid-data` volume via `VACUUM INTO` (no `-wal`/`-shm` sidecars) |
-| `openoid-shared.env` | `~/.config/openoid-shared/env` |
-| `openoid-secret.env` | `~/.config/openoid-secret/env`, when present (after the secret split) |
-
-If `~/.config/openoid-secret/env` is missing the backup still succeeds and warns.
-Before the secret split `OPENOID_SECRET` is still in the shared env, so it is
-captured in `openoid-shared.env`; after the split, keep both env files in the
-snapshot as one unit. A snapshot for local development uses
-`OPENOID_BACKUP_MODE=local` against `OPENOID_DB` (default `data/openoid.db`).
-
-Overrides:
-
-| variable | default | purpose |
-| --- | --- | --- |
-| `OPENOID_BACKUP_MODE` | `container` | `container` (live Docker) or `local` (`OPENOID_DB` file) |
-| `OPENOID_BACKUP_DIR` | `~/openoid-backups` | parent directory for the dated snapshot dirs |
-| `OPENOID_BACKUP_KEEP` | `14` | dated snapshots kept after a successful snapshot; oldest pruned, never the new one |
-| `OPENOID_DB` | `data/openoid.db` | local-mode SQLite file |
-| `OPENOID_BACKUP_CONTAINER` | `openoid` | container queried in container mode |
-| `OPENOID_BACKUP_CONTAINER_DB` | `/app/data/openoid.db` | DB path inside the container |
-| `OPENOID_BACKUP_SHARED_ENV` | `~/.config/openoid-shared/env` | shared env file to copy |
-| `OPENOID_BACKUP_SECRET_ENV` | `~/.config/openoid-secret/env` | Node-only secret env file to copy |
-| `OPENOID_BACKUP_DOCKER` | `docker` | docker binary (test seam) |
-
-Pruning only considers directories named `YYYY-MM-DD` under the backup root and
-runs after the new snapshot succeeds; other entries are left alone. A daily cron
-entry is an owner action (not installed by this repo or the deploy workflow), for
-example:
-
-```cron
-17 3 * * * cd /home/eduardoneville/projects/openoid && npm run backup >> /home/eduardoneville/.local/state/openoid-backup.log 2>&1
-```
-
-### Restore runbook
-
-The backup and a file-level restore are covered offline by
-`node test/backup.test.mjs`; running the restore against the live volume is an
-owner action. Restore the DB and env files from the **same** dated snapshot.
-The SQLite file and `OPENOID_SECRET` must match: losing or rotating
-`OPENOID_SECRET` makes all existing sealed BYOK provider keys undecryptable
-(they can only be re-entered). `OPENOID_INTERNAL_TOKEN` must also still match
-the gateway or `/internal/*` answers `403`.
-
-1. Stop `openoid` (single SQLite writer):
-
-   ```bash
-   docker stop openoid
-   ```
-
-2. Replace `/app/data/openoid.db` in the `openoid-data` volume and remove stale
-   `-wal`/`-shm` files so old WAL frames cannot replay into the restored DB:
-
-   ```bash
-   SNAP="$HOME/openoid-backups/2026-12-16"   # the snapshot to restore
-   docker run --rm \
-     -v openoid-data:/data \
-     -v "$SNAP:/backup:ro" \
-     node:24-bookworm-slim \
-     sh -c 'cp /backup/openoid.db /data/openoid.db && chown 1000:1000 /data/openoid.db && chmod 0600 /data/openoid.db && rm -f /data/openoid.db-wal /data/openoid.db-shm'
-   ```
-
-   `1000:1000` is the image's `node` user. The `VACUUM INTO` snapshot has no
-   sidecars; any stale live sidecars must be deleted.
-
-3. Restore the env files from the same snapshot (`0640` `eduardoneville:docker`
-   for compose `env_file`):
-
-   ```bash
-   install -m 0640 -g docker "$SNAP/openoid-shared.env" "$HOME/.config/openoid-shared/env"
-   if [ -f "$SNAP/openoid-secret.env" ]; then
-     install -d -m 0750 "$HOME/.config/openoid-secret"
-     install -m 0640 -g docker "$SNAP/openoid-secret.env" "$HOME/.config/openoid-secret/env"
-   fi
-   ```
-
-   A snapshot taken before the secret split has `OPENOID_SECRET` inside
-   `openoid-shared.env`; restore that file and keep the existing secret env.
-
-4. Recreate the container (env-file changes require a recreate) with the image
-   it was running:
-
-   ```bash
-   TAG=$(docker inspect -f '{{.Config.Image}}' openoid | sed 's|^.*:||')
-   OPENOID_TAG="$TAG" docker compose -f deploy/docker-compose.yml up -d --force-recreate --wait --wait-timeout 180
-   ```
-
-5. Verify the container and the public endpoints:
-
-   ```bash
-   docker inspect -f '{{.State.Health.Status}}' openoid   # want: healthy
-   curl -fsS https://openoid.dev/health
-   curl -fsS https://openoid.dev/public/v1/stats
-   ```
-
-## Manual fallback
-
-Use this if the runner cannot be started. Run as a user with Docker access,
-from a checkout of `main` after merge:
-
-```bash
-cd ~/projects/openoid
-git pull
-
-# Image built by Actions (needs a GHCR token with read:packages):
-docker login ghcr.io
-OPENOID_TAG=sha-<commit> docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
-
-# Or build the image locally instead:
-# docker build -t ghcr.io/eduardoneville/openoid:manual .
-# OPENOID_TAG=manual docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
-```
-
-Then add this two-line block to
-`/home/eduardoneville/deepblue-flux/cloudflared/config.yml`, immediately
-before the final `- service: http_status:404` entry:
-
-```yaml
-  - hostname: openoid.dev
-    service: http://traefik:80
-```
-
-```bash
-docker restart cloudflare
-docker exec cloudflare cloudflared tunnel route dns \
-  01627bec-9f81-4672-9452-5e748bbdd4c2 openoid.dev
-# "record already exists" is fine on a rerun.
-curl -fsS https://openoid.dev/ | grep -q Openoid && echo live
-```
-
-Traefik discovers the container from its labels, so no Traefik restart is
-needed.
-
-## Rollback
-
-```bash
-# Stop and remove the container. The openoid-data volume is kept.
-OPENOID_TAG=sha-<commit> docker compose -f deploy/docker-compose.yml down
-```
-
-1. Remove the `# Openoid` block from
-   `/home/eduardoneville/deepblue-flux/cloudflared/config.yml` (or restore
-   `config.yml.bak` if it is the pre-deploy copy) and run `docker restart cloudflare`.
-2. Delete the `openoid` CNAME in the Cloudflare dashboard (DNS → Records).
-   `cloudflared tunnel route dns` creates records but does not delete them.
-3. Optional, destructive: `docker volume rm openoid-data` removes accounts,
-   sessions, submissions and the run log.
-
-## Existing tailnet service
-
-The user systemd unit from `deploy/openoid.service` can stay. It binds the
-tailnet address on port 8890, while the container publishes no host ports, so
-the two do not conflict. Stop it with `systemctl --user disable --now openoid`
-if you want only the container. The unit and the container keep separate
-databases (`~/projects/openoid/data/openoid.db` vs the `openoid-data` volume).
 
 ## Security notes
 
