@@ -1,5 +1,7 @@
 # 00 — Synthesis: 13 directions, one decision
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 Thirteen lenses, each written against the real catalog (4,456 endpoints / 117 providers) and the
 actual `public/*` code. Nine came from sub-agents; four (`04`, `07`, `12`, `13`) were written by the
 parent after the sub-agent provider hit a monthly quota and the fallback local model was unreachable.

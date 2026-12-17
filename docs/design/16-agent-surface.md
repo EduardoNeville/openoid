@@ -1,5 +1,7 @@
 # 16 — The agent surface: skill, categories, blog, docs, brand
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 What monid.ai does that we do not, measured from the live site on 2026-12-14, and what we
 implement instead. Constraints unchanged: Node built-ins only, no build step, no external
 assets or fonts, 60 KB gzip CSS ceiling, every page readable without JS.

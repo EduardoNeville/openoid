@@ -1,5 +1,7 @@
 # 17 — Catalog navigation, the palette, and the docs platform
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 Supersedes the navigation and docs decisions in `16-agent-surface.md` (a standalone `/categories` page
 and a hand-rolled `/docs` + `/blog`). Evidence: `research/17-decathlon-nav.md`,
 `18-docs-platforms.md`, `19-command-palette.md`, `20-taxonomy.md`.

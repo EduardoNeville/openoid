@@ -1,5 +1,7 @@
 # 07 — Mosaic bento
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 ## Thesis
 
 The grid is generated from the data's own shape: a provider with 930 endpoints gets a tall tile, a

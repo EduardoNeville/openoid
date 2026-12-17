@@ -1,5 +1,7 @@
 # 12 — Reference teardown
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 Six marketplaces, fetched with `curl -sL` and counted from the returned HTML (`<nav>`, `<section>`,
 `<input>`, `<button>`, `<a>`), first `<h1>`, and the first content links.
 

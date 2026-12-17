@@ -27,10 +27,10 @@ every "AI traffic converts 23×" figure as referral analytics, not invocations.
 
 ## What is already shipped and what it is worth
 
-`robots.txt` (12 AI crawlers), `sitemap.xml`, `/llms.txt`, `/llms-full.txt`,
-`/SKILL.md`, `/openapi.json`, `/agents`, JSON-LD in the shell. The remote MCP
-endpoint at `https://gateway.openoid.dev/mcp` serves three tools: `discover`,
-`inspect`, `run`.
+On the site: `robots.txt` (12 AI crawlers), `sitemap.xml`, `/agents`, JSON-LD in
+the shell. On the gateway (`https://gateway.openoid.dev`): `/llms.txt`,
+`/llms-full.txt`, `/SKILL.md`, `/openapi.json` and the remote MCP endpoint at
+`/mcp`, which serves three tools: `discover`, `inspect`, `run`.
 
 Google's own documentation says most of the content-side kit does not work on it:
 llms.txt and markdown — "Google Search itself doesn't use them"; chunking — not

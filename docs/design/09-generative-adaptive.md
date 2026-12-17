@@ -1,5 +1,7 @@
 # 09 — The Composed Bench
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 **Thesis.** The catalog is composed, not listed: every endpoint's module is generated from a *shape token* (param count, required count, nesting, request channel) plus its price model, so a tool needing no input is a 48px command you can fire with `Enter`, and a 14-parameter connector is a 216px form that only materialises when you open it. The register cannot do the one thing this makes possible — **execute from the index** — and it cannot show what a tool *costs you in effort*: it gives a zero-input lookup and a 14-field connector identical weight, then makes you leave the list to run either.
 
 **References** (mechanics, not looks)

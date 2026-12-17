@@ -1,5 +1,7 @@
 # 10 — Riffle: one deck, folded in place
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 **Thesis.** The catalog is one deck of tool spines, not a set of pages: search projects 4,456 endpoints into a
 30-card window, and the chosen card unfolds in place while the rest is pushed, not replaced. One card travels
 spine → open → pin → `/e/:id`, so the result set, the tool and the run are never separate screens.

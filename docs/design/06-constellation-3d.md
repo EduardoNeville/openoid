@@ -1,5 +1,7 @@
 # 06 — Constellation 3D: the planisphere
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 **Lens.** 4,456 endpoints, 117 providers, 67 categories. Raw WebGL2, no Three.js.
 
 ## Thesis

@@ -4,6 +4,10 @@ description: "A listing is not a run: 3,097 endpoints need a provider credential
 date: 2026-12-12
 ---
 
+> **Historical note (pre-cutover, 2026-12-12).** This post describes the catalog before the gateway
+> cutover. Node no longer executes tools and has no `/v1/run` route; tool calls now go to
+> `https://gateway.openoid.dev`, and the handlers live in the gateway and `openoid-native`.
+
 ## Every catalog counts rows, none count runs
 
 A tool marketplace's front page is a number. The number is real and it is the least useful fact on

@@ -1,5 +1,7 @@
 # 19 — Filters, the catalog bar, and a rail worth using
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 Three operator asks: the top of the page lies when searching (fixed in `89be1cf`), the navbar should be
 more cutting edge, and the catalog needs a filter system with a rail that catches the eye.
 

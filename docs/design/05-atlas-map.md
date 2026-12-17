@@ -1,5 +1,7 @@
 # 05 — Atlas: a cadastral map of the tool market
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 **Thesis.** Openoid is drawn as a survey, not a catalog: 4,463 equal-area parcels, grouped into 67 district landmasses and 118 provider cities, with area = endpoint count, ink = runnable on this instance, and price as contour lines — zoom from world to a single street address.
 The register can list a tool; the atlas can show, in one glance, that the tool you already run and the tool you need share a credential, a district, and a price band — and draw that as a line you can walk.
 

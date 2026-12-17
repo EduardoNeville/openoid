@@ -1,5 +1,7 @@
 # 03 — Counter: a transcript of commitments
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 **Thesis.** Openoid is a counter, not a catalog: one continuous transcript where you state an outcome, a conductor drafts a priced plan of 1–3 tool calls, and every call returns an immutable receipt you can re-run, swap or audit. The 4,456 endpoints live in a summonable reserve (`⌘K · 4,456 tools`, never a homepage grid) and appear only as named candidates with a price. The register can show what a tool costs; the counter can show what you paid, for which input, and let you correct the tool in one move without deleting either receipt.
 
 The conductor is a deterministic router over `POST /v1/discover` + `inspect`, not a hidden model. Its "reasoning" is the discover match itself (category, tags, price, provider status), printed. An LLM planner can be added later behind the same plan object; the transcript never depends on which planner wrote it. No token streaming, no fake thinking, no confidence percentages.

@@ -1,5 +1,7 @@
 # 22 — Faceted filtering: eight live catalogs, then our spec
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 Fetched 2026-12-14 with headless Chromium (Chrome/131 UA) at 1440×900 and 390×844, DPR 1. Values are
 DOM `getBoundingClientRect()`, visible `innerText`, `href`, `aria-*` attributes, or our live API at
 `127.0.0.1:8890/public/v1/endpoints`. `—` = not present; `unmeasured` = not captured.

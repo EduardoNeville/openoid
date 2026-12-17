@@ -1,5 +1,7 @@
 # 02 — The Line: one input, everything is a verb
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 **Thesis.** Openoid is a single persistent command line at the top of the page; every settled keystroke re-queries the catalog and every result is a row you can inspect, price, run, pin or alias without leaving the line. The register can show you a tool; the Line makes the *hundredth* call to that tool cost one word and one key (`meta ↵`) with the charge already printed on the row — and it earns that speed only after you have run the tool once.
 
 Not an overlay: no scrim, no centered 640px modal, no nav bar. The palette is the page. One accent, ink on cool paper-white, mono for every number; no parchment, no cards, no magazine furniture.

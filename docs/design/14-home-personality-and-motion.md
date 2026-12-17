@@ -1,5 +1,7 @@
 # 14 — Personality and motion: the home page as a live ledger
 
+> **Historical design record (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev).
+
 > **Superseded in part.** The motion system here shipped and stands. The *visual* layer in §2 (serif
 display, uppercase mono labels, 50 px field, zero radius) was replaced by `15-visual-system.md` after a
 measured critique found 101 of 128 above-fold text elements under 10 px and hairlines at 1.41:1 contrast.

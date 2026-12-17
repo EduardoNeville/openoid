@@ -1,5 +1,7 @@
 # 11 — Baseline: what motion our own home page actually has
 
+> **Historical research snapshot (pre-cutover).** Node no longer executes tools; tool routes live at the gateway (https://gateway.openoid.dev). The `public-v3/` prototype and `tools/dev-field.mjs` dev server measured here were removed after the cutover.
+
 Read-only audit of the live tree (`public/index.html`, `public/style.css`, `public/app.js`,
 `src/server.mjs`) + `public-v3/`, run against a real local server (`PORT=8799`) serving 4,501
 endpoints / 152 providers, Chrome 159 headless at 1440×900, measured over CDP.
