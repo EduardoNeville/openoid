@@ -26,7 +26,10 @@ it serves the full catalog and executes tools over `POST /v1/discover`,
 `/v1/inspect`, `/v1/run`, the remote MCP endpoint at `/mcp`, and the generated
 agent docs `/SKILL.md`, `/llms.txt`, `/llms-full.txt`, `/openapi.json` and
 `/.well-known/*`. Node records every run the gateway reports through the
-token-gated `/internal/*` API.
+token-gated `/internal/*` API. The site control-plane spec is published only
+as the interactive [API reference](https://openoid.dev/docs/api-reference);
+Node intentionally answers `404` for `/openapi.json`, and the gateway owns
+that URL for tool routes.
 
 The loop is **discover → inspect → run**: search by need, read the authoritative
 input schema, call it, get typed JSON back. Every call is recorded, so the run log
@@ -150,6 +153,12 @@ Moved to the gateway (`https://gateway.openoid.dev`):
 `POST /v1/discover`, `POST /v1/inspect`, `POST /v1/run`, `/mcp`, `/SKILL.md`,
 `/llms.txt`, `/llms-full.txt`, `/openapi.json` and `/.well-known/*`. Unknown
 paths under `/v1/` answer `404 not_found`.
+
+The control-plane OpenAPI spec is published only as the interactive
+[API reference](https://openoid.dev/docs/api-reference) (generated from
+`tools/openapi.mjs` at docs build time). The gateway owns `/openapi.json` for
+the tool routes; Node intentionally returns `404` for `/openapi.json` — do not
+reintroduce the old tool OpenAPI route.
 
 ## Tests
 
