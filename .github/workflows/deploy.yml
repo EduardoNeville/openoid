@@ -32,6 +32,7 @@ jobs:
     env:
       OPENOID_TAG: sha-${{ github.sha }}
       OPENOID_HOST: openoid.dev
+      OPENOID_KEEP_IMAGES: 5
       TUNNEL_ID: 01627bec-9f81-4672-9452-5e748bbdd4c2
     steps:
       - uses: actions/checkout@v4
@@ -116,3 +117,12 @@ jobs:
           echo "::error::https://$OPENOID_HOST/ did not serve the Openoid UI"
           docker logs openoid --tail=100 || true
           exit 1
+
+      # Keep enough local images for rollback, but drop older sha-* tags and
+      # dangling layers. Runs only after the public site is verified, so a failed
+      # deploy never prunes the image the rollback step may need.
+      - name: Prune old local images
+        if: success()
+        env:
+          PREVIOUS_IMAGE: ${{ steps.previous.outputs.image }}
+        run: deploy/prune-images.sh

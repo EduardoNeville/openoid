@@ -136,6 +136,51 @@ docker inspect -f '{{.Config.Image}}' openoid   # ghcr.io/eduardoneville/openoid
 OPENOID_TAG=sha-<previous-commit> docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
 ```
 
+## Image retention on the deploy host
+
+`.github/workflows/deploy.yml` builds `ghcr.io/eduardoneville/openoid:sha-<commit>`
+locally and never pushes to GHCR. After the public site verify step succeeds, the deploy
+job runs `deploy/prune-images.sh`; a failed deploy never reaches it, so the image the
+rollback step needs is still present.
+
+The prune script:
+
+- Keeps the newest `OPENOID_KEEP_IMAGES` local `sha-*` tags (job env, default `5`, must
+  be an integer `>= 2`) and always protects the current `OPENOID_TAG`, the previous image
+  recorded from `docker inspect openoid` before the swap, and `:latest` if present. The
+  previous tag therefore stays on the host for the automatic and manual rollback paths.
+- Removes older `sha-*` tags with best-effort `docker rmi` (an in-use tag or shared
+  layers do not fail the job), then runs `docker image prune -f` for dangling layers
+  only (never `-a`, so unrelated host images are untouched).
+- Leaves `ghcr.io/eduardoneville/openoid:pr-<n>` PR build images alone; prune obsolete
+  ones by hand if needed.
+
+The CI `image` job tags its image `openoid:ci-<run_id>`, removes that image and its
+container in the `always()` cleanup step, and best-effort removes the legacy shared
+`openoid:ci` tag. Container logs are still printed before cleanup.
+
+Manual cleanup on the host is an owner action (the repository never runs it on the
+live host). Check the running image first; the snippet protects it while removing old
+`sha-*` tags beyond the five newest, plus the legacy ad-hoc images:
+
+```bash
+current="$(docker inspect -f '{{.Config.Image}}' openoid)"
+
+docker image ls --format '{{.CreatedAt}}|{{.Repository}}:{{.Tag}}' \
+  --filter 'reference=ghcr.io/eduardoneville/openoid:sha-*' \
+  | sort -r | cut -d'|' -f2- | tail -n +6 | grep -vxF "$current" \
+  | xargs -r -n1 docker rmi
+
+for img in openoid:ci openoid:pr17; do docker rmi "$img" 2>/dev/null || true; done
+docker image prune -f
+```
+
+On 2026-12-16 the host held 33 `sha-*` tags plus `:pr-24` and the non-GHCR
+`openoid:ci` / `openoid:pr17`. The first successful deploy after this workflow change
+prunes the old `sha-*` tags automatically; the legacy ad-hoc tags are removed by hand.
+Do not run `docker image prune -a` and do not remove the running or previous rollback
+tag.
+
 ## Boot
 
 `deploy/entrypoint.sh` copies the image's `catalog.json`, `catalog.local.json`,
