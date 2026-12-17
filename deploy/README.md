@@ -240,19 +240,20 @@ Snapshots are produced by `tools/backup.mjs` through `npm run backup`:
 - **Container mode (default):** runs against the live `openoid` container and
   `openoid-data` volume, making a consistent SQLite copy with `VACUUM INTO`
   (never a raw copy of a WAL-active DB) and copying both env files.
-- **Local mode:** set `OPENOID_DB=/path/to/openoid.db` to snapshot a local
-  checkout database for testing.
+- **Local mode:** set `OPENOID_BACKUP_MODE=local` (and optionally
+  `OPENOID_DB=/path/to/openoid.db`) to snapshot a local checkout database for
+  testing.
 
 ```bash
 npm run backup    # owner action: run once on the host after item 1 lands
 ```
 
-Each run writes `~/openoid-backups/<YYYY-MM-DD>/` containing the consistent
-database copy and `0600` copies of the env files, with the snapshot directory
-at `0700`. It refuses to overwrite an existing snapshot. Snapshots are never
-pruned automatically in the docs below; prune old dated directories when they
-age out (for example keep the newest 14), and check the tool's own retention
-before deleting.
+Each run writes `~/openoid-backups/<YYYY-MM-DD>/` containing `openoid.db` (a
+consistent SQLite copy made with `VACUUM INTO`), `openoid-shared.env`, and
+`openoid-secret.env` when present — files at `0600` inside a `0700` directory.
+It refuses to overwrite an existing snapshot. After a successful snapshot it
+keeps the newest `OPENOID_BACKUP_KEEP` dated directories (default 14) and prunes
+older `YYYY-MM-DD` directories; it never prunes the snapshot just written.
 
 ### Restore
 
@@ -279,8 +280,6 @@ keys even if the database is intact.
      sh -c 'cp /snapshot/openoid.db /data/openoid.db && rm -f /data/openoid.db-wal /data/openoid.db-shm && chown 1000:1000 /data/openoid.db'
    ```
 
-   (Use the snapshot's database filename if `tools/backup.mjs` named it
-   differently.)
 
 3. Restore both env files from the snapshot copies to their host paths
    (`0640 eduardoneville:docker`, parent dirs `0750`):
@@ -290,8 +289,9 @@ keys even if the database is intact.
    install -m 0640 -o eduardoneville -g docker "$SNAPSHOT/openoid-secret.env" ~/.config/openoid-secret/env
    ```
 
-   (Use the snapshot's env-copy filenames; verify the shared file has no
-   `OPENOID_SECRET` and the secret file has the matching value.)
+   Verify the shared file has no `OPENOID_SECRET` and the secret file has the
+   matching value. If restoring a pre-split snapshot, `openoid-shared.env` still
+   carries `OPENOID_SECRET`; split it into the two files after restoring.
 
 4. Recreate the container with the local tag that was running, then verify:
 
@@ -336,8 +336,10 @@ docker image prune -f
 ### Backups
 
 One dated directory per day under `~/openoid-backups/<YYYY-MM-DD>/`; existing
-snapshots are never overwritten. Prune old dated directories manually when they
-age out.
+snapshots are never overwritten. The backup tool keeps the newest
+`OPENOID_BACKUP_KEEP` dated directories (default 14) and prunes older
+`YYYY-MM-DD` directories after a successful snapshot; you can also prune old
+dated directories manually.
 
 ## Tunnel, DNS and domains
 
