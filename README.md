@@ -38,10 +38,43 @@ is an audit trail; nothing is charged for it.
 ## Use it
 
 MCP is a remote server at the gateway (Streamable HTTP), with three tools:
-`discover`, `inspect` and `run`.
+`discover`, `inspect` and `run`. Install it in your client:
+
+**Claude** — [Add Openoid as a custom connector](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Openoid&connectorUrl=https%3A%2F%2Fgateway.openoid.dev%2Fmcp), or in Claude Code:
 
 ```bash
 claude mcp add --transport http openoid https://gateway.openoid.dev/mcp
+```
+
+**Cursor** — [Install in Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=openoid&config=eyJ1cmwiOiJodHRwczovL2dhdGV3YXkub3Blbm9pZC5kZXYvbWNwIn0%3D), or add `openoid` under `mcpServers` in `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "openoid": {
+      "url": "https://gateway.openoid.dev/mcp"
+    }
+  }
+}
+```
+
+**VS Code** — one command adds it to your VS Code user profile (Copilot agent mode); for a portable config, add the `mcpServers` entry below to `~/.copilot/mcp-config.json` or `.mcp.json`:
+
+```bash
+code --add-mcp '{"name":"openoid","type":"http","url":"https://gateway.openoid.dev/mcp"}'
+```
+
+**Any MCP client** — add the server to its `mcpServers` config:
+
+```json
+{
+  "mcpServers": {
+    "openoid": {
+      "type": "http",
+      "url": "https://gateway.openoid.dev/mcp"
+    }
+  }
+}
 ```
 
 REST:

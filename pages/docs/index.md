@@ -12,6 +12,26 @@ the $0 endpoints run without one.
 
 [Mint a free key and run a tool](/docs/quickstart) in three calls: discover, inspect, run.
 
+## Install in your client
+
+- **Claude** — [Add Openoid as a custom connector](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Openoid&connectorUrl=https%3A%2F%2Fgateway.openoid.dev%2Fmcp), or in Claude Code: `claude mcp add --transport http openoid https://gateway.openoid.dev/mcp`
+- **Cursor** — [Install in Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=openoid&config=eyJ1cmwiOiJodHRwczovL2dhdGV3YXkub3Blbm9pZC5kZXYvbWNwIn0%3D); manual fallback is `{"mcpServers":{"openoid":{"url":"https://gateway.openoid.dev/mcp"}}}` in `~/.cursor/mcp.json`
+- **VS Code** — `code --add-mcp '{"name":"openoid","type":"http","url":"https://gateway.openoid.dev/mcp"}'`, or add the portable `mcpServers` entry below to `~/.copilot/mcp-config.json` or `.mcp.json`
+- **Any MCP client** — add this to its config:
+
+```json
+{
+  "mcpServers": {
+    "openoid": {
+      "type": "http",
+      "url": "https://gateway.openoid.dev/mcp"
+    }
+  }
+}
+```
+
+Full details and key auth on [MCP server](/docs/mcp).
+
 ## The five pages
 
 | page | what it answers |
