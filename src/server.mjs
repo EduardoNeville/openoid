@@ -11,7 +11,7 @@ import { syncGateway } from './gateway-sync.mjs';
 import { startRetention } from './retention.mjs';
 import { seal, isConfigured } from './crypto.mjs';
 // The same views public/app.js draws, so a page is one markup however it arrives.
-import { viewBrand } from '../public/views-content.mjs';
+import { viewBrand, endpointPageMeta, escapeHtml } from '../public/views-content.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -471,7 +471,7 @@ const SITE = PUBLIC_ORIGIN;
 // The static block a crawler or a no-JS reader sees. The landing keeps the copy in
 // index.html; every other route gets its own so five URLs are not one document.
 const body = (eyebrow, h1, lede, links) => `<section class="landing"><p class="eyebrow">${eyebrow}</p><h1>${h1}</h1><p class="landing-statement">${lede}</p><nav class="landing-links" aria-label="Read more">${links}</nav></section>`;
-const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const escHtml = escapeHtml;
 const clipped = (s, n) => {
   const t = String(s ?? '').replace(/\s+/g, ' ').trim();
   return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
@@ -732,12 +732,11 @@ function entityMeta(path) {
   if (m[1] === 'e') {
     const e = core.inspect(db, id);
     if (!e) return null;
-    const desc = clipped(e.description, 155);
-    const label = `${e.name} · ${e.provider_id} · Openoid`;
+    const page = endpointPageMeta(e);
     return {
-      title: clipped(label, 60),
-      description: desc,
-      body: body('Catalog / endpoint', escHtml(e.name), escHtml(clipped(e.description, 260)),
+      title: page.title,
+      description: page.description,
+      body: body('Catalog / endpoint', escHtml(page.h1), escHtml(clipped(e.description, 260)),
         `<a href="/c/${encodeURIComponent(e.category)}">${escHtml(e.category)}</a><a href="/p/${encodeURIComponent(e.provider_id)}">${escHtml(e.provider_id)}</a><a href="/docs">Docs</a>`),
     };
   }
@@ -768,8 +767,8 @@ async function serveShell(res, status, path, meta) {
   let html = raw;
   if (raw.includes('{{TITLE}}')) {
     html = raw
-      .replaceAll('{{TITLE}}', meta.title)
-      .replaceAll('{{DESCRIPTION}}', meta.description)
+      .replaceAll('{{TITLE}}', escHtml(meta.title))
+      .replaceAll('{{DESCRIPTION}}', escHtml(meta.description))
       .replaceAll('{{CANONICAL}}', SITE + path)
       .replaceAll('{{ROBOTS}}', meta.robots || 'index,follow');
   }
