@@ -32,6 +32,15 @@ cd openoid
 Behind a reverse proxy, set `OPENOID_TRUST_PROXY=1`: rate limiting then keys on the first
 `x-forwarded-for` address instead of one shared proxy address.
 
+On the hosted compose deployment the variables are split across two env files:
+`/home/eduardoneville/.config/openoid-shared/env` (`OPENOID_INTERNAL_TOKEN` and
+provider credentials, read by both the Node and gateway compose projects) and
+`/home/eduardoneville/.config/openoid-secret/env` (`OPENOID_SECRET`, read only by
+the Node `openoid` service). The gateway never gets `OPENOID_SECRET`; it fetches
+provider keys through `/internal/provider-key`. Keep the same `OPENOID_SECRET`
+value when moving it or existing sealed provider keys become unreadable. Editing
+either file requires recreating the affected containers.
+
 ## Seed, ingest, start
 
 ```bash
@@ -70,7 +79,7 @@ not point two server processes at the same file, and scale by giving each instan
 database.
 
 Keys, passwords and session tokens are stored as hashes, never as plaintext. Provider keys are
-the exception that needs `OPENOID_SECRET`, because the gateway fetches them through
+the exception that needs `OPENOID_SECRET` on Node only, because the gateway fetches them through
 `/internal/provider-key` to send them upstream.
 
 ## Run history and idempotency keys

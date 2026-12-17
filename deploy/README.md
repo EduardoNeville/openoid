@@ -40,7 +40,7 @@ flowchart LR
 | --- | --- |
 | `Dockerfile` | Multi-stage `node:24-bookworm-slim`: a Node stage builds the Zudoku docs into `docs-site`, the runtime stage copies only `docs-site` (no `node_modules`) and runs as `node`, healthcheck on `/` |
 | `deploy/entrypoint.sh` | Refreshes `/app/data` from `/app/seed` (including `catalog.native.json`) and ingests the catalog on every boot, then `exec`s the server |
-| `deploy/docker-compose.yml` | `openoid` service, `openoid-data` volume, Traefik labels, `proxy-net`, no published ports; reads the shared env file below |
+| `deploy/docker-compose.yml` | `openoid` service, `openoid-data` volume, Traefik labels, `proxy-net`, no published ports; reads the shared and Node-only secret env files below |
 | `deploy/cloudflare-ingress.sh` | Idempotently inserts the one hostname before the `http_status:404` catch-all |
 | `.github/workflows/deploy.yml` | Builds on every PR/main push, deploys only on main push or manual dispatch |
 
@@ -62,12 +62,25 @@ The existing Node process serves `/docs`, `/blog` and `/changelog` from
 `/llms-full.txt`, `/openapi.json` and `/.well-known/*`; those live at
 `https://gateway.openoid.dev`.
 
-## Shared env file and gateway origin
+## Env files and gateway origin
 
-The Node and gateway compose projects both read
-`/home/eduardoneville/.config/openoid-shared/env` (owner `eduardoneville`, group
-`docker`, mode `0640`) as their `env_file`. It carries `OPENOID_INTERNAL_TOKEN`
-and provider credentials and stays out of the image and the repository.
+There are two env files on the host, both outside the image and the repository:
+
+| File | Permissions | Read by | Holds |
+| --- | --- | --- | --- |
+| `/home/eduardoneville/.config/openoid-shared/env` | `0640 eduardoneville:docker` | Node (`openoid`) and the gateway compose project | `OPENOID_INTERNAL_TOKEN` and provider credentials; must **not** hold `OPENOID_SECRET` |
+| `/home/eduardoneville/.config/openoid-secret/env` | `0640 eduardoneville:docker`, parent dir `0750` | Node (`openoid`) only, as the second `env_file` | `OPENOID_SECRET`, the BYOK sealing key |
+
+The gateway never needs `OPENOID_SECRET`: it fetches stored provider keys
+through the token-gated `POST /internal/provider-key`. The Node-only file must
+carry the **same** `OPENOID_SECRET` value that previously lived in the shared
+file — do not rotate it, or every sealed provider key in the database becomes
+unreadable. Rotating `OPENOID_SECRET` invalidates all stored BYOK keys.
+
+Editing either env file requires recreating the affected containers
+(`docker compose -f deploy/docker-compose.yml up -d --force-recreate --wait`
+for Openoid, and the same for the gateway compose project); compose does not
+reload env-file content into a running container on its own.
 
 `deploy/docker-compose.yml` also sets `OPENOID_GATEWAY_URL: http://gateway:8892`
 over `proxy-net` and takes `OPENOID_GATEWAY_PUBLIC_ORIGIN` from the env file or the
