@@ -8,6 +8,7 @@ import { handleInternal } from './internal.mjs';
 import { PUBLIC_ORIGIN, GATEWAY_ORIGIN } from './site.mjs';
 import { ingestLocal } from './ingest.mjs';
 import { syncGateway } from './gateway-sync.mjs';
+import { startRetention } from './retention.mjs';
 import { seal, isConfigured } from './crypto.mjs';
 // The same views public/app.js draws, so a page is one markup however it arrives.
 import { viewBrand } from '../public/views-content.mjs';
@@ -32,6 +33,7 @@ const MAX_LOGINS_PER_HOUR = 40;
 const db = open(DB_PATH);
 core.seed(db);
 ingestLocal(db);
+startRetention(db);
 await syncGateway(db).catch(() => {});
 setInterval(() => { syncGateway(db).catch(() => {}); }, 60_000).unref?.();
 

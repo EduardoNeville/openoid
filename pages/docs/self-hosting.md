@@ -25,6 +25,9 @@ cd openoid
 | `OPENOID_INTERNAL_TOKEN` | unset | required for `/internal/*`, the token-gated API the gateway calls for catalog, auth, BYOK and run claim/finish |
 | `OPENOID_SECRET` | unset | seals stored provider keys. 32 bytes as 64 hex characters or base64, or any passphrase, which is hashed with SHA-256. Without it, `POST /v1/provider-keys` answers `501 byok_unavailable` |
 | `OPENOID_ALLOW_SIGNUP` | `1` | set to `0` to close public key minting: `POST /v1/keys` then answers `403 signup_disabled`, and keys come from the operator |
+| `OPENOID_IDEM_TTL_DAYS` | `7` | days an `Idempotency-Key` replays before it expires; `0` disables expiry |
+| `OPENOID_RUN_RETENTION_DAYS` | `0` | `0` keeps all run history; a positive N deletes run rows older than N days |
+| `OPENOID_RETENTION_INTERVAL_MINUTES` | `60` | how often the retention/expiry job runs after its boot pass. Malformed values fall back to the defaults |
 
 Behind a reverse proxy, set `OPENOID_TRUST_PROXY=1`: rate limiting then keys on the first
 `x-forwarded-for` address instead of one shared proxy address.
@@ -70,6 +73,22 @@ Keys, passwords and session tokens are stored as hashes, never as plaintext. Pro
 the exception that needs `OPENOID_SECRET`, because the gateway fetches them through
 `/internal/provider-key` to send them upstream.
 
+## Run history and idempotency keys
+
+The server runs a retention job once on boot and then every
+`OPENOID_RETENTION_INTERVAL_MINUTES` (default 60) on an unref'd timer, in the same process. The
+job is idempotent, does not depend on requests, and records its last pass in `meta`:
+`retention_last_run_at`, `retention_last_idem_expired` and `retention_last_runs_pruned`.
+Malformed values for the three variables fall back to their defaults.
+
+- **Idempotency keys** expire after `OPENOID_IDEM_TTL_DAYS` days (default 7; `0` disables
+expiry). Expiry sets `idem_key = null` on the old run row; the run and its history stay. A
+retry with an expired key executes fresh and gets a new `run_id`, while a key that is still
+fresh replays through the unique index on `(account_id, idem_key)`.
+- **Run rows** are kept forever by default (`OPENOID_RUN_RETENTION_DAYS=0`). A positive value
+deletes rows from `runs` older than that many days. `ledger` is not touched: it has no
+foreign key to `runs`, so a pruned run can leave a `ledger.run_id` that no longer resolves.
+
 ## Known limits
 
 - No password reset and no email delivery. A forgotten password means a new account, and a
@@ -87,3 +106,6 @@ the exception that needs `OPENOID_SECRET`, because the gateway fetches them thro
 - Catalog coverage is what the enumerator reached: upstream cursor paging stops after roughly 200
   to 300 documents per provider, so `/public/v1/stats` reports `catalog_complete` instead of
   assuming it.
+- Idempotency keys expire after 7 days by default and run history is never pruned unless
+  `OPENOID_RUN_RETENTION_DAYS` is positive. When pruning is enabled, `ledger` rows remain and
+  can reference a removed `run_id`.

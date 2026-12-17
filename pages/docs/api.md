@@ -146,14 +146,17 @@ curl -s -X POST https://gateway.openoid.dev/v1/run \
 costs you here and is always zero; the catalog price is what the provider charges upstream, and
 that provider is paid directly where its endpoint needs an account. Every call is written to the
 run log, which is what `GET /v1/runs` and `GET /v1/runs/{id}` read back. A tool failure answers
-`422` with the tool's own code in `error.code`; a call that fails costs nothing.
+`422` with the tool's own code in `error.code`; a call that fails costs nothing. A self-hosted
+instance can prune old run rows (`OPENOID_RUN_RETENTION_DAYS`); the default keeps all history.
 
 ## Idempotency-Key
 
 Send an `Idempotency-Key` header, or `idempotency_key` in the body, on any call you might retry.
 The key is scoped to the account that sent it: the first call runs, and a repeat with the same
 key returns the recorded run instead of executing twice, with `idempotent_replay: true` and the
-same `run_id`.
+same `run_id`. Keys expire after 7 days by default (`OPENOID_IDEM_TTL_DAYS` on self-hosted
+instances, `0` disables expiry): after expiry a retry executes fresh with a new `run_id`, while
+the earlier run remains in the run log.
 
 ```bash
 curl -s -X POST https://gateway.openoid.dev/v1/run \
