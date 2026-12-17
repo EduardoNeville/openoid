@@ -197,6 +197,114 @@ the catalog the volume already holds; a failed ingest on an empty database exits
 non-zero. The server seeds the native endpoints itself. The database and its WAL
 files live on the `openoid-data` volume, not in the image.
 
+## Backups and restore
+
+`npm run backup` takes a dated snapshot into `~/openoid-backups/<YYYY-MM-DD>/`
+(directory mode `0700`). It never overwrites an existing snapshot for that date:
+a second run on the same day exits non-zero and leaves the existing directory
+untouched. By default it backs up the live container: `docker exec` runs
+`VACUUM INTO` inside `openoid` to a temp file, `docker cp` copies it out, and
+the temp file is removed. A consistent SQLite copy is never made with a raw
+`cp` of a WAL-active database.
+
+Snapshot contents (env files `0600`; values are never printed):
+
+| file | source |
+| --- | --- |
+| `openoid.db` | `/app/data/openoid.db` in the `openoid-data` volume via `VACUUM INTO` (no `-wal`/`-shm` sidecars) |
+| `openoid-shared.env` | `~/.config/openoid-shared/env` |
+| `openoid-secret.env` | `~/.config/openoid-secret/env`, when present (after the secret split) |
+
+If `~/.config/openoid-secret/env` is missing the backup still succeeds and warns.
+Before the secret split `OPENOID_SECRET` is still in the shared env, so it is
+captured in `openoid-shared.env`; after the split, keep both env files in the
+snapshot as one unit. A snapshot for local development uses
+`OPENOID_BACKUP_MODE=local` against `OPENOID_DB` (default `data/openoid.db`).
+
+Overrides:
+
+| variable | default | purpose |
+| --- | --- | --- |
+| `OPENOID_BACKUP_MODE` | `container` | `container` (live Docker) or `local` (`OPENOID_DB` file) |
+| `OPENOID_BACKUP_DIR` | `~/openoid-backups` | parent directory for the dated snapshot dirs |
+| `OPENOID_BACKUP_KEEP` | `14` | dated snapshots kept after a successful snapshot; oldest pruned, never the new one |
+| `OPENOID_DB` | `data/openoid.db` | local-mode SQLite file |
+| `OPENOID_BACKUP_CONTAINER` | `openoid` | container queried in container mode |
+| `OPENOID_BACKUP_CONTAINER_DB` | `/app/data/openoid.db` | DB path inside the container |
+| `OPENOID_BACKUP_SHARED_ENV` | `~/.config/openoid-shared/env` | shared env file to copy |
+| `OPENOID_BACKUP_SECRET_ENV` | `~/.config/openoid-secret/env` | Node-only secret env file to copy |
+| `OPENOID_BACKUP_DOCKER` | `docker` | docker binary (test seam) |
+
+Pruning only considers directories named `YYYY-MM-DD` under the backup root and
+runs after the new snapshot succeeds; other entries are left alone. A daily cron
+entry is an owner action (not installed by this repo or the deploy workflow), for
+example:
+
+```cron
+17 3 * * * cd /home/eduardoneville/projects/openoid && npm run backup >> /home/eduardoneville/.local/state/openoid-backup.log 2>&1
+```
+
+### Restore runbook
+
+The backup and a file-level restore are covered offline by
+`node test/backup.test.mjs`; running the restore against the live volume is an
+owner action. Restore the DB and env files from the **same** dated snapshot.
+The SQLite file and `OPENOID_SECRET` must match: losing or rotating
+`OPENOID_SECRET` makes all existing sealed BYOK provider keys undecryptable
+(they can only be re-entered). `OPENOID_INTERNAL_TOKEN` must also still match
+the gateway or `/internal/*` answers `403`.
+
+1. Stop `openoid` (single SQLite writer):
+
+   ```bash
+   docker stop openoid
+   ```
+
+2. Replace `/app/data/openoid.db` in the `openoid-data` volume and remove stale
+   `-wal`/`-shm` files so old WAL frames cannot replay into the restored DB:
+
+   ```bash
+   SNAP="$HOME/openoid-backups/2026-12-16"   # the snapshot to restore
+   docker run --rm \
+     -v openoid-data:/data \
+     -v "$SNAP:/backup:ro" \
+     node:24-bookworm-slim \
+     sh -c 'cp /backup/openoid.db /data/openoid.db && chown 1000:1000 /data/openoid.db && chmod 0600 /data/openoid.db && rm -f /data/openoid.db-wal /data/openoid.db-shm'
+   ```
+
+   `1000:1000` is the image's `node` user. The `VACUUM INTO` snapshot has no
+   sidecars; any stale live sidecars must be deleted.
+
+3. Restore the env files from the same snapshot (`0640` `eduardoneville:docker`
+   for compose `env_file`):
+
+   ```bash
+   install -m 0640 -g docker "$SNAP/openoid-shared.env" "$HOME/.config/openoid-shared/env"
+   if [ -f "$SNAP/openoid-secret.env" ]; then
+     install -d -m 0750 "$HOME/.config/openoid-secret"
+     install -m 0640 -g docker "$SNAP/openoid-secret.env" "$HOME/.config/openoid-secret/env"
+   fi
+   ```
+
+   A snapshot taken before the secret split has `OPENOID_SECRET` inside
+   `openoid-shared.env`; restore that file and keep the existing secret env.
+
+4. Recreate the container (env-file changes require a recreate) with the image
+   it was running:
+
+   ```bash
+   TAG=$(docker inspect -f '{{.Config.Image}}' openoid | sed 's|^.*:||')
+   OPENOID_TAG="$TAG" docker compose -f deploy/docker-compose.yml up -d --force-recreate --wait --wait-timeout 180
+   ```
+
+5. Verify the container and the public endpoints:
+
+   ```bash
+   docker inspect -f '{{.State.Health.Status}}' openoid   # want: healthy
+   curl -fsS https://openoid.dev/health
+   curl -fsS https://openoid.dev/public/v1/stats
+   ```
+
 ## Manual fallback
 
 Use this if the runner cannot be started. Run as a user with Docker access,
