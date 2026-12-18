@@ -21,6 +21,10 @@ jobs:
       - name: Build the image
         run: docker build --platform linux/amd64 -t "ghcr.io/eduardoneville/openoid:pr-${{ github.event.pull_request.number }}" .
 
+      - name: Remove the PR image
+        if: always()
+        run: docker image rm -f "ghcr.io/eduardoneville/openoid:pr-${{ github.event.pull_request.number }}" || true
+
   deploy:
     name: Build and deploy on phalanx
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
