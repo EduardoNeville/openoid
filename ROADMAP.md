@@ -174,6 +174,8 @@ execution surface. Design history: `/home/eduardoneville/projects/openoid-gatewa
 
 ### 1. P1 — Automate backups (never run today)
 
+**Status (2026-12-18): DONE.** Deployed in `sha-863d40c`; first snapshot at `~/openoid-backups/2026-12-18` (20.4 MB DB + shared/secret env files, `0600`); daily cron installed (03:17).
+
 **Problem**: no `~/openoid-backups`, no `tools/backup.mjs`, no `npm run backup`,
 no cron entry. The live database is inside the `openoid-data` Docker volume
 (`/app/data/openoid.db`, currently 21.1 MB) and the shared env in
@@ -204,6 +206,8 @@ keys undecryptable even with the DB.
 
 ### 2. P1 — Run-log retention and idempotency-key expiry
 
+**Status (2026-12-18): DONE.** Retention and idempotency-expiry job merged (PR #43) and deployed in `sha-863d40c`.
+
 **Problem**: `runs` grows forever (572 rows / 21.1 MB DB on 2026-12-16, oldest
 run `2026-12-13`), and the `runs_idem` unique index on
 `(account_id, idem_key) where idem_key is not null` (`src/db.mjs`) persists
@@ -232,6 +236,8 @@ needed), new `test/` suite, `pages/docs/self-hosting.md` / `pages/docs/api.md`.
   `meta` key if useful for operators.
 
 ### 3. P1 — Split `OPENOID_SECRET` out of the shared env (least privilege)
+
+**Status (2026-12-18): DONE.** Host split applied: shared env holds `OPENOID_INTERNAL_TOKEN` only; Node-only `~/.config/openoid-secret/env` (`0640 eduardoneville:docker`, dir `0750`) holds the same `OPENOID_SECRET`; both containers recreated and Node deploy green (`sha-863d40c`). Gateway container env no longer contains `OPENOID_SECRET`; Node still does.
 
 **Problem**: `/home/eduardoneville/.config/openoid-shared/env` currently holds
 both `OPENOID_INTERNAL_TOKEN` and `OPENOID_SECRET`; both the `openoid` and gateway
@@ -286,6 +292,8 @@ unchanged).
 
 ### 5. P2 — Enrich connector/native catalog export for agent discovery
 
+**Status (2026-12-18): DONE.** Curated keywords/aliases exported (PR #47) and consumed by the gateway snapshot merge.
+
 **Problem**: `src/internal.mjs` `buildCatalog()` exports only `name`,
 `description`, `tags`, `category` (plus ids/pricing/schema) for the 4,266
 non-hosted snapshot rows; there is no `keywords`/`aliases` anywhere in Node's
@@ -331,6 +339,8 @@ anonymous run quota.
 
 ### 7. P3 — Remove `public-v3/` and stale pre-cutover references
 
+**Status (2026-12-18): DONE.** Removed in PR #44.
+
 **Problem**: `public-v3/` (`index.html`, `home.js`, `home.css`, `field.js`,
 `field.css`) is an unserved prototype that still calls removed Node tool routes
 (`/v1/run` in `field.js`, `/v1/discover|inspect|run` in `home.js`). Only
@@ -355,6 +365,8 @@ note), `tools/scaffold-servers.mjs` if tracked later.
 
 ### 8. P3 — Image/build retention on the deploy host
 
+**Status (2026-12-18): DONE.** Post-deploy prune implemented in PR #45 and exercised by the successful 2026-12-18 deploy.
+
 **Problem**: `.github/workflows/deploy.yml` builds
 `ghcr.io/eduardoneville/openoid:sha-<commit>` locally on every deploy and never
 removes old images. Host currently holds **33** `sha-*` tags (34 openoid repo
@@ -378,6 +390,8 @@ image job cleanup.
   verify rollback still works by confirming the previous image tag remains.
 
 ### 9. P3 — Docs / runbook in `deploy/README.md`
+
+**Status (2026-12-18): DONE.** Rewritten in PR #41; legacy user unit `openoid.service` disabled on the host 2026-12-18; old `*.eduardoneville.com` hostnames no longer resolve (Cloudflare dashboard ingress cleanup not verified from this host).
 
 **Problem**: `deploy/README.md` is stale in several places after PR #23/#24,
 and lacks the new operational facts:
@@ -414,6 +428,8 @@ and the "ingress edit/cloudflared restart" claims that no longer match the
 workflow.
 
 ### 10. P3 — Site docs page check (optional)
+
+**Status (2026-12-18): DONE.** Self-hosting docs aligned in PR #40 and deployed in `sha-863d40c`.
 
 **Problem**: docs pages mostly reflect the split, but `pages/docs/self-hosting.md`
 says the "container entrypoint … ingests the catalog on first boot" while
